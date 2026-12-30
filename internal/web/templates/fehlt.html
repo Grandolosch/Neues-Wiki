@@ -1,0 +1,8 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Path}}<p>Diese Seite ist noch nicht vorhanden. Lege dafür im Ordner <code>daten/seiten</code> die Datei <code>{{.Path}}.md</code> an.</p>
+{{else}}<p>Unter dieser Adresse gibt es nichts.</p>{{end}}
+<p><a href="/">Zur Startseite</a></p>
+</article>
+{{template "unten" .}}

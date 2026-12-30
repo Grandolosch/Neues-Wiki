@@ -1,0 +1,103 @@
+package markup
+
+import (
+	"bytes"
+	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+
+	"github.com/Grandolosch/Neues-Wiki/internal/pages"
+)
+
+var kindWikiLink = ast.NewNodeKind("WikiLink")
+
+// wikiLink steht für [[Seite]], [[Seite|Text]] und [[Seite#Überschrift]].
+type wikiLink struct {
+	ast.BaseInline
+	target  string // Seite, leer bei einem Link innerhalb derselben Seite
+	section string // Überschrift hinter #
+	label   string
+}
+
+func (n *wikiLink) Kind() ast.NodeKind { return kindWikiLink }
+func (n *wikiLink) Dump(src []byte, level int) {
+	ast.DumpHelper(n, src, level, map[string]string{"target": n.target, "section": n.section}, nil)
+}
+
+type wikiLinkParser struct{}
+
+func (wikiLinkParser) Trigger() []byte { return []byte{'['} }
+
+func (wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
+	line, _ := block.PeekLine()
+	if !bytes.HasPrefix(line, []byte("[[")) {
+		return nil
+	}
+	end := bytes.Index(line, []byte("]]"))
+	if end < 0 {
+		return nil
+	}
+	inner := string(line[2:end])
+	if strings.ContainsAny(inner, "[]") {
+		return nil
+	}
+	// In Tabellen muss der senkrechte Strich als \| geschrieben werden.
+	inner = strings.ReplaceAll(inner, `\|`, "|")
+	target, label, hasLabel := strings.Cut(inner, "|")
+	target, section, _ := strings.Cut(target, "#")
+	n := &wikiLink{target: pages.Clean(target), section: strings.TrimSpace(section)}
+	if n.target == "" && n.section == "" {
+		return nil
+	}
+	label = strings.TrimSpace(label)
+	switch {
+	case hasLabel && label != "":
+		n.label = label
+	case n.target == "":
+		n.label = n.section
+	default:
+		n.label = pages.Base(n.target)
+	}
+	block.Advance(end + 2)
+	return n
+}
+
+type wikiLinkRenderer struct{}
+
+func (wikiLinkRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(kindWikiLink, renderWikiLink)
+}
+
+func renderWikiLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	n := node.(*wikiLink)
+	var path string
+	exists := true
+	if n.target != "" {
+		v, _ := n.OwnerDocument().Meta()[metaResolver].(*pages.Resolver)
+		path, exists = v.Resolve(n.target)
+	}
+	href := ""
+	if path != "" {
+		href = pages.URL(path)
+	}
+	if n.section != "" && exists {
+		href += "#" + string(util.URLEscape([]byte(Slug(n.section)), false))
+	}
+	_, _ = w.WriteString(`<a href="`)
+	_, _ = w.Write(util.EscapeHTML([]byte(href)))
+	_, _ = w.WriteString(`"`)
+	if !exists {
+		_, _ = w.WriteString(` class="fehlt" title="Seite noch nicht vorhanden"`)
+	}
+	_, _ = w.WriteString(`>`)
+	_, _ = w.Write(util.EscapeHTML([]byte(n.label)))
+	_, _ = w.WriteString(`</a>`)
+	return ast.WalkSkipChildren, nil
+}

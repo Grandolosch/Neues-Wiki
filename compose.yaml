@@ -1,0 +1,52 @@
+name: neues-wiki
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports:
+      # Voreingestellt ist das Wiki nur auf diesem Rechner erreichbar.
+      - "${WIKI_BIND:-127.0.0.1}:${WIKI_PORT:-8080}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      wiki:
+        condition: service_healthy
+
+  wiki:
+    build: .
+    restart: unless-stopped
+    environment:
+      WIKI_DATENBANK: postgres://wiki:${DB_PASSWORT:-nurlokal}@db:5432/wiki
+    volumes:
+      # Etappe 1 liest nur. Schreiben kommt mit dem Versionsspeicher.
+      - ./daten:/daten:ro
+    healthcheck:
+      test: ["CMD", "/wiki", "gesund"]
+      interval: 10s
+      start_period: 120s
+      start_interval: 1s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wiki
+      POSTGRES_DB: wiki
+      POSTGRES_PASSWORD: ${DB_PASSWORT:-nurlokal}
+    volumes:
+      - datenbank:/var/lib/postgresql
+    healthcheck:
+      # Über TCP prüfen: Beim ersten Start läuft kurz eine Datenbank nur zum Einrichten.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "wiki"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  caddy:
+  datenbank:

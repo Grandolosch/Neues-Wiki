@@ -1,0 +1,28 @@
+# Einstellungen des Wikis. Änderungen gelten nach: docker compose restart wiki
+
+name: Neues Wiki
+beschreibung: Ein Wiki für alles, was miteinander verbunden ist.
+startseite: _wiki/Startseite
+externe_links_neuer_tab: true
+
+# Die Seitenart ergibt sich aus dem Ordner unterhalb von daten/seiten.
+# Eine Art liegt auf der obersten Ebene (ordner: "").
+seitenarten:
+  - name: Person
+    mehrzahl: Personen
+    ordner: ""
+  - name: Quelle
+    mehrzahl: Quellen
+    ordner: Quellen
+  - name: Fall
+    mehrzahl: Fälle
+    ordner: Fälle
+
+# Eigene Einträge in der Seitenleiste: Seitenname oder Webadresse.
+menue:
+  - titel: Formatierung
+    ziel: _wiki/Formatierung
+
+fusszeile:
+  - _wiki/Impressum
+  - _wiki/Datenschutz

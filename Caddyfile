@@ -1,0 +1,9 @@
+{
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+	reverse_proxy wiki:8000
+	header -Server
+}
