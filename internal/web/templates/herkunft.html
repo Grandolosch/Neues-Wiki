@@ -1,0 +1,8 @@
+{{template "oben" .}}
+<article class="weit">
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="{{seite .Path}}">Zur Seite</a></p></header>
+{{$id := .Data.ID}}{{if .Data.Rows}}<div class="breit-tabelle"><table class="herkunft"><thead><tr><th>Herkunft</th><th>Zeile</th><th>Text</th></tr></thead><tbody>
+{{range .Data.Rows}}<tr{{if .Change}} class="block"{{end}}><td class="wann">{{with .Change}}<a href="/-/aenderung/{{.Nr}}" title="{{.Message}}">Änderung {{.Nr}}</a> · <a href="/-/version/{{$id}}/{{.Nr}}">Version</a><br>{{template "wann" .}}{{end}}</td><td class="nr">{{.Line}}</td><td><code>{{.Text}}</code></td></tr>
+{{end}}</tbody></table></div>{{else}}<p>Die Seite ist leer.</p>{{end}}
+</article>
+{{template "unten" .}}

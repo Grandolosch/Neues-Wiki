@@ -1,0 +1,10 @@
+{{template "oben" .}}
+<article>{{$f := .Data.File}}{{$nr := .Data.Change.Nr}}
+<div class="meldung alt-hinweis"><p>Das ist Version {{$nr}} vom {{template "wann" .Data.Change}}.{{with .Data.Now}}{{if eq .Hash $f.NewHash}} Ihr Text entspricht der aktuellen Seite.{{end}}{{else}} Die Seite gibt es nicht mehr.{{end}}</p>
+<p class="knoepfe">{{with .Data.Now}}<a href="{{seite .Path}}">Aktuelle Seite</a><a href="/-/vergleich/{{.ID}}?von={{$nr}}&amp;bis={{.Nr}}">Mit aktueller vergleichen</a><a href="/-/bearbeiten{{seite .Path}}?version={{$nr}}">Im Editor öffnen</a>{{end}}<a href="/-/version/{{$f.ID}}/{{$nr}}/quelltext">Quelltext</a></p></div>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
+<div class="text">{{.Content}}</div>
+</article>
+{{with .Headings}}<aside class="verzeichnis breit" aria-labelledby="w-toc"><h2 id="w-toc">Auf dieser Seite</h2>{{template "toc" .}}</aside>{{end}}
+{{template "unten" .}}

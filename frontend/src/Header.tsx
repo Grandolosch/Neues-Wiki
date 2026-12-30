@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { remember } from './cookie'
+import { isShortcut } from './shortcuts'
 
 type Theme = 'hell' | 'dunkel' | null
 
@@ -9,14 +10,14 @@ const narrow = matchMedia('(max-width: 899px)')
 
 interface Props {
   sidebarSlot: HTMLElement
-  sourceURL?: string
+  links: { url: string; label: string }[]
 }
 
-export function Header({ sidebarSlot, sourceURL }: Props) {
+export function Header({ sidebarSlot, links }: Props) {
   return (
     <>
       {createPortal(<SidebarButton />, sidebarSlot)}
-      <Menu sourceURL={sourceURL} />
+      <Menu links={links} />
     </>
   )
 }
@@ -100,7 +101,7 @@ function SidebarButton() {
   )
 }
 
-function Menu({ sourceURL }: { sourceURL?: string }) {
+function Menu({ links }: Pick<Props, 'links'>) {
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>((root.dataset.design as Theme | undefined) ?? null)
   const box = useRef<HTMLDivElement>(null)
@@ -157,7 +158,11 @@ function Menu({ sourceURL }: { sourceURL?: string }) {
         </svg>
       </button>
       <div className="aufklapp" id="w-menue-inhalt" hidden={!open}>
-        {sourceURL && <a href={sourceURL}>Quelltext ansehen</a>}
+        {links.map((l) => (
+          <a key={l.url} href={l.url}>
+            {l.label}
+          </a>
+        ))}
         <button type="button" onClick={printPage}>
           Drucken
         </button>
@@ -179,13 +184,4 @@ function Menu({ sourceURL }: { sourceURL?: string }) {
       </div>
     </div>
   )
-}
-
-/** Tastenkürzel gelten nicht, während jemand schreibt oder eine Zusatztaste hält. */
-function isShortcut(e: KeyboardEvent): boolean {
-  // Auf deutschen Tastaturen entsteht [ mit AltGr, das als Strg + Alt gemeldet wird.
-  const altGr = e.getModifierState('AltGraph')
-  if (!altGr && (e.ctrlKey || e.metaKey)) return false
-  const t = e.target as HTMLElement
-  return !t.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)
 }

@@ -21,6 +21,8 @@ type wikiLink struct {
 	target  string // Seite, leer bei einem Link innerhalb derselben Seite
 	section string // Überschrift hinter #
 	label   string
+	start   int // Stelle des Seitennamens im Text
+	stop    int
 }
 
 func (n *wikiLink) Kind() ast.NodeKind { return kindWikiLink }
@@ -33,7 +35,7 @@ type wikiLinkParser struct{}
 func (wikiLinkParser) Trigger() []byte { return []byte{'['} }
 
 func (wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
-	line, _ := block.PeekLine()
+	line, seg := block.PeekLine()
 	if !bytes.HasPrefix(line, []byte("[[")) {
 		return nil
 	}
@@ -45,11 +47,16 @@ func (wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast
 	if strings.ContainsAny(inner, "[]") {
 		return nil
 	}
+	start := seg.Start - seg.Padding + 2
+	stop := start + len(inner)
+	if i := strings.IndexAny(inner, `|#\`); i >= 0 {
+		stop = start + i
+	}
 	// In Tabellen muss der senkrechte Strich als \| geschrieben werden.
 	inner = strings.ReplaceAll(inner, `\|`, "|")
 	target, label, hasLabel := strings.Cut(inner, "|")
 	target, section, _ := strings.Cut(target, "#")
-	n := &wikiLink{target: pages.Clean(target), section: strings.TrimSpace(section)}
+	n := &wikiLink{target: pages.Clean(target), section: strings.TrimSpace(section), start: start, stop: stop}
 	if n.target == "" && n.section == "" {
 		return nil
 	}

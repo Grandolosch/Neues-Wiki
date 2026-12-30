@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
+	_ "time/tzdata" // das fertige Abbild enthält keine Zeitzonen
 
 	"go.yaml.in/yaml/v3"
 
@@ -36,6 +38,19 @@ type Config struct {
 	Kinds          []Kind     `yaml:"seitenarten"`
 	Menu           []MenuItem `yaml:"menue"`
 	FooterPages    []string   `yaml:"fusszeile"`
+	LocalName      string     `yaml:"lokaler_name"`
+	TimeZone       string     `yaml:"zeitzone"`
+	MessageMode    string     `yaml:"aenderungsnachricht"`
+	DefaultMessage string     `yaml:"standardnachricht"`
+}
+
+// Location ist die Zeitzone für alle angezeigten Zeiten.
+func (c *Config) Location() *time.Location {
+	loc, err := time.LoadLocation(c.TimeZone)
+	if err != nil {
+		return time.UTC // check hat den Namen schon geprüft
+	}
+	return loc
 }
 
 // Default gilt, solange in wiki.yaml nichts anderes steht.
@@ -44,6 +59,10 @@ func Default() Config {
 		Name:           "Neues Wiki",
 		StartPage:      pages.SystemFolder + "/Startseite",
 		ExternalNewTab: true,
+		LocalName:      "Lokal",
+		TimeZone:       "Europe/Berlin",
+		MessageMode:    "freiwillig",
+		DefaultMessage: "{aktion}",
 		Kinds:          []Kind{{Name: "Seite", Plural: "Seiten"}},
 	}
 }
@@ -70,6 +89,17 @@ func (c *Config) check() error {
 	c.StartPage = pages.Clean(c.StartPage)
 	if c.Name == "" || c.StartPage == "" {
 		return errors.New("wiki.yaml: name und startseite dürfen nicht leer sein")
+	}
+	if _, err := time.LoadLocation(c.TimeZone); err != nil {
+		return fmt.Errorf("wiki.yaml: die Zeitzone %q ist unbekannt", c.TimeZone)
+	}
+	switch c.MessageMode {
+	case "pflicht", "freiwillig", "aus":
+	default:
+		return fmt.Errorf("wiki.yaml: aenderungsnachricht muss pflicht, freiwillig oder aus sein, nicht %q", c.MessageMode)
+	}
+	if c.LocalName == "" || c.DefaultMessage == "" {
+		return errors.New("wiki.yaml: lokaler_name und standardnachricht dürfen nicht leer sein")
 	}
 	seen := map[string]bool{}
 	for i := range c.Kinds {

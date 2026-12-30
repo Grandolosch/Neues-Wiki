@@ -1,0 +1,13 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<form method="post" class="formular">
+<input type="hidden" name="id" value="{{.Data.ID}}">
+<p>Die Seite verschwindet aus dem Wiki. Ihre Versionen bleiben erhalten, das Löschen lässt sich zurücknehmen.</p>
+{{with .Data.Children}}<label><input type="checkbox" name="unterseiten" value="ja" checked> Auch {{len .}} {{if eq (len .) 1}}Seite{{else}}Seiten{{end}} in Unterordnern löschen</label>
+<ul>{{range $i, $f := .}}{{if lt $i 20}}<li><a href="{{seite $f.Path}}">{{$f.Path}}</a></li>{{end}}{{end}}</ul>{{if gt (len .) 20}}<p>und weitere</p>{{end}}{{end}}
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
+<p class="knoepfe"><button class="knopf gefahr">Löschen</button><a href="{{seite .Path}}">Abbrechen</a></p>
+</form>
+</article>
+{{template "unten" .}}

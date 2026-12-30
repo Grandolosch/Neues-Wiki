@@ -74,3 +74,16 @@ func TestHeadingsAndLinks(t *testing.T) {
 		t.Errorf("Beschreibung: %q", r.Description)
 	}
 }
+
+func TestRewriteLinks(t *testing.T) {
+	src := "---\nx: '[[Alt]]'\n---\n[[Alt]] und [[ alt |Text]], [[Alt#Teil]], `[[Alt]]`\n\n" +
+		"> - [[Alt]]\n>   [[Alt]]\n\n1.\t[[Alt]]\n\n\t[[Alt]]\n\n| a |\n|---|\n| ä [[Alt\\|b]] |\n\n```\n[[Alt]]\n```\n\n## [[Alt]]\n\n    [[Alt]]\n\n[[Anders]]\r\n[[Alt]]\r\n"
+	want := "---\nx: '[[Alt]]'\n---\n[[Neu/X]] und [[Neu/X|Text]], [[Neu/X#Teil]], `[[Alt]]`\n\n" +
+		"> - [[Neu/X]]\n>   [[Neu/X]]\n\n1.\t[[Neu/X]]\n\n\t[[Neu/X]]\n\n| a |\n|---|\n| ä [[Neu/X\\|b]] |\n\n```\n[[Alt]]\n```\n\n## [[Neu/X]]\n\n    [[Alt]]\n\n[[Anders]]\r\n[[Neu/X]]\r\n"
+	got := string(New(true).RewriteLinks([]byte(src), func(target string) (string, bool) {
+		return "Neu/X", pages.Key(target) == "alt"
+	}))
+	if got != want {
+		t.Errorf("bekommen:\n%q\nerwartet:\n%q", got, want)
+	}
+}

@@ -1,0 +1,13 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Data}}<ol class="verlauf">{{range .Data}}<li>
+<p><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a></p>
+<p class="wann">{{template "wann" .}}</p>
+<ul>{{range .Shown}}<li>{{template "betroffen" .}}</li>{{end}}{{if .More}}<li>und {{.More}} weitere</li>{{end}}</ul>
+</li>{{end}}</ol>{{else}}<p>Es gibt noch keine Änderungen.</p>{{end}}
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}
+
+{{define "betroffen"}}<span class="tat">{{.Action}}</span> {{if eq .Action "umbenannt"}}{{.OldPath}} → {{end}}{{if .Exists}}<a href="{{seite .Path}}">{{.Path}}</a>{{else}}{{.Path}}{{end}}{{end}}

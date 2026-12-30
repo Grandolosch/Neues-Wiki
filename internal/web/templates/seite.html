@@ -3,6 +3,7 @@
 {{if .Title}}<header class="titel">{{with .Kind}}<p class="art">{{.}}</p>{{end}}<h1>{{.Title}}</h1></header>{{end}}
 {{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
 <div class="text">{{.Content}}</div>
+{{if .Data.Nr}}<footer class="stand">Zuletzt geändert: {{template "wann" .Data}}</footer>{{end}}
 </article>
 {{with .Headings}}<aside class="verzeichnis breit" aria-labelledby="w-toc"><h2 id="w-toc">Auf dieser Seite</h2>{{template "toc" .}}</aside>{{end}}
 {{template "unten" .}}

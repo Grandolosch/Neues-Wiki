@@ -1,4 +1,4 @@
-Texte werden in Markdown geschrieben. Diese Seite zeigt, was Etappe 1 kann.
+Texte werden in Markdown geschrieben. Diese Seite zeigt, was bisher möglich ist.
 
 ## Schrift
 

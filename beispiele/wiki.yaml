@@ -18,6 +18,15 @@ seitenarten:
     mehrzahl: Fälle
     ordner: Fälle
 
+# Name, unter dem Änderungen gespeichert werden, bis es Konten gibt (Etappe 3).
+lokaler_name: Lokal
+zeitzone: Europe/Berlin
+
+# Änderungsnachricht beim Speichern: pflicht, freiwillig oder aus.
+aenderungsnachricht: freiwillig
+# Text, wenn niemand etwas einträgt. Möglich sind {aktion} und {seite}.
+standardnachricht: "{aktion}"
+
 # Eigene Einträge in der Seitenleiste: Seitenname oder Webadresse.
 menue:
   - titel: Formatierung

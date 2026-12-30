@@ -1,0 +1,7 @@
+{{template "oben" .}}
+<article class="weit">
+<header class="titel"><h1>{{.Title}}</h1></header>
+<div id="w-editor"><noscript><p>Zum Bearbeiten muss JavaScript eingeschaltet sein.</p></noscript></div>
+<script type="application/json" id="w-editor-daten">{{.Data}}</script>
+</article>
+{{template "unten" .}}

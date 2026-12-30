@@ -1,0 +1,14 @@
+{{template "oben" .}}
+<article class="weit">
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Data}}<p>Diese Dateien im Ordner <code>daten/seiten</code> wurden nicht im Wiki geändert. Übernimm sie als neue Version oder stelle den Stand des Wikis wieder her. Verworfene Dateien wandern in den Ordner <code>daten/papierkorb</code>.</p>
+<form method="post" class="abgleich">
+{{range .Data}}<section class="datei"><h2><label><input type="checkbox" name="datei" value="{{.Token}}" checked> <span class="tat">{{.Kind}}</span> {{.Path}}</label></h2>{{if .Rows}}{{template "vergleich" .Rows}}{{else}}<p>Kein sichtbarer Unterschied, nur Zeilenenden oder ein leerer Text.</p>{{end}}</section>{{end}}
+{{if or .Prev .Next}}<label><input type="checkbox" name="alle" value="ja"> Alle {{.Total}} Dateien, auch die auf den anderen Blättern</label>{{end}}
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
+<p class="knoepfe"><button class="knopf" name="tun" value="uebernehmen">Auswahl übernehmen</button><button class="knopf zweit" name="tun" value="verwerfen">Auswahl verwerfen</button></p>
+</form>
+{{template "blaettern" .}}
+{{else}}<p>Alle Dateien entsprechen dem Stand des Wikis.</p>{{end}}
+</article>
+{{template "unten" .}}

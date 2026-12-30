@@ -1,0 +1,268 @@
+package web
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/Grandolosch/Neues-Wiki/internal/markup"
+	"github.com/Grandolosch/Neues-Wiki/internal/pages"
+	"github.com/Grandolosch/Neues-Wiki/internal/textdiff"
+	"github.com/Grandolosch/Neues-Wiki/internal/versions"
+	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
+)
+
+const diffContext = 3
+
+// problem macht aus einem Fehler eine Meldung für den Benutzer. Unerwartete
+// Fehler landen im Protokoll und nicht auf dem Bildschirm.
+func problem(r *http.Request, err error) (text string, status int) {
+	var u wiki.UserError
+	if errors.As(err, &u) {
+		return string(u), http.StatusUnprocessableEntity
+	}
+	slog.Error("Änderung fehlgeschlagen", "adresse", r.URL.Path, "fehler", err)
+	return "Das Wiki konnte die Änderung nicht speichern. Die Ursache steht im Protokoll des Wikis.", http.StatusInternalServerError
+}
+
+// written verwirft Seiten, die der Browser schon vorgeladen hat. Sie zeigen
+// nach einer Änderung einen alten Stand.
+func written(w http.ResponseWriter) {
+	w.Header().Set("Clear-Site-Data", `"prefetchCache"`)
+}
+
+func (s *Server) redirect(w http.ResponseWriter, r *http.Request, target, notice string) {
+	written(w)
+	http.Redirect(w, r, target+"?hinweis="+notice, http.StatusSeeOther)
+}
+
+type createForm struct {
+	Kind int
+	Name string
+}
+
+// create fragt nach Art und Namen und führt dann zum Editor.
+func (s *Server) create(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	kind, _ := strconv.Atoi(q.Get("art"))
+	if kind < 0 || kind >= len(s.cfg.Kinds) {
+		kind = 0
+	}
+	v := s.newView(r, "Seite erstellen")
+	v.Data = createForm{kind, q.Get("name")}
+	if q.Has("name") {
+		path, err := s.wiki.NewPath(s.cfg.Kinds[kind], q.Get("name"))
+		if err == nil {
+			if f, ok := s.wiki.Versions.Find(path); ok {
+				http.Redirect(w, r, pages.URL(f.Path)+"?hinweis=vorhanden", http.StatusSeeOther)
+				return
+			}
+			http.Redirect(w, r, "/-/bearbeiten"+pages.URL(path), http.StatusSeeOther)
+			return
+		}
+		v.Problem, _ = problem(r, err)
+	}
+	s.render(w, r, http.StatusOK, "neu.html", v)
+}
+
+// editorData bekommt die Oberfläche als JSON.
+type editorData struct {
+	ID          int64  `json:"id"`
+	Base        int    `json:"base"`
+	Path        string `json:"path"`
+	Text        string `json:"text"`
+	Saved       string `json:"saved"` // gespeicherte Fassung, zum Erkennen von Änderungen
+	CancelURL   string `json:"cancelURL"`
+	MessageMode string `json:"messageMode"`
+	OldVersion  int    `json:"oldVersion"`
+}
+
+func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
+	path := pages.Clean(r.PathValue("path"))
+	d := editorData{MessageMode: s.cfg.MessageMode}
+	title := ""
+	if f, ok := s.wiki.Versions.Find(path); ok {
+		text, err := s.wiki.Text(f.Hash)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		d.ID, d.Base, d.Path, d.Text, d.Saved = f.ID, f.Nr, f.Path, text, text
+		if nr, err := strconv.Atoi(r.URL.Query().Get("version")); err == nil {
+			if _, old, ok := s.wiki.Versions.At(f.ID, nr); ok && old.NewHash != "" {
+				if d.Text, err = s.wiki.Text(old.NewHash); err != nil {
+					s.fail(w, r, err)
+					return
+				}
+				d.OldVersion = nr
+			}
+		}
+		title = "„" + pages.Base(f.Path) + "“ bearbeiten"
+	} else {
+		clean, err := pages.Sanitize(path)
+		if err != nil {
+			s.notFound(w, r, path)
+			return
+		}
+		if clean != path {
+			http.Redirect(w, r, "/-/bearbeiten"+pages.URL(clean), http.StatusFound)
+			return
+		}
+		d.Path = clean
+		title = "„" + pages.Base(clean) + "“ anlegen"
+	}
+	d.CancelURL = pages.URL(d.Path)
+	v := s.newView(r, title)
+	v.NoIndex = true
+	v.Data = d
+	s.render(w, r, http.StatusOK, "editor.html", v)
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 7*wiki.MaxFileSize) // Sonderzeichen sind in JSON bis zu sechsmal so lang
+	if err := json.NewDecoder(r.Body).Decode(into); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Die Anfrage ist unvollständig oder zu groß."})
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Text string }
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if len(in.Text) > wiki.MaxFileSize {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Der Text ist zu lang, erlaubt sind 5 MB."})
+		return
+	}
+	out, err := s.wiki.Render([]byte(in.Text))
+	if err != nil {
+		text, status := problem(r, err)
+		writeJSON(w, status, map[string]string{"error": text})
+		return
+	}
+	headings := out.Headings
+	if headings == nil {
+		headings = []markup.Heading{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"html": out.HTML, "headings": headings})
+}
+
+func (s *Server) save(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID                  int64
+		Base                int
+		Path, Text, Message string
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	saved, conflict, err := s.wiki.Save(r.Context(), wiki.SaveRequest{ID: in.ID, Base: in.Base, Path: in.Path, Text: in.Text, Message: in.Message})
+	switch {
+	case err != nil:
+		text, status := problem(r, err)
+		writeJSON(w, status, map[string]string{"error": text})
+	case conflict != nil:
+		s.writeConflict(w, r, conflict, in.Text)
+	case saved.Unchanged:
+		writeJSON(w, http.StatusOK, map[string]string{"url": pages.URL(saved.Path) + "?hinweis=unveraendert"})
+	default:
+		written(w)
+		writeJSON(w, http.StatusOK, map[string]string{"url": pages.URL(saved.Path) + "?hinweis=gespeichert"})
+	}
+}
+
+func (s *Server) writeConflict(w http.ResponseWriter, r *http.Request, c *wiki.Conflict, own string) {
+	var diff bytes.Buffer
+	if c.Kind != "gelöscht" {
+		if err := s.tmpl.ExecuteTemplate(&diff, "vergleich", textdiff.Compare(c.Text, own, diffContext)); err != nil {
+			text, status := problem(r, err)
+			writeJSON(w, status, map[string]string{"error": text})
+			return
+		}
+	}
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"kind": c.Kind, "id": c.ID, "base": c.Change.Nr, "path": c.Path, "url": pages.URL(c.Path),
+		"author": c.Change.Author, "time": c.Change.Time.In(s.loc).Format("02.01.2006, 15:04"),
+		"message": c.Change.Message, "text": c.Text, "diff": diff.String(),
+	})
+}
+
+type renameForm struct {
+	ID      int64
+	Name    string
+	Message string
+	Adjust  bool
+}
+
+// current sucht die Seite eines Formulars. Beim Absenden zählt ihre Nummer,
+// denn sie kann inzwischen umbenannt sein.
+func (s *Server) current(r *http.Request) (versions.File, bool) {
+	if r.Method == http.MethodPost {
+		id, _ := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
+		return s.wiki.Versions.File(id)
+	}
+	return s.wiki.Versions.Find(r.PathValue("path"))
+}
+
+func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	f, ok := s.current(r)
+	if !ok {
+		s.notFound(w, r, pages.Clean(r.PathValue("path")))
+		return
+	}
+	v := s.newView(r, "„"+pages.Base(f.Path)+"“ umbenennen")
+	v.NoIndex, v.Path = true, f.Path
+	form := renameForm{ID: f.ID, Name: f.Path, Adjust: true}
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
+		form.Name, form.Message, form.Adjust = r.PostFormValue("name"), r.PostFormValue("nachricht"), r.PostFormValue("links") != ""
+		path, err := s.wiki.Rename(r.Context(), f.ID, form.Name, form.Message, form.Adjust)
+		if err == nil {
+			s.redirect(w, r, pages.URL(path), "umbenannt")
+			return
+		}
+		v.Problem, status = problem(r, err)
+	}
+	v.Data = form
+	s.render(w, r, status, "umbenennen.html", v)
+}
+
+type deleteForm struct {
+	ID       int64
+	Children []versions.File
+}
+
+func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	f, ok := s.current(r)
+	if !ok {
+		s.notFound(w, r, pages.Clean(r.PathValue("path")))
+		return
+	}
+	v := s.newView(r, "„"+pages.Base(f.Path)+"“ löschen")
+	v.NoIndex, v.Path = true, f.Path
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
+		c, err := s.wiki.Delete(r.Context(), f.ID, r.PostFormValue("nachricht"), r.PostFormValue("unterseiten") != "")
+		if err == nil {
+			s.redirect(w, r, "/-/aenderung/"+strconv.Itoa(c.Nr), "geloescht")
+			return
+		}
+		v.Problem, status = problem(r, err)
+	}
+	v.Data = deleteForm{f.ID, s.wiki.Children(f.Path)}
+	s.render(w, r, status, "loeschen.html", v)
+}

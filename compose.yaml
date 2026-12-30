@@ -17,11 +17,14 @@ services:
   wiki:
     build: .
     restart: unless-stopped
+    stop_grace_period: 30s
+    # Unter Linux muss diesem Benutzer der Ordner daten gehören.
+    user: "${WIKI_UID:-1000}:${WIKI_GID:-1000}"
     environment:
+      WIKI_NAMEN: ${WIKI_NAMEN:-localhost},127.0.0.1
       WIKI_DATENBANK: postgres://wiki:${DB_PASSWORT:-nurlokal}@db:5432/wiki
     volumes:
-      # Etappe 1 liest nur. Schreiben kommt mit dem Versionsspeicher.
-      - ./daten:/daten:ro
+      - ./daten:/daten
     healthcheck:
       test: ["CMD", "/wiki", "gesund"]
       interval: 10s

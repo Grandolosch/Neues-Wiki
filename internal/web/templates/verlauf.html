@@ -1,0 +1,18 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1>{{with .Path}}<p class="zahl"><a href="{{seite .}}">Zur Seite</a></p>{{end}}</header>
+<form method="get" action="/-/vergleich/{{.Data.ID}}">
+<div class="breit-tabelle"><table class="versionen">
+<thead><tr><th><span class="nurlesen">Ältere Version</span></th><th><span class="nurlesen">Neuere Version</span></th><th>Version</th><th>Nachricht</th><th></th></tr></thead>
+<tbody>{{$id := .Data.ID}}{{range $i, $c := .Data.Items}}<tr>
+<td><input type="radio" name="von" value="{{.Nr}}" aria-label="Ältere: Version {{.Nr}}"{{if eq $i 1}} checked{{end}}{{if not .File.NewHash}} disabled{{end}}></td>
+<td><input type="radio" name="bis" value="{{.Nr}}" aria-label="Neuere: Version {{.Nr}}"{{if eq $i 0}} checked{{end}}></td>
+<td class="fest"><a href="/-/aenderung/{{.Nr}}">{{.Nr}}</a>{{if .Current}} (aktuell){{end}}<br><span class="wann">{{template "wann" .}}</span></td>
+<td>{{.Message}}{{if eq .File.Action "umbenannt"}}<br><span class="wann">{{.File.OldPath}} → {{.File.NewPath}}</span>{{end}}</td>
+<td class="fest">{{if .File.NewHash}}<a href="/-/version/{{$id}}/{{.Nr}}">Ansehen</a>{{end}}</td>
+</tr>{{end}}</tbody></table></div>
+{{if gt (len .Data.Items) 1}}<p><button class="knopf">Vergleichen</button></p>{{end}}
+</form>
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}

@@ -3,6 +3,6 @@
 <header class="titel"><h1>{{.Title}}</h1><p class="zahl">{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</p></header>
 {{if .Entries}}<ul class="liste">{{range .Entries}}<li><a href="{{seite .Path}}">{{.Title}}</a></li>{{end}}</ul>
 {{else}}<p>Hier gibt es noch keine Seiten.</p>{{end}}
-{{if or .Prev .Next}}<nav class="blaettern" aria-label="Blättern">{{with .Prev}}<a href="{{.}}" rel="prev">Zurück</a>{{end}}{{with .Next}}<a href="{{.}}" rel="next">Weiter</a>{{end}}</nav>{{end}}
+{{template "blaettern" .}}
 </article>
 {{template "unten" .}}

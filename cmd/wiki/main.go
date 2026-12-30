@@ -2,6 +2,7 @@
 //
 //	wiki              startet das Wiki
 //	wiki gesund       prüft, ob ein laufendes Wiki antwortet
+//	wiki pruefen      liest alle gespeicherten Versionen und prüft sie
 //	wiki testdaten    legt viele Seiten für Messungen an
 //	wiki messen       misst die Antwortzeit eines laufenden Wikis
 package main
@@ -15,13 +16,16 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/Grandolosch/Neues-Wiki/beispiele"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
-	"github.com/Grandolosch/Neues-Wiki/internal/index"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
+	"github.com/Grandolosch/Neues-Wiki/internal/versions"
 	"github.com/Grandolosch/Neues-Wiki/internal/web"
+	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
 func main() {
@@ -37,6 +41,8 @@ func main() {
 		err = serve(ctx)
 	case "gesund":
 		err = healthy()
+	case "pruefen":
+		err = verify()
 	case "testdaten":
 		err = testData(os.Args[2:])
 	case "messen":
@@ -63,6 +69,9 @@ func serve(ctx context.Context) error {
 	if err != nil || every <= 0 {
 		return fmt.Errorf("WIKI_ABGLEICH: %q ist keine Zeitangabe wie 5s", os.Getenv("WIKI_ABGLEICH"))
 	}
+	if err := beispiele.Fill(dataDir); err != nil {
+		return fmt.Errorf("datenordner %s ist nicht beschreibbar: %w", dataDir, err)
+	}
 	cfg, err := config.Load(filepath.Join(dataDir, "wiki.yaml"))
 	if err != nil {
 		return err
@@ -73,17 +82,13 @@ func serve(ctx context.Context) error {
 	}
 	defer db.Close()
 
-	begin := time.Now()
-	indexer := index.New(filepath.Join(dataDir, "seiten"), db, cfg.ExternalNewTab)
-	stats, err := indexer.Run(ctx)
-	if err != nil {
-		return fmt.Errorf("seiten einlesen: %w", err)
-	}
-	slog.Info("Seiten eingelesen", "seiten", stats.Total, "umgewandelt", stats.Rendered, "dauer", time.Since(begin).Round(time.Millisecond))
-
-	site, err := web.New(cfg, db)
+	service, err := wiki.Open(ctx, cfg, dataDir, db)
 	if err != nil {
 		return err
+	}
+	site, err := web.New(cfg, db, service, strings.Split(env("WIKI_NAMEN", "localhost,127.0.0.1,::1"), ","))
+	if err != nil {
+		return errors.Join(err, service.Close())
 	}
 	srv := &http.Server{
 		Addr:              env("WIKI_LAUSCHT", "127.0.0.1:8000"),
@@ -96,7 +101,7 @@ func serve(ctx context.Context) error {
 	watching := make(chan struct{})
 	go func() {
 		defer close(watching)
-		indexer.Watch(ctx, every)
+		service.Watch(ctx, every)
 	}()
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
@@ -104,7 +109,7 @@ func serve(ctx context.Context) error {
 
 	select {
 	case err := <-failed:
-		return err
+		return errors.Join(err, service.Close())
 	case <-ctx.Done():
 	}
 	bye, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -112,9 +117,22 @@ func serve(ctx context.Context) error {
 	err = srv.Shutdown(bye)
 	<-watching
 	if errors.Is(err, context.DeadlineExceeded) {
-		return nil
+		err = nil // ein Browser hielt seine Verbindung offen
 	}
-	return err
+	return errors.Join(err, service.Close())
+}
+
+func verify() error {
+	vs, err := versions.OpenReadOnly(filepath.Join(env("WIKI_DATEN", "daten"), "versionen"))
+	if err != nil {
+		return err
+	}
+	n, err := vs.Verify()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%d Änderungen und %d Fassungen geprüft, alles in Ordnung\n", vs.Head(), n)
+	return nil
 }
 
 func healthy() error {

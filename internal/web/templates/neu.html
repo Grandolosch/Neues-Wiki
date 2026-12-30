@@ -1,0 +1,11 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<form method="get" action="/-/neu" class="formular">
+{{if gt (len .Config.Kinds) 1}}<fieldset><legend>Art</legend>{{range $i, $k := .Config.Kinds}}<label><input type="radio" name="art" value="{{$i}}"{{if eq $i $.Data.Kind}} checked{{end}}> {{$k.Name}}</label>{{end}}</fieldset>{{end}}
+<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="200" autofocus autocomplete="off"></label>
+<p class="hilfe">Am besten kurz und eindeutig. Der Name ist zugleich die Überschrift. Ein Schrägstrich legt einen Unterordner an.</p>
+<p><button class="knopf">Weiter</button></p>
+</form>
+</article>
+{{template "unten" .}}

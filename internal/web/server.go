@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,6 +22,8 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
+	"github.com/Grandolosch/Neues-Wiki/internal/versions"
+	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
 //go:embed templates/*.html
@@ -35,6 +38,9 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-spe
 // Server beantwortet alle Anfragen des Wikis.
 type Server struct {
 	cfg    config.Config
+	wiki   *wiki.Service
+	hosts  map[string]bool // unter diesen Namen antwortet das Wiki
+	loc    *time.Location
 	store  *store.Store
 	assets assets
 	tmpl   *template.Template
@@ -42,12 +48,18 @@ type Server struct {
 }
 
 // New legt den Server an.
-func New(cfg config.Config, s *store.Store) (*Server, error) {
+func New(cfg config.Config, s *store.Store, w *wiki.Service, hosts []string) (*Server, error) {
+	loc := cfg.Location()
 	a, err := loadAssets()
 	if err != nil {
 		return nil, err
 	}
-	tmpl, err := template.New("").Funcs(template.FuncMap{"seite": pages.URL}).ParseFS(templateFS, "templates/*.html")
+	tmpl, err := template.New("").Funcs(template.FuncMap{
+		"seite": pages.URL,
+		"zeit":  func(t time.Time) string { return t.In(loc).Format("02.01.2006, 15:04") },
+		"iso":   func(t time.Time) string { return t.Format(time.RFC3339) },
+		"plus":  func(a, b int) int { return a + b },
+	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +76,11 @@ func New(cfg config.Config, s *store.Store) (*Server, error) {
 		}
 		h.Write(raw)
 	}
-	return &Server{cfg: cfg, store: s, assets: a, tmpl: tmpl, shell: hex.EncodeToString(h.Sum(nil)[:6])}, nil
+	allowed := map[string]bool{}
+	for _, h := range hosts {
+		allowed[strings.ToLower(strings.TrimSpace(h))] = true
+	}
+	return &Server{cfg: cfg, store: s, wiki: w, hosts: allowed, loc: loc, assets: a, tmpl: tmpl, shell: hex.EncodeToString(h.Sum(nil)[:6])}, nil
 }
 
 // Handler verteilt die Anfragen. Alles unter /-/ gehört dem Wiki selbst,
@@ -75,20 +91,50 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /-/gesund", s.health)
 	mux.HandleFunc("GET /-/alle/{nr}", s.listKind)
 	mux.HandleFunc("GET /-/quelltext/{path...}", s.source)
+	mux.HandleFunc("GET /-/neu", s.create)
+	mux.HandleFunc("GET /-/bearbeiten/{path...}", s.edit)
+	mux.HandleFunc("POST /-/api/vorschau", s.preview)
+	mux.HandleFunc("POST /-/api/speichern", s.save)
+	mux.HandleFunc("GET /-/umbenennen/{path...}", s.rename)
+	mux.HandleFunc("POST /-/umbenennen/{path...}", s.rename)
+	mux.HandleFunc("GET /-/loeschen/{path...}", s.delete)
+	mux.HandleFunc("POST /-/loeschen/{path...}", s.delete)
+	mux.HandleFunc("GET /-/aenderungen", s.changes)
+	mux.HandleFunc("GET /-/verlauf/{path...}", s.history)
+	mux.HandleFunc("GET /-/aenderung/{nr}", s.change)
+	mux.HandleFunc("POST /-/aenderung/{nr}", s.revert)
+	mux.HandleFunc("GET /-/vergleich/{id}", s.compare)
+	mux.HandleFunc("GET /-/version/{id}/{nr}", s.oldVersion)
+	mux.HandleFunc("GET /-/version/{id}/{nr}/quelltext", s.oldSource)
+	mux.HandleFunc("GET /-/herkunft/{path...}", s.blame)
+	mux.HandleFunc("GET /-/abweichungen", s.deviations)
+	mux.HandleFunc("POST /-/abweichungen", s.deviations)
 	mux.HandleFunc("GET /-/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r, "") })
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, assetPrefix+"symbol.svg", http.StatusFound)
 	})
 	mux.HandleFunc("GET /{path...}", s.page)
-	return guard(mux)
+	// Fremde Webseiten dürfen im Namen des Benutzers nichts verändern.
+	return s.guard(http.NewCrossOriginProtection().Handler(mux))
 }
 
-func guard(next http.Handler) http.Handler {
+// guard setzt die Schutzangaben für den Browser und weist unbekannte
+// Rechnernamen ab. Sonst könnte eine fremde Webseite ihren eigenen Namen auf
+// diesen Rechner zeigen lassen und das Wiki auslesen.
+func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		host := r.Host
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		if !s.hosts[strings.ToLower(strings.Trim(host, "[]"))] {
+			http.Error(w, "Unter diesem Namen ist das Wiki nicht erreichbar (Einstellung WIKI_NAMEN).", http.StatusMisdirectedRequest)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -112,11 +158,42 @@ type view struct {
 	Description string
 	Content     template.HTML
 	Headings    []tocItem
-	SourceURL   string
+	Actions     actions
 	Path        string
+	Notice      string
+	Problem     string
+	Deviations  int
+	NoIndex     bool
+	Data        any // Inhalt der einzelnen Vorlagen
 	Entries     []store.Entry
 	Total       int
 	Prev, Next  string
+}
+
+// actions sind die Adressen im Menü einer Seite. Fehlt eine, entfällt sie.
+type actions struct {
+	Edit, History, Blame, Source, Rename, Delete string
+}
+
+func pageActions(path string) actions {
+	u := pages.URL(path)
+	return actions{
+		Edit: "/-/bearbeiten" + u, History: "/-/verlauf" + u, Blame: "/-/herkunft" + u,
+		Source: "/-/quelltext" + u, Rename: "/-/umbenennen" + u, Delete: "/-/loeschen" + u,
+	}
+}
+
+// notices sind kurze Meldungen nach einer Weiterleitung. In der Adresse steht
+// nur ihr Kürzel, damit niemand über einen Link eigene Texte einschleust.
+var notices = map[string]string{
+	"gespeichert":  "Gespeichert.",
+	"unveraendert": "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
+	"vorhanden":    "Diese Seite gibt es schon.",
+	"umbenannt":    "Umbenannt.",
+	"geloescht":    "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
+	"zurueck":      "Zurückgenommen.",
+	"uebernommen":  "Als neue Version übernommen.",
+	"verworfen":    "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
 }
 
 type tocItem struct {
@@ -142,7 +219,8 @@ func toc(hs []markup.Heading) []tocItem {
 }
 
 func (s *Server) newView(r *http.Request, title string) *view {
-	v := &view{Config: s.cfg, Assets: s.assets, Title: title}
+	v := &view{Config: s.cfg, Assets: s.assets, Title: title, Notice: notices[r.URL.Query().Get("hinweis")]}
+	v.Deviations = len(s.wiki.Deviations())
 	if c, err := r.Cookie("design"); err == nil && (c.Value == "hell" || c.Value == "dunkel") {
 		v.Theme = c.Value
 	}
@@ -157,6 +235,8 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	for i, k := range s.cfg.Kinds {
 		add(&v.Nav, k.Plural, "/-/alle/"+strconv.Itoa(i+1))
 	}
+	add(&v.Nav, "Letzte Änderungen", "/-/aenderungen")
+	add(&v.Nav, "Seite erstellen", "/-/neu")
 	for _, m := range s.cfg.Menu {
 		target := m.Target
 		if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
@@ -191,6 +271,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		want = "/"
 	}
 	if r.URL.EscapedPath() != want && !sameURL(r.URL.EscapedPath(), want) {
+		if r.URL.RawQuery != "" {
+			want += "?" + r.URL.RawQuery
+		}
 		http.Redirect(w, r, want, http.StatusFound)
 		return
 	}
@@ -199,7 +282,11 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if want == "/" {
 		v.Title = ""
 	}
-	etag := fmt.Sprintf(`"%s-%s-%s%t"`, p.ETag, s.shell, v.Theme, v.SidebarOff)
+	var last versions.Change
+	if f, ok := s.wiki.Versions.File(p.ID); ok {
+		last, _ = s.wiki.Versions.Change(f.Nr)
+	}
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%d%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.Deviations, noticeKey(r))
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")
@@ -214,8 +301,16 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	v.Description = p.Description
 	v.Content = template.HTML(p.HTML) //nolint:gosec // in markup geprüft und bereinigt
 	v.Headings = toc(p.Headings)
-	v.SourceURL = "/-/quelltext" + pages.URL(p.Path)
+	v.Actions = pageActions(p.Path)
+	v.Data = last
 	s.render(w, r, http.StatusOK, "seite.html", v)
+}
+
+func noticeKey(r *http.Request) string {
+	if key := r.URL.Query().Get("hinweis"); notices[key] != "" {
+		return key
+	}
+	return ""
 }
 
 // sameURL vergleicht Adressen unabhängig davon, welche Zeichen der Browser
@@ -287,28 +382,25 @@ func pageNumber(r *http.Request) int {
 }
 
 func (v *view) paginate(entries []store.Entry, total, page int) {
-	v.Entries, v.Total = entries, total
+	v.Entries = entries
+	v.paginateBy(total, page, pageSize)
+}
+
+func (v *view) paginateBy(total, page, size int) {
+	v.Total = total
 	if page > 1 {
 		v.Prev = "?blatt=" + strconv.Itoa(page-1)
 	}
-	if page*pageSize < total {
+	if page*size < total {
 		v.Next = "?blatt=" + strconv.Itoa(page+1)
 	}
 }
 
-func (s *Server) source(w http.ResponseWriter, r *http.Request) {
-	src, err := s.store.Source(r.Context(), pages.Key(r.PathValue("path")))
-	if errors.Is(err, store.ErrNotFound) {
-		s.notFound(w, r, pages.Clean(r.PathValue("path")))
-		return
-	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write([]byte(src))
+// missingPage erklärt, warum es eine Seite nicht gibt.
+type missingPage struct {
+	CreateURL string
+	Gone      *versions.Change // letzte Änderung an der früheren Seite
+	NewPath   string           // leer, wenn sie gelöscht wurde
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
@@ -318,6 +410,19 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
 	}
 	v := s.newView(r, title)
 	v.Path = path
+	if path != "" {
+		m := missingPage{}
+		if clean, err := pages.Sanitize(path); err == nil && clean == path {
+			m.CreateURL = "/-/bearbeiten" + pages.URL(path)
+		}
+		if id, ok := s.wiki.Versions.FindDeleted(path); ok {
+			if h := s.wiki.Versions.History(id); len(h) > 0 {
+				c, f, _ := s.wiki.Versions.At(id, h[len(h)-1])
+				m.Gone, m.NewPath = &c, f.NewPath
+			}
+		}
+		v.Data = m
+	}
 	s.render(w, r, http.StatusNotFound, "fehlt.html", v)
 }
 
@@ -341,7 +446,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	if h.Get("Cache-Control") == "" {
 		h.Set("Cache-Control", "no-store")
 	}
-	if status != http.StatusOK {
+	if status != http.StatusOK || v.NoIndex {
 		h.Set("X-Robots-Tag", "noindex")
 	}
 	w.WriteHeader(status)

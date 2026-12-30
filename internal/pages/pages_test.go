@@ -41,3 +41,27 @@ func TestURL(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestSanitize(t *testing.T) {
+	for in, want := range map[string]string{
+		" Rudolf  II. ":       "Rudolf II.",
+		`a:b*c?"<d>|#[e]\f`:   "abcdef",
+		"../.versteckt/x":     "versteckt/x",
+		"Ordner./Seite":       "Ordner/Seite",
+		"\u200bUn\u202esicht": "Unsicht",
+		"Zeile\nzwei":         "Zeile zwei",
+	} {
+		got, err := Sanitize(in)
+		if err != nil || got != want {
+			t.Errorf("Sanitize(%q) = %q, %v", in, got, err)
+		}
+		if again, _ := Sanitize(got); again != got {
+			t.Errorf("Sanitize ist nicht stabil: %q wird %q", got, again)
+		}
+	}
+	for _, in := range []string{"", " ? ", "...", "-", "-/x", "con", "Nul.txt", "Quellen/COM1", "_wiki", "_WIKI/", string(make([]byte, 300))} {
+		if got, err := Sanitize(in); err == nil {
+			t.Errorf("Sanitize(%q) = %q, erwartet einen Fehler", in, got)
+		}
+	}
+}

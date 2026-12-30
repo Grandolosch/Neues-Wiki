@@ -11,6 +11,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
+COPY beispiele/ beispiele/
 COPY --from=oberflaeche /bau/internal/web/dist internal/web/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /wiki ./cmd/wiki
 
