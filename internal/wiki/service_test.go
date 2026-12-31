@@ -15,6 +15,8 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
 )
 
+var admin = Author{ID: 7, Name: "Ada", System: true}
+
 type env struct {
 	*Service
 	t   *testing.T
@@ -63,7 +65,7 @@ func (e *env) save(path, text string) int64 {
 	if f, ok := e.Versions.Find(path); ok {
 		r.ID, r.Base = f.ID, f.Nr
 	}
-	if _, c, err := e.Save(context.Background(), r); err != nil || c != nil {
+	if _, c, err := e.Save(context.Background(), admin, r); err != nil || c != nil {
 		e.t.Fatal(path, c, err)
 	}
 	f, _ := e.Versions.Find(path)
@@ -119,14 +121,14 @@ func TestSaveAndConflicts(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	id := e.save("Ada", "eins")
 	base := e.Versions.Head()
-	if r, _, _ := e.Save(ctx, SaveRequest{ID: id, Base: base, Text: "eins"}); !r.Unchanged || e.Versions.Head() != base {
+	if r, _, _ := e.Save(ctx, admin, SaveRequest{ID: id, Base: base, Text: "eins"}); !r.Unchanged || e.Versions.Head() != base {
 		t.Error("gleicher Text ergibt eine neue Version")
 	}
 	e.save("Ada", "zwei")
 	conflict := func(kind string, r SaveRequest) *Conflict {
 		t.Helper()
 		head := e.Versions.Head()
-		_, c, err := e.Save(ctx, r)
+		_, c, err := e.Save(ctx, admin, r)
 		if err != nil || c == nil || c.Kind != kind || e.Versions.Head() != head {
 			t.Fatalf("erwartet %s: %+v %v", kind, c, err)
 		}
@@ -141,16 +143,16 @@ func TestSaveAndConflicts(t *testing.T) {
 	conflict("geändert", SaveRequest{ID: id, Base: c.Change.Nr, Text: "drei"})
 	conflict("angelegt", SaveRequest{Path: "ada", Text: "neu"})
 	base = e.Versions.Head()
-	if _, err := e.Rename(ctx, id, "Ada L.", "", true); err != nil {
+	if _, err := e.Rename(ctx, admin, id, "Ada L.", "", true); err != nil {
 		t.Fatal(err)
 	}
 	conflict("umbenannt", SaveRequest{ID: id, Base: base, Text: "fünf"})
 	base = e.Versions.Head()
-	if _, err := e.Delete(ctx, id, "", true); err != nil {
+	if _, err := e.Delete(ctx, admin, id, "", true); err != nil {
 		t.Fatal(err)
 	}
 	c = conflict("gelöscht", SaveRequest{ID: id, Base: base, Text: "fünf"})
-	if _, c, err := e.Save(ctx, SaveRequest{ID: id, Base: c.Change.Nr, Text: "fünf"}); c != nil || err != nil {
+	if _, c, err := e.Save(ctx, admin, SaveRequest{ID: id, Base: c.Change.Nr, Text: "fünf"}); c != nil || err != nil {
 		t.Fatal(c, err)
 	}
 	if e.text("Ada L.") != "fünf" {
@@ -164,7 +166,7 @@ func TestRenameAdjustsLinks(t *testing.T) {
 	id := e.save("Quellen/Brief", "Ich: [[Quellen/Brief]]")
 	e.save("A", "[[Brief]] [[Quellen/Brief|x]] `[[Brief]]` [[Briefe]]")
 	head := e.Versions.Head()
-	if _, err := e.Rename(ctx, id, "quellen/Brief 2", "", true); err != nil {
+	if _, err := e.Rename(ctx, admin, id, "quellen/Brief 2", "", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.text("A"); got != "[[Brief 2]] [[Quellen/Brief 2|x]] `[[Brief]]` [[Briefe]]" {
@@ -178,18 +180,18 @@ func TestRenameAdjustsLinks(t *testing.T) {
 	}
 	e.consistent()
 	// Nur die Schreibweise.
-	if _, err := e.Rename(ctx, id, "Quellen/BRIEF 2", "", false); err != nil {
+	if _, err := e.Rename(ctx, admin, id, "Quellen/BRIEF 2", "", false); err != nil {
 		t.Fatal(err)
 	}
 	e.consistent()
 	for _, name := range []string{"", "a", "Quellen/BRIEF 2", "?"} {
-		if _, err := e.Rename(ctx, id, name, "", false); !isUserError(err) {
+		if _, err := e.Rename(ctx, admin, id, name, "", false); !isUserError(err) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
 	// Beide Umbenennungen zurücknehmen.
 	for _, nr := range []int{head + 2, head + 1} {
-		if _, err := e.Revert(ctx, nr, ""); err != nil {
+		if _, err := e.Revert(ctx, admin, nr, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -205,38 +207,38 @@ func TestRevert(t *testing.T) {
 	e.save("A", "A\nb\nc\n")
 	second := e.Versions.Head()
 	e.save("A", "A\nb\nC\n")
-	if _, err := e.Revert(ctx, second, ""); err != nil || e.text("A") != "a\nb\nC\n" {
+	if _, err := e.Revert(ctx, admin, second, ""); err != nil || e.text("A") != "a\nb\nC\n" {
 		t.Fatal(err, e.text("A"))
 	}
 	undo := e.Versions.Head()
-	if _, err := e.Revert(ctx, undo, ""); err != nil || e.text("A") != "A\nb\nC\n" {
+	if _, err := e.Revert(ctx, admin, undo, ""); err != nil || e.text("A") != "A\nb\nC\n" {
 		t.Fatal("Rücknahme nicht zurückgenommen", err)
 	}
 	head := e.Versions.Head()
 	e.save("A", "ganz anders\n")
-	if _, err := e.Revert(ctx, second, ""); !isUserError(err) || e.Versions.Head() != head+1 {
+	if _, err := e.Revert(ctx, admin, second, ""); !isUserError(err) || e.Versions.Head() != head+1 {
 		t.Error("widersprüchliche Rücknahme:", err)
 	}
-	if _, err := e.Revert(ctx, 1, ""); !isUserError(err) {
+	if _, err := e.Revert(ctx, admin, 1, ""); !isUserError(err) {
 		t.Error("geänderte Seite durch Rücknahme gelöscht:", err)
 	}
 	e.save("A/Unter", "u")
-	c, err := e.Delete(ctx, id, "", true)
+	c, err := e.Delete(ctx, admin, id, "", true)
 	if err != nil || len(c.Files) != 2 {
 		t.Fatal(c, err)
 	}
 	e.consistent()
 	other := e.save("A", "andere Seite")
-	if _, err := e.Revert(ctx, c.Nr, ""); !isUserError(err) {
+	if _, err := e.Revert(ctx, admin, c.Nr, ""); !isUserError(err) {
 		t.Error("vergebener Name:", err)
 	}
-	if _, err := e.Delete(ctx, other, "", false); err != nil {
+	if _, err := e.Delete(ctx, admin, other, "", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Revert(ctx, c.Nr, ""); err != nil || e.text("A") != "ganz anders\n" || e.text("A/Unter") != "u" {
+	if _, err := e.Revert(ctx, admin, c.Nr, ""); err != nil || e.text("A") != "ganz anders\n" || e.text("A/Unter") != "u" {
 		t.Error("Löschung nicht zurückgenommen:", err)
 	}
-	if _, err := e.Revert(ctx, c.Nr, ""); !isUserError(err) {
+	if _, err := e.Revert(ctx, admin, c.Nr, ""); !isUserError(err) {
 		t.Error("zweimal zurückgenommen:", err)
 	}
 	e.consistent()
@@ -274,7 +276,7 @@ func TestOutsideChanges(t *testing.T) {
 		return out
 	}
 	id, _ := e.Versions.Find("B")
-	if err := e.Adopt(ctx, tokens("B", "B2", "Neu"), ""); err != nil {
+	if err := e.Adopt(ctx, admin, tokens("B", "B2", "Neu"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if f, ok := e.Versions.Find("B2"); !ok || f.ID != id.ID {
@@ -330,7 +332,7 @@ func TestCrashAtEveryStep(t *testing.T) {
 	actions := map[string]func(e *env) error{
 		"speichern": func(e *env) error {
 			f, _ := e.Versions.Find("A")
-			_, c, err := e.Save(ctx, SaveRequest{ID: f.ID, Base: f.Nr, Text: "neu"})
+			_, c, err := e.Save(ctx, admin, SaveRequest{ID: f.ID, Base: f.Nr, Text: "neu"})
 			if c != nil {
 				err = fmt.Errorf("%+v", c)
 			}
@@ -338,12 +340,12 @@ func TestCrashAtEveryStep(t *testing.T) {
 		},
 		"umbenennen": func(e *env) error {
 			f, _ := e.Versions.Find("A")
-			_, err := e.Rename(ctx, f.ID, "Ordner/Z", "", true)
+			_, err := e.Rename(ctx, admin, f.ID, "Ordner/Z", "", true)
 			return err
 		},
 		"löschen": func(e *env) error {
 			f, _ := e.Versions.Find("A")
-			_, err := e.Delete(ctx, f.ID, "", true)
+			_, err := e.Delete(ctx, admin, f.ID, "", true)
 			return err
 		},
 	}
@@ -418,15 +420,15 @@ func TestStaleDatabaseCatchesUp(t *testing.T) {
 func TestMessages(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	e.save("A", "a")
-	if c, _ := e.Versions.Change(1); c.Message != "Seite angelegt" || c.Author != "Lokal" {
+	if c, _ := e.Versions.Change(1); c.Message != "Seite angelegt" || c.Author != "Ada" || c.User != 7 {
 		t.Errorf("%+v", c)
 	}
 	e.cfg.MessageMode = "pflicht"
 	e.reopen(nil)
-	if _, _, err := e.Save(ctx, SaveRequest{Path: "B", Text: "b"}); !isUserError(err) {
+	if _, _, err := e.Save(ctx, admin, SaveRequest{Path: "B", Text: "b"}); !isUserError(err) {
 		t.Error("ohne Pflichtnachricht gespeichert")
 	}
-	if _, _, err := e.Save(ctx, SaveRequest{Path: "B", Text: "b", Message: strings.Repeat("ä", 600)}); err != nil {
+	if _, _, err := e.Save(ctx, admin, SaveRequest{Path: "B", Text: "b", Message: strings.Repeat("ä", 600)}); err != nil {
 		t.Error(err)
 	}
 }

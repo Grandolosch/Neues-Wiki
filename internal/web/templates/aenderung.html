@@ -5,12 +5,12 @@
 {{range .Data.Files}}<section class="datei"><h2>{{template "betroffen" .}}</h2>
 {{if .Rows}}{{template "vergleich" .Rows}}{{else if eq .Action "umbenannt"}}<p>Der Text ist unverändert.</p>{{else}}<p>Der Text ist leer.</p>{{end}}</section>{{end}}
 {{template "blaettern" .}}
-<form method="post" class="formular zuruecknehmen">
+{{if .Who.CanWrite}}<form method="post" class="formular zuruecknehmen">
 <h2>Zurücknehmen</h2>
 <p>Stellt den Stand vor dieser Änderung wieder her. Spätere Änderungen an anderen Stellen bleiben erhalten.</p>
 {{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
 <p><button class="knopf">Änderung zurücknehmen</button></p>
-</form>
+</form>{{end}}
 <nav class="blaettern" aria-label="Benachbarte Änderungen">{{if gt $c.Nr 1}}<a href="/-/aenderung/{{plus $c.Nr -1}}">Vorige Änderung</a>{{end}}{{if lt $c.Nr .Data.Head}}<a href="/-/aenderung/{{plus $c.Nr 1}}">Nächste Änderung</a>{{end}}</nav>
 </article>
 {{template "unten" .}}

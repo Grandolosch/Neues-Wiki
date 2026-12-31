@@ -1,6 +1,7 @@
 {{template "oben" .}}
 <article class="weit">
 <header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
 {{if .Data}}<p>Diese Dateien im Ordner <code>daten/seiten</code> wurden nicht im Wiki geändert. Übernimm sie als neue Version oder stelle den Stand des Wikis wieder her. Verworfene Dateien wandern in den Ordner <code>daten/papierkorb</code>.</p>
 <form method="post" class="abgleich">
 {{range .Data}}<section class="datei"><h2><label><input type="checkbox" name="datei" value="{{.Token}}" checked> <span class="tat">{{.Kind}}</span> {{.Path}}</label></h2>{{if .Rows}}{{template "vergleich" .Rows}}{{else}}<p>Kein sichtbarer Unterschied, nur Zeilenenden oder ein leerer Text.</p>{{end}}</section>{{end}}

@@ -1,0 +1,10 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Data.Code}}<form method="post" action="{{if .Data.Reset}}/-/passwort{{else}}/-/bestaetigen{{end}}">
+<input type="hidden" name="code" value="{{.Data.Code}}">
+<p>{{if .Data.Reset}}Du wirst angemeldet und kannst dann ein neues Passwort setzen. Der Link gilt nur einmal.{{else}}Damit ist deine Adresse bestätigt, und du kannst dich anmelden.{{end}}</p>
+<p><button class="knopf">{{if .Data.Reset}}Weiter{{else}}Bestätigen{{end}}</button></p>
+</form>{{else}}<p class="knoepfe">{{if .Data.Reset}}<a href="/-/passwort-vergessen">Neuen Link anfordern</a>{{end}}<a href="/-/anmelden">Zur Anmeldung</a></p>{{end}}
+</article>
+{{template "unten" .}}

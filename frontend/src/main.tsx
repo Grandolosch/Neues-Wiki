@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import { addPasswordToggles, guardForms } from './forms'
 import { Header } from './Header'
 import { listenForShortcuts } from './shortcuts'
 import { followHeadings } from './toc'
@@ -7,11 +8,13 @@ import './style.css'
 const menu = document.getElementById('w-menue')
 const sidebarSlot = document.getElementById('w-leiste-knopf')
 if (menu && sidebarSlot) {
-  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '' }))
+  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '', submit: 'senden' in a.dataset, first: 'gruppe' in a.dataset }))
   createRoot(menu).render(<Header sidebarSlot={sidebarSlot} links={links} />)
 }
 followHeadings()
 listenForShortcuts()
+addPasswordToggles()
+guardForms()
 
 // Eine Meldung wie „Gespeichert“ soll beim Neuladen nicht wieder erscheinen.
 const here = new URL(location.href)
@@ -24,4 +27,9 @@ if (here.searchParams.has('hinweis')) {
 const editor = document.getElementById('w-editor')
 if (editor) {
   void import('./Editor').then(({ mountEditor }) => mountEditor(editor))
+}
+
+const users = document.getElementById('w-benutzer')
+if (users) {
+  void import('./users').then(({ mountUsers }) => mountUsers(users))
 }

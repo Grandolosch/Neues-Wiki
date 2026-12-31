@@ -105,7 +105,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 		items = append(items, changeItem{Change: c, File: s.item(f), Current: exists && i == len(h)})
 	}
 	if exists {
-		v.Actions, v.Path = pageActions(path), path
+		v.Actions, v.Path = s.pageActions(r, path), path
 	}
 	v.NoIndex = true
 	v.Data = map[string]any{"ID": id, "Items": items}
@@ -165,7 +165,7 @@ func (s *Server) showChange(w http.ResponseWriter, r *http.Request, trouble stri
 func (s *Server) revert(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
 	nr, _ := strconv.Atoi(r.PathValue("nr"))
-	c, err := s.wiki.Revert(r.Context(), nr, r.PostFormValue("nachricht"))
+	c, err := s.wiki.Revert(r.Context(), s.author(r), nr, r.PostFormValue("nachricht"))
 	if err != nil {
 		text, status := problem(r, err)
 		s.showChange(w, r, text, status)
@@ -230,6 +230,9 @@ func (s *Server) oldVersion(w http.ResponseWriter, r *http.Request) {
 	data := map[string]any{"Change": c, "File": s.item(f)}
 	if cur, ok := s.wiki.Versions.File(f.ID); ok {
 		data["Now"] = cur
+		if s.mayEdit(r, cur.Path) {
+			v.Actions.Edit = "/-/bearbeiten" + pages.URL(cur.Path)
+		}
 	}
 	v.Data = data
 	s.render(w, r, http.StatusOK, "alteversion.html", v)
@@ -291,7 +294,7 @@ func (s *Server) blame(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v := s.newView(r, "Zeilenherkunft von „"+pages.Base(f.Path)+"“")
-	v.Actions, v.Path, v.NoIndex = pageActions(f.Path), f.Path, true
+	v.Actions, v.Path, v.NoIndex = s.pageActions(r, f.Path), f.Path, true
 	v.Data = map[string]any{"ID": f.ID, "Rows": rows}
 	s.render(w, r, http.StatusOK, "herkunft.html", v)
 }
@@ -320,7 +323,7 @@ func (s *Server) deviations(w http.ResponseWriter, r *http.Request) {
 				notice = "verworfen"
 				err = s.wiki.Discard(choice)
 			} else {
-				err = s.wiki.Adopt(r.Context(), choice, r.PostFormValue("nachricht"))
+				err = s.wiki.Adopt(r.Context(), s.author(r), choice, r.PostFormValue("nachricht"))
 			}
 		}
 		if err == nil {

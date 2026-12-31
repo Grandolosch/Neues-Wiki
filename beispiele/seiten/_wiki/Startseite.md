@@ -10,7 +10,9 @@ Was sich im Text formatieren lässt, steht unter [[_wiki/Formatierung|Formatieru
 
 ## Eigene Seiten anlegen
 
-Über „Seite erstellen“ in der Seitenleiste oder mit der Taste `c`. Zum Bearbeiten dient der Stift oben rechts oder die Taste `e`.
+Dafür brauchst du ein Konto mit Freigabe. Das erste Konto hat automatisch alle Rechte.
+
+Neue Seiten entstehen über „Seite erstellen“ in der Seitenleiste oder mit der Taste `c`. Zum Bearbeiten dient der Stift oben rechts oder die Taste `e`.
 
 Jede Änderung wird als Version gespeichert und lässt sich unter „Letzte Änderungen“ zurücknehmen.
 

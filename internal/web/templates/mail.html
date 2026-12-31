@@ -1,0 +1,19 @@
+{{template "oben" .}}
+<article class="weit">{{$c := .Data.C}}
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
+{{with .Data.Failure}}<p class="meldung problem">Die letzte E-Mail ließ sich nicht verschicken ({{zeit .Time}}): {{.Text}}</p>{{end}}
+<p>Über diesen Postausgang verschickt das Wiki Links zum Zurücksetzen des Passworts und Benachrichtigungen. Die Angaben nennt dir der Anbieter deines Postfachs unter „SMTP“.</p>
+<form method="post" class="formular" data-warnen>
+<label class="feld">Server (leer: keine E-Mails)<input type="text" name="server" value="{{$c.Host}}" autocomplete="off" placeholder="smtp.example.org"></label>
+<label class="feld">Verschlüsselung<select name="sicherheit"><option value="starttls"{{if eq $c.Security "starttls"}} selected{{end}}>STARTTLS, meist Anschluss 587</option><option value="tls"{{if eq $c.Security "tls"}} selected{{end}}>TLS, meist Anschluss 465</option><option value="keine"{{if eq $c.Security "keine"}} selected{{end}}>Keine, nur im eigenen Netz</option></select></label>
+<label class="feld">Anschluss<input type="text" inputmode="numeric" name="anschluss" value="{{$c.Port}}"></label>
+<label class="feld">Benutzername<input type="text" name="benutzer" value="{{$c.User}}" autocomplete="off"></label>
+<label class="feld">Passwort{{if .Data.HasPassword}} (gespeichert, leer lassen zum Behalten){{end}}<input type="password" name="passwort" autocomplete="new-password"></label>
+<label class="feld">Absenderadresse<input type="email" name="absender" value="{{$c.From}}" autocomplete="off"></label>
+<label class="feld">Absendername (freiwillig)<input type="text" name="absendername" value="{{$c.FromName}}" autocomplete="off"></label>
+<p><button class="knopf">Speichern</button></p>
+</form>
+{{if .Data.Ready}}<form method="post"><p><button class="knopf zweit" name="tun" value="test">Testmail an mich senden</button></p></form>{{end}}
+</article>
+{{template "unten" .}}

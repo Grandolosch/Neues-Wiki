@@ -1,0 +1,13 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<form method="post" action="/-/anmelden" class="formular">
+<input type="hidden" name="weiter" value="{{.Data.Next}}">
+<label class="feld">E-Mail-Adresse<input type="email" name="email" value="{{.Data.Email}}" required maxlength="254" autocomplete="username" autofocus></label>
+<label class="feld">Passwort<input type="password" name="passwort" required autocomplete="current-password"></label>
+<p><label><input type="checkbox" name="bleiben" value="ja"{{if .Data.Stay}} checked{{end}}> Angemeldet bleiben</label></p>
+<p class="knoepfe"><button class="knopf">Anmelden</button><a href="/-/passwort-vergessen">Passwort vergessen?</a>{{if .Who.CanJoin}}<a href="/-/registrieren?weiter={{.Data.Next}}">Registrieren</a>{{end}}</p>
+</form>
+{{if .Data.Unconfirmed}}<form method="post" action="/-/bestaetigung-senden" class="formular"><input type="hidden" name="email" value="{{.Data.Email}}"><p><button class="knopf zweit">Link noch einmal senden</button></p></form>{{end}}
+</article>
+{{template "unten" .}}

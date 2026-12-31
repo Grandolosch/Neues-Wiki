@@ -18,13 +18,18 @@ services:
     build: .
     restart: unless-stopped
     stop_grace_period: 30s
-    # Unter Linux muss diesem Benutzer der Ordner daten gehören.
+    # Unter Linux müssen diesem Benutzer die Ordner daten und sicherungen gehören.
     user: "${WIKI_UID:-1000}:${WIKI_GID:-1000}"
     environment:
       WIKI_NAMEN: ${WIKI_NAMEN:-localhost},127.0.0.1
+      WIKI_ADRESSE: ${WIKI_ADRESSE:-http://localhost:${WIKI_PORT:-8080}}
+      WIKI_ADMIN: ${WIKI_ADMIN:-}
+      WIKI_SICHERN_UM: ${WIKI_SICHERN_UM:-03:00}
+      WIKI_HINTER_PROXY: ja # Anfragen kommen nur über den Dienst caddy
       WIKI_DATENBANK: postgres://wiki:${DB_PASSWORT:-nurlokal}@db:5432/wiki
     volumes:
       - ./daten:/daten
+      - ${WIKI_SICHERUNGEN:-./sicherungen}:/sicherungen
     healthcheck:
       test: ["CMD", "/wiki", "gesund"]
       interval: 10s

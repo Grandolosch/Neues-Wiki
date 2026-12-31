@@ -3,9 +3,9 @@
 <header class="titel"><h1>{{.Title}}</h1></header>
 {{if .Path}}{{with .Data}}
 {{if and .Gone .NewPath}}<p>Diese Seite heißt jetzt <a href="{{seite .NewPath}}">{{.NewPath}}</a>.</p>
-{{else if .Gone}}<p>Diese Seite wurde gelöscht ({{template "wann" .Gone}}). <a href="/-/aenderung/{{.Gone.Nr}}">Löschung ansehen und zurücknehmen</a></p>
+{{else if .Gone}}<p>Diese Seite wurde gelöscht ({{template "wann" .Gone}}). <a href="/-/aenderung/{{.Gone.Nr}}">Löschung ansehen{{if $.Who.CanWrite}} und zurücknehmen{{end}}</a></p>
 {{else}}<p>Diese Seite ist noch nicht vorhanden.</p>{{end}}
-{{with .CreateURL}}<p><a class="knopf" href="{{.}}" data-taste="e">Seite anlegen</a></p>{{end}}
+{{if .CreateURL}}<p><a class="knopf" href="{{.CreateURL}}" data-taste="e">Seite anlegen</a></p>{{else if not $.Who.ID}}<p><a class="knopf" href="/-/anmelden?weiter={{$.Login}}">Anmelden und anlegen</a></p>{{end}}
 {{end}}{{else}}<p>Unter dieser Adresse gibt es nichts.</p>{{end}}
 <p><a href="/">Zur Startseite</a></p>
 </article>

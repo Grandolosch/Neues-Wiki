@@ -18,7 +18,7 @@ seitenarten:
     mehrzahl: Fälle
     ordner: Fälle
 
-# Name, unter dem Änderungen gespeichert werden, bis es Konten gibt (Etappe 3).
+# Autor von Seiten, die schon beim ersten Start im Ordner seiten lagen.
 lokaler_name: Lokal
 zeitzone: Europe/Berlin
 

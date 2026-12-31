@@ -15,7 +15,7 @@ export function listenForShortcuts() {
     if (link) {
       e.preventDefault()
       link.click()
-    } else if (e.key === 'c') {
+    } else if (e.key === 'c' && document.querySelector('.leiste a[href="/-/neu"]')) {
       location.href = '/-/neu'
     }
   })

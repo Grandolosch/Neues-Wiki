@@ -8,33 +8,64 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
+	"github.com/Grandolosch/Neues-Wiki/internal/backup"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
+	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
 type site struct {
-	t   *testing.T
-	h   http.Handler
-	svc *wiki.Service
+	t       *testing.T
+	h       http.Handler
+	srv     *Server
+	svc     *wiki.Service
+	users   *accounts.Service
+	cookies map[string]string // Anmeldungen: admin, frei, reg und "" für Besucher
+	who     string
 }
 
 func newSite(t *testing.T) *site {
 	t.Helper()
+	ctx := context.Background()
 	db := storetest.Open(t)
 	cfg := config.Default()
 	cfg.Kinds = append(cfg.Kinds, config.Kind{Name: "Quelle", Plural: "Quellen", Folder: "Quellen"})
-	svc, err := wiki.Open(context.Background(), cfg, t.TempDir(), db)
+	cfg.FooterPages = []string{"_wiki/Impressum"}
+	data := t.TempDir()
+	svc, err := wiki.Open(ctx, cfg, data, db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = svc.Close() })
-	srv, err := New(cfg, db, svc, []string{"example.com"})
+	mailer := mail.New()
+	users, err := accounts.Open(ctx, db.Pool(), mailer, accounts.Options{WikiName: "Test", Address: "http://example.com"}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &site{t, srv.Handler(), svc}
+	saver, err := backup.New(t.TempDir(), data, "03:00", time.UTC, db.Pool(), svc.Versions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := New(Options{Config: cfg, Store: db, Wiki: svc, Users: users, Mailer: mailer, Backup: saver, Address: "http://example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &site{t: t, h: srv.Handler(), srv: srv, svc: svc, users: users, cookies: map[string]string{}, who: "admin"}
+	for _, name := range []string{"admin", "frei", "reg"} { // das erste Konto wird Admin
+		secret, err := users.Register(ctx, accounts.Registration{Name: name, Email: name + "@example.com", Password: "geheim-" + name, Repeat: "geheim-" + name}, "192.0.2.1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.cookies[name] = "wiki_sitzung=" + secret
+	}
+	if err := users.SetField(ctx, 2, "freigegeben", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func (s *site) do(method, path, body string, header ...string) *httptest.ResponseRecorder {
@@ -43,13 +74,18 @@ func (s *site) do(method, path, body string, header ...string) *httptest.Respons
 	if method == "POST" {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
+	if c := s.cookies[s.who]; c != "" {
+		r.Header.Add("Cookie", c)
+	}
 	for i := 0; i+1 < len(header); i += 2 {
-		r.Header.Set(header[i], header[i+1])
+		r.Header.Add(header[i], header[i+1])
 	}
 	w := httptest.NewRecorder()
 	s.h.ServeHTTP(w, r)
 	return w
 }
+
+var admin = wiki.Author{ID: 1, Name: "admin", System: true}
 
 func (s *site) save(path, text string) int64 {
 	s.t.Helper()
@@ -57,7 +93,7 @@ func (s *site) save(path, text string) int64 {
 	if f, ok := s.svc.Versions.Find(path); ok {
 		r.ID, r.Base = f.ID, f.Nr
 	}
-	if _, c, err := s.svc.Save(context.Background(), r); err != nil || c != nil {
+	if _, c, err := s.svc.Save(context.Background(), admin, r); err != nil || c != nil {
 		s.t.Fatal(c, err)
 	}
 	f, _ := s.svc.Versions.Find(path)
@@ -113,7 +149,7 @@ func TestReading(t *testing.T) {
 	}
 	// Wird sie gelöscht, ist der Link wieder rot.
 	f, _ := s.svc.Versions.Find("Quellen/Brief")
-	if _, err := s.svc.Delete(context.Background(), f.ID, "", true); err != nil {
+	if _, err := s.svc.Delete(context.Background(), admin, f.ID, "", true); err != nil {
 		t.Fatal(err)
 	}
 	want("/Ada", 200, `class="fehlt"`)

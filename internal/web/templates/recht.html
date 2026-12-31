@@ -1,0 +1,7 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<p>{{.Data.Why}}{{if .Who.CanAsk}} Oben kannst du Bearbeitungsrechte anfordern.{{end}}</p>
+<p class="knoepfe">{{if not .Who.ID}}<a class="knopf" href="{{.Data.Login}}">Anmelden</a>{{end}}<a href="/">Startseite</a><a href="{{.Data.Back}}">Zurück</a></p>
+</article>
+{{template "unten" .}}

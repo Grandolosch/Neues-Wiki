@@ -72,6 +72,7 @@ func measure(ctx context.Context, args []string) error {
 	base := fs.String("adresse", "http://localhost:8080", "Adresse des Wikis")
 	count := fs.Int("anzahl", 10000, "Zahl der Testseiten im Wiki")
 	n := fs.Int("abrufe", 2000, "Zahl der Abrufe")
+	cookie := fs.String("cookie", "", "Cookie einer Anmeldung, um als dieses Konto zu messen")
 	_ = fs.Parse(args)
 	if *n < 1 || *count < 1 {
 		return errors.New("anzahl und abrufe müssen größer als 0 sein")
@@ -83,6 +84,9 @@ func measure(ctx context.Context, args []string) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, *base+pages.URL(testName(rnd.IntN(*count))), nil)
 		if err != nil {
 			return err
+		}
+		if *cookie != "" {
+			req.Header.Set("Cookie", *cookie)
 		}
 		begin := time.Now()
 		res, err := http.DefaultClient.Do(req)

@@ -51,6 +51,7 @@ type Change struct {
 	Nr      int          `json:"nr"`
 	Time    time.Time    `json:"zeit"`
 	Author  string       `json:"autor"`
+	User    int64        `json:"konto,omitempty"` // 0, wenn kein Konto beteiligt war
 	Message string       `json:"nachricht"`
 	Reverts int          `json:"nimmt_zurueck,omitempty"`
 	Prev    string       `json:"vorige"`
@@ -68,6 +69,7 @@ type File struct {
 // Store darf von mehreren Vorgängen gleichzeitig benutzt werden.
 type Store struct {
 	dir      string
+	blobs    string // Ordner der Inhalte
 	readOnly bool
 	lock     *os.File // solange offen, ist der Speicher gesperrt
 
@@ -92,26 +94,24 @@ type Store struct {
 
 // Open liest das Protokoll, prüft es vollständig und sperrt den Speicher für
 // andere Programme.
-func Open(dir string) (*Store, error) { return open(dir, false) }
+func Open(dir string) (*Store, error) { return open(dir, filepath.Join(dir, "inhalte"), false) }
 
 // OpenReadOnly öffnet den Speicher nur zum Lesen, auch neben einem laufenden
 // Wiki.
-func OpenReadOnly(dir string) (*Store, error) { return open(dir, true) }
+func OpenReadOnly(dir string) (*Store, error) { return OpenCopy(dir, filepath.Join(dir, "inhalte")) }
 
-func open(dir string, readOnly bool) (_ *Store, err error) {
+// OpenCopy öffnet eine mit CopyTo angelegte Kopie nur zum Lesen.
+func OpenCopy(dir, blobs string) (*Store, error) { return open(dir, blobs, true) }
+
+func open(dir, blobs string, readOnly bool) (_ *Store, err error) {
 	s := &Store{
-		dir: dir, nextID: 1, readOnly: readOnly,
+		dir: dir, blobs: blobs, nextID: 1, readOnly: readOnly,
 		files: map[int64]File{}, byKey: map[string]int64{}, history: map[int64][]int{}, lastKey: map[string]int64{},
 	}
 	if readOnly {
 		s.broken = errors.New("versionsspeicher ist nur zum Lesen geöffnet")
 	} else {
-		for _, d := range []string{"inhalte", "protokoll"} {
-			if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
-				return nil, err
-			}
-		}
-		if s.lock, err = os.OpenFile(filepath.Join(dir, "sperre"), os.O_CREATE|os.O_RDWR, 0o644); err != nil {
+		if s.lock, err = Lock(dir); err != nil {
 			return nil, err
 		}
 		defer func() {
@@ -119,9 +119,6 @@ func open(dir string, readOnly bool) (_ *Store, err error) {
 				_ = s.lock.Close()
 			}
 		}()
-		if err := lock(s.lock); err != nil {
-			return nil, err
-		}
 	}
 	names, err := filepath.Glob(filepath.Join(dir, "protokoll", "*.log"))
 	if err != nil {
@@ -137,6 +134,25 @@ func open(dir string, readOnly bool) (_ *Store, err error) {
 		}
 	}
 	return s, nil
+}
+
+// Lock legt den Speicher an, falls er fehlt, und sperrt ihn, bis die
+// zurückgegebene Datei geschlossen wird.
+func Lock(dir string) (*os.File, error) {
+	for _, d := range []string{"inhalte", "protokoll"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			return nil, err
+		}
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "sperre"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	if err := lock(f); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // Close schließt das Protokoll.
@@ -232,7 +248,7 @@ func (s *Store) step(name string) {
 }
 
 func (s *Store) blobName(hash string) string {
-	return filepath.Join(s.dir, "inhalte", hash[:2], hash)
+	return filepath.Join(s.blobs, hash[:2], hash)
 }
 
 // Put legt einen Inhalt ab. Sichtbar wird er erst durch Commit.
@@ -467,6 +483,18 @@ func (s *Store) Change(nr int) (Change, bool) {
 	return s.changes[nr-1], true
 }
 
+// LastUser ist die höchste Kontonummer im Protokoll. Neue Konten müssen
+// darüber liegen, sonst bekämen sie fremde Änderungen zugeschrieben.
+func (s *Store) LastUser() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var last int64
+	for _, c := range s.changes {
+		last = max(last, c.User)
+	}
+	return last
+}
+
 // File liefert den aktuellen Stand einer Seite.
 func (s *Store) File(id int64) (File, bool) {
 	s.mu.RLock()
@@ -542,4 +570,67 @@ func (s *Store) Verify() (checked int, err error) {
 		}
 	}
 	return len(seen), errors.Join(errs...)
+}
+
+// CopyTo legt eine geprüfte Kopie des Speichers an. Das Protokoll kommt nach
+// dir, die Inhalte nach blobs. Dort schon vorhandene, unbeschädigte Inhalte
+// bleiben liegen, deshalb können sich viele Kopien einen Ordner teilen.
+func (s *Store) CopyTo(dir, blobs string) (changes, contents int, err error) {
+	s.mu.RLock()
+	list := s.changes
+	s.mu.RUnlock()
+
+	logs := filepath.Join(dir, "protokoll")
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		return 0, 0, err
+	}
+	// Bestehende Zeilen ändern sich nie. Übernommen werden genau so viele, wie
+	// die Kopie Änderungen enthalten soll.
+	for from := 0; from < len(list); from += changesPerFile {
+		want := min(changesPerFile, len(list)-from)
+		name := s.logName(from / changesPerFile)
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			return 0, 0, err
+		}
+		end := 0
+		for range want {
+			i := bytes.IndexByte(raw[end:], '\n')
+			if i < 0 {
+				return 0, 0, fmt.Errorf("%w: in %s fehlen Zeilen", ErrDamaged, name)
+			}
+			end += i + 1
+		}
+		if err := WriteFile(filepath.Join(logs, filepath.Base(name)), raw[:end], nil); err != nil {
+			return 0, 0, err
+		}
+	}
+	copied := &Store{dir: dir, blobs: blobs}
+	seen := map[string]bool{}
+	for _, c := range list {
+		for _, f := range c.Files {
+			if f.NewHash == "" || seen[f.NewHash] {
+				continue
+			}
+			seen[f.NewHash] = true
+			if _, err := copied.Get(f.NewHash); err == nil {
+				continue
+			}
+			if _, err := s.Get(f.NewHash); err != nil {
+				return 0, 0, err
+			}
+			raw, err := os.ReadFile(s.blobName(f.NewHash))
+			if err != nil {
+				return 0, 0, err
+			}
+			target := copied.blobName(f.NewHash)
+			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+				return 0, 0, err
+			}
+			if err := WriteFile(target, raw, nil); err != nil {
+				return 0, 0, err
+			}
+		}
+	}
+	return len(list), len(seen), nil
 }

@@ -1,0 +1,25 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<section class="abschnitt"><h2>Zugriff</h2>
+<p>{{.Data.Email}}<br>Status: <strong>{{.Data.State}}</strong></p>
+{{with .Data.Reason}}<p>Begründung: {{.}}</p>{{end}}
+{{if .Who.CanAsk}}<form method="post"><p>Zum Anlegen und Bearbeiten von Seiten brauchst du eine Freigabe.</p><p><button class="knopf" name="tun" value="rechte">Bearbeitungsrechte anfordern</button></p></form>{{end}}
+</section>
+{{if not .Data.Reset}}<section class="abschnitt"><h2>Name</h2>
+<form method="post" class="formular">
+<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="80" autocomplete="name"></label>
+<p class="hilfe">Ein neuer Name gilt für künftige Änderungen. Bisherige Versionen behalten den alten.</p>
+<p><button class="knopf" name="tun" value="name">Namen ändern</button></p>
+</form></section>{{end}}
+<section class="abschnitt"><h2>Passwort</h2>
+<form method="post" class="formular">
+<input type="hidden" name="benutzer" value="{{.Data.Email}}" autocomplete="username">
+{{if not .Data.Reset}}<label class="feld">Bisheriges Passwort<input type="password" name="bisher" required autocomplete="current-password"></label>{{end}}
+{{template "neuespasswort" "Neues Passwort"}}
+<p class="hilfe">Danach sind alle anderen Geräte abgemeldet.</p>
+<p><button class="knopf" name="tun" value="passwort">Passwort ändern</button></p>
+</form></section>
+<form method="post" action="/-/abmelden"><p><button class="knopf zweit">Abmelden</button></p></form>
+</article>
+{{template "unten" .}}

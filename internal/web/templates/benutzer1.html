@@ -1,0 +1,22 @@
+{{template "oben" .}}
+<article>{{$u := .Data.User}}
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/benutzer">Alle Benutzer</a>{{if $u.ID}} · <a href="/-/benutzer/{{$u.ID}}/bearbeitungen">Letzte Bearbeitungen</a>{{end}}</p></header>
+<form method="post" action="/-/benutzer/{{if $u.ID}}{{$u.ID}}{{else}}neu{{end}}" class="formular" data-warnen>
+<label class="feld">Name<input type="text" name="name" value="{{$u.Name}}" required maxlength="80" autocomplete="off"></label>
+<label class="feld">E-Mail-Adresse<input type="email" name="email" value="{{$u.Email}}" required maxlength="254" autocomplete="off"></label>
+<label class="feld">{{if $u.ID}}Neues Passwort (leer lassen, um nichts zu ändern){{else}}Passwort (freiwillig){{end}}<input type="password" name="passwort" minlength="8" maxlength="200" autocomplete="new-password"></label>
+{{if not $u.ID}}<p class="hilfe">{{if .Data.Mail}}Ohne Passwort setzt der Benutzer es selbst über „Passwort vergessen“. Eine Willkommensmail gibt es nicht.{{else}}Das Wiki kann noch keine E-Mails verschicken. Vergib deshalb gleich ein Passwort.{{end}}</p>{{end}}
+<p class="haken"><label><input type="checkbox" name="bestaetigt" value="ja"{{if $u.Confirmed}} checked{{end}}> E-Mail-Adresse ist bestätigt</label>
+<label><input type="checkbox" name="freigegeben" value="ja"{{if $u.Approved}} checked{{end}}> Freigegeben: darf Seiten anlegen und bearbeiten</label>
+<label><input type="checkbox" name="admin" value="ja"{{if $u.Admin}} checked{{end}}> Admin: darf alles</label></p>
+{{if .Data.Groups}}<label class="feld">Gruppe<select name="gruppe"><option value="0">Ohne Gruppe</option>{{range .Data.Groups}}<option value="{{.ID}}"{{if eq .ID $u.GroupID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
+<p class="knoepfe"><button class="knopf">Speichern</button><a href="/-/benutzer">Abbrechen</a></p>
+</form>
+{{if and $u.ID (not .Data.Self)}}<form method="post" action="/-/benutzer/{{$u.ID}}/loeschen" class="formular zuruecknehmen">
+<h2>Konto löschen</h2>
+<p>Das lässt sich nicht zurücknehmen. Bearbeitungen des Kontos bleiben mit seinem Namen erhalten, Entwürfe gehen verloren.</p>
+<p><label><input type="checkbox" name="sicher" value="ja" required> Ja, dieses Konto löschen</label></p>
+<p><button class="knopf gefahr">Konto löschen</button></p>
+</form>{{end}}
+</article>
+{{template "unten" .}}

@@ -10,7 +10,21 @@ interface PageData {
   cancelURL: string
   messageMode: 'pflicht' | 'freiwillig' | 'aus'
   oldVersion: number
+  draft: Draft | null
 }
+
+interface Draft {
+  id: number
+  base: number
+  text: string
+  cursor: number
+  time: string
+  stale: boolean
+  diff: string
+}
+
+/** So lange nach einer Änderung wird ein Entwurf gesichert. */
+const draftDelay = 6000
 
 interface Preview {
   html: string
@@ -32,7 +46,57 @@ interface Conflict {
 
 export function mountEditor(box: HTMLElement) {
   const data = JSON.parse(document.getElementById('w-editor-daten')?.textContent ?? '') as PageData
-  createRoot(box).render(<Editor page={data} />)
+  createRoot(box).render(<Start page={data} />)
+}
+
+/** Gibt es einen Entwurf, steht erst die Wahl an. */
+function Start({ page }: { page: PageData }) {
+  const [draft, setDraft] = useState(page.draft)
+  const [chosen, setChosen] = useState<Draft | null>(null)
+  const [error, setError] = useState('')
+  if (!draft) return <Editor page={page} />
+  if (chosen) {
+    return <Editor page={{ ...page, id: draft.id, base: draft.base, text: draft.text, oldVersion: 0 }} cursor={draft.cursor} fromDraft />
+  }
+  async function drop() {
+    try {
+      await post('/-/api/entwurf', { id: draft?.id, path: page.path, drop: true })
+      setDraft(null)
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  return (
+    <section aria-labelledby="w-entwurf">
+      <div className="meldung">
+        <h2 id="w-entwurf">Du hast hier noch einen Entwurf</h2>
+        <p>
+          Er wurde am {draft.time} gesichert und noch nicht gespeichert.
+          {draft.stale && ' Die Seite hat sich seitdem geändert. Beim Speichern siehst du beide Fassungen.'}
+        </p>
+      </div>
+      {error && (
+        <p className="meldung problem" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="knoepfe">
+        <button type="button" className="knopf" onClick={() => setChosen(draft)}>
+          Entwurf weiterbearbeiten
+        </button>
+        <button type="button" className="knopf zweit" onClick={() => void drop()}>
+          Entwurf verwerfen
+        </button>
+        <a href={page.cancelURL}>Abbrechen</a>
+      </div>
+      <div className="koepfe entwurf">
+        <p>Gespeicherte Seite</p>
+        <p>Dein Entwurf</p>
+      </div>
+      {/* Der Server hat den Text im Vergleich schon entschärft. */}
+      <div dangerouslySetInnerHTML={{ __html: draft.diff }} />
+    </section>
+  )
 }
 
 async function post(url: string, body: unknown): Promise<{ status: number; data: unknown }> {
@@ -55,7 +119,7 @@ async function post(url: string, body: unknown): Promise<{ status: number; data:
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-function Editor({ page }: { page: PageData }) {
+function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; cursor?: number; fromDraft?: boolean }) {
   const [text, setText] = useState(page.text)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -77,13 +141,51 @@ function Editor({ page }: { page: PageData }) {
     return () => removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // Entwurf sichern: einige Sekunden nach der ersten neuen Änderung und
+  // sofort, wenn das Fenster in den Hintergrund geht.
+  const [draftState, setDraftState] = useState('')
+  const stored = useRef<string | null>(fromDraft ? page.text : null) // zuletzt gesicherter Text
+  const latest = useRef(text)
+  latest.current = text
+  const timer = useRef(0)
+  const sending = useRef<Promise<void>>(Promise.resolve())
+
+  function storeDraft() {
+    clearTimeout(timer.current)
+    timer.current = 0
+    const now = latest.current
+    if (leaving.current || now === stored.current) return
+    const drop = now === page.saved
+    if (drop && stored.current === null) return
+    const start = field.current?.selectionStart ?? place.current?.start ?? 0
+    sending.current = sending.current
+      .then(() => post('/-/api/entwurf', { id: page.id, base: page.base, path: page.path, text: drop ? '' : now, cursor: start, drop }))
+      .then(({ data }) => {
+        stored.current = drop ? null : now
+        setDraftState(drop ? '' : `Entwurf gesichert um ${(data as { time: string }).time}`)
+      })
+      .catch((e: unknown) => setDraftState('Entwurf nicht gesichert. ' + message(e)))
+  }
+
+  useEffect(() => {
+    if (text !== (stored.current ?? page.text) && !timer.current) timer.current = window.setTimeout(storeDraft, draftDelay)
+  }, [text])
+
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === 'hidden' && timer.current) storeDraft()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    return () => document.removeEventListener('visibilitychange', hidden)
+  }, [])
+
   // Beim Start und nach der Vorschau dort weiterschreiben, wo man war.
   const editing = !preview && !conflict
   useLayoutEffect(() => {
     const area = field.current
     if (!editing || !area) return
     fit(area)
-    const p = place.current ?? { start: 0, end: 0, scroll: window.scrollY }
+    const p = place.current ?? { start: cursor, end: cursor, scroll: window.scrollY }
     area.focus({ preventScroll: true })
     area.setSelectionRange(p.start, p.end)
     window.scrollTo(0, p.scroll)
@@ -121,12 +223,17 @@ function Editor({ page }: { page: PageData }) {
     }
     setError('')
     setBusy(true)
+    // Ein Entwurf, der noch unterwegs ist, käme sonst nach dem Speichern an.
+    clearTimeout(timer.current)
+    timer.current = 0
+    await sending.current
     try {
       const target = over ? { id: over.id, base: over.base } : { id: page.id, base: page.base }
       const { status, data } = await post('/-/api/speichern', { ...target, path: page.path, text, message: note })
       if (status === 409) {
         if (editing) leaveField()
         setPreview(null)
+        stored.current = text // der Server hat ihn als Entwurf gesichert
         setConflict(data as Conflict)
         window.scrollTo(0, 0)
       } else {
@@ -136,6 +243,7 @@ function Editor({ page }: { page: PageData }) {
       }
     } catch (e) {
       setError(message(e))
+      storeDraft()
     }
     setBusy(false)
   }
@@ -233,6 +341,9 @@ function Editor({ page }: { page: PageData }) {
             {preview ? 'Weiter bearbeiten' : 'Vorschau'}
           </button>
           <a href={page.cancelURL}>Abbrechen</a>
+          <span className="hilfe" role="status">
+            {draftState}
+          </span>
         </div>
       </div>
     </form>
@@ -303,7 +414,7 @@ function ConflictView({ conflict: c, own, busy, onBack, onReplace }: ConflictPro
           </a>
         )}
       </div>
-      {!gone && <p className="hilfe">Die ersetzte Fassung bleibt in den Versionen erhalten.</p>}
+      <p className="hilfe">Deine Fassung ist als Entwurf gesichert.{!gone && ' Eine ersetzte Fassung bleibt in den Versionen erhalten.'}</p>
     </section>
   )
 }

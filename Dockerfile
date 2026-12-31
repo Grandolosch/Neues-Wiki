@@ -20,5 +20,5 @@ FROM scratch
 COPY --from=programm /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=programm /wiki /wiki
 USER 1000:1000
-ENV WIKI_DATEN=/daten WIKI_LAUSCHT=:8000
+ENV WIKI_DATEN=/daten WIKI_SICHERUNGEN=/sicherungen WIKI_LAUSCHT=:8000
 ENTRYPOINT ["/wiki"]

@@ -6,6 +6,7 @@
 <label class="feld">Neuer Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="800" autofocus autocomplete="off"></label>
 <p class="hilfe">Der Teil vor dem Schrägstrich ist der Ordner und bestimmt die Seitenart.</p>
 <label><input type="checkbox" name="links" value="ja"{{if .Data.Adjust}} checked{{end}}> Links auf anderen Seiten anpassen</label>
+{{with .Data.Drafts}}<p class="meldung">Zu dieser Seite gibt es {{if eq . 1}}einen ungespeicherten Entwurf{{else}}{{.}} ungespeicherte Entwürfe{{end}}. Beim Umbenennen {{if eq . 1}}bleibt er{{else}}bleiben sie{{end}} erhalten.</p>{{end}}
 {{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" value="{{.Data.Message}}" maxlength="500"></label>{{end}}
 <p class="knoepfe"><button class="knopf">Umbenennen</button><a href="{{seite .Path}}">Abbrechen</a></p>
 </form>

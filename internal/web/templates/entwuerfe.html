@@ -1,0 +1,10 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{range .Data}}<section class="datei"><h2><a href="/-/bearbeiten{{seite .Path}}">{{.Path}}</a></h2>
+<p class="wann">Gesichert am {{zeit .Changed}}</p>
+<details class="volltext"><summary>Text ansehen</summary><pre>{{.Text}}</pre></details>
+<form method="post"><input type="hidden" name="seite" value="{{.PageID}}"><input type="hidden" name="pfad" value="{{.Path}}"><button class="knopf zweit">Entwurf löschen</button></form></section>
+{{else}}<p>Du hast keine Entwürfe. Beim Bearbeiten entsteht nach einigen Sekunden von selbst einer. Nach dem Speichern verschwindet er.</p>{{end}}
+</article>
+{{template "unten" .}}

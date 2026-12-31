@@ -7,7 +7,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
+	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/textdiff"
@@ -24,6 +27,10 @@ func problem(r *http.Request, err error) (text string, status int) {
 	if errors.As(err, &u) {
 		return string(u), http.StatusUnprocessableEntity
 	}
+	var p accounts.Problem
+	if errors.As(err, &p) {
+		return string(p), http.StatusUnprocessableEntity
+	}
 	slog.Error("Änderung fehlgeschlagen", "adresse", r.URL.Path, "fehler", err)
 	return "Das Wiki konnte die Änderung nicht speichern. Die Ursache steht im Protokoll des Wikis.", http.StatusInternalServerError
 }
@@ -36,7 +43,15 @@ func written(w http.ResponseWriter) {
 
 func (s *Server) redirect(w http.ResponseWriter, r *http.Request, target, notice string) {
 	written(w)
-	http.Redirect(w, r, target+"?hinweis="+notice, http.StatusSeeOther)
+	http.Redirect(w, r, withNotice(target, notice), http.StatusSeeOther)
+}
+
+func withNotice(target, notice string) string {
+	sep := "?"
+	if strings.Contains(target, "?") {
+		sep = "&"
+	}
+	return target + sep + "hinweis=" + notice
 }
 
 type createForm struct {
@@ -70,21 +85,73 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 
 // editorData bekommt die Oberfläche als JSON.
 type editorData struct {
-	ID          int64  `json:"id"`
-	Base        int    `json:"base"`
-	Path        string `json:"path"`
-	Text        string `json:"text"`
-	Saved       string `json:"saved"` // gespeicherte Fassung, zum Erkennen von Änderungen
-	CancelURL   string `json:"cancelURL"`
-	MessageMode string `json:"messageMode"`
-	OldVersion  int    `json:"oldVersion"`
+	ID          int64      `json:"id"`
+	Base        int        `json:"base"`
+	Path        string     `json:"path"`
+	Text        string     `json:"text"`
+	Saved       string     `json:"saved"` // gespeicherte Fassung, zum Erkennen von Änderungen
+	CancelURL   string     `json:"cancelURL"`
+	MessageMode string     `json:"messageMode"`
+	OldVersion  int        `json:"oldVersion"`
+	Draft       *draftData `json:"draft"`
+}
+
+// draftData ist ein Entwurf, der beim Öffnen zur Wahl steht.
+type draftData struct {
+	ID     int64  `json:"id"`
+	Base   int    `json:"base"`
+	Text   string `json:"text"`
+	Cursor int    `json:"cursor"`
+	Time   string `json:"time"`
+	Stale  bool   `json:"stale"` // die Seite hat sich seitdem geändert
+	Diff   string `json:"diff"`
+}
+
+// draft sucht den eigenen Entwurf zu einer Seite. exists sagt, ob es sie
+// gerade gibt. Ein Entwurf kann auch aus der Zeit davor oder danach stammen.
+func (s *Server) draft(r *http.Request, path string, id int64, nr int, exists bool, saved string) (*draftData, error) {
+	user := session(r).ID
+	if !exists {
+		id, _ = s.wiki.Versions.FindDeleted(path)
+	}
+	var d *accounts.Draft
+	var err error
+	if id != 0 {
+		if d, err = s.users.Draft(r.Context(), user, id, ""); err != nil {
+			return nil, err
+		}
+	}
+	if d == nil {
+		if d, err = s.users.Draft(r.Context(), user, 0, path); d == nil || err != nil {
+			return nil, err
+		}
+	}
+	if exists && d.Text == saved {
+		return nil, s.users.DropDraft(r.Context(), user, d.PageID, d.Path)
+	}
+	diff, err := s.diffHTML(saved, d.Text)
+	return &draftData{
+		ID: d.PageID, Base: d.Base, Text: d.Text, Cursor: d.Cursor, Time: d.Changed.In(s.loc).Format("02.01.2006, 15:04"),
+		Stale: exists != (d.PageID != 0) || exists && d.Base != nr, Diff: diff,
+	}, err
+}
+
+func (s *Server) diffHTML(before, after string) (string, error) {
+	var out bytes.Buffer
+	err := s.tmpl.ExecuteTemplate(&out, "vergleich", textdiff.Compare(before, after, diffContext))
+	return out.String(), err
 }
 
 func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 	path := pages.Clean(r.PathValue("path"))
+	if !s.mayEdit(r, path) {
+		s.deny(w, r, adminOnly)
+		return
+	}
 	d := editorData{MessageMode: s.cfg.MessageMode}
 	title := ""
-	if f, ok := s.wiki.Versions.Find(path); ok {
+	f, exists := s.wiki.Versions.Find(path)
+	if exists {
 		text, err := s.wiki.Text(f.Hash)
 		if err != nil {
 			s.fail(w, r, err)
@@ -115,6 +182,11 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		title = "„" + pages.Base(clean) + "“ anlegen"
 	}
 	d.CancelURL = pages.URL(d.Path)
+	var err error
+	if d.Draft, err = s.draft(r, d.Path, f.ID, f.Nr, exists, d.Saved); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	v := s.newView(r, title)
 	v.NoIndex = true
 	v.Data = d
@@ -168,25 +240,33 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	saved, conflict, err := s.wiki.Save(r.Context(), wiki.SaveRequest{ID: in.ID, Base: in.Base, Path: in.Path, Text: in.Text, Message: in.Message})
+	user := session(r)
+	saved, conflict, err := s.wiki.Save(r.Context(), s.author(r), wiki.SaveRequest{ID: in.ID, Base: in.Base, Path: in.Path, Text: in.Text, Message: in.Message})
 	switch {
 	case err != nil:
 		text, status := problem(r, err)
 		writeJSON(w, status, map[string]string{"error": text})
 	case conflict != nil:
+		// Der eigene Text soll auch dann noch da sein, wenn das Fenster zugeht.
+		if err := s.users.SaveDraft(r.Context(), user.ID, accounts.Draft{PageID: in.ID, Path: conflict.Path, Base: in.Base, Text: in.Text}); err != nil {
+			slog.Error("Entwurf nicht gesichert", "fehler", err)
+		}
 		s.writeConflict(w, r, conflict, in.Text)
 	case saved.Unchanged:
+		s.dropDraft(r, saved.Path)
 		writeJSON(w, http.StatusOK, map[string]string{"url": pages.URL(saved.Path) + "?hinweis=unveraendert"})
 	default:
+		s.dropDraft(r, saved.Path)
 		written(w)
 		writeJSON(w, http.StatusOK, map[string]string{"url": pages.URL(saved.Path) + "?hinweis=gespeichert"})
 	}
 }
 
 func (s *Server) writeConflict(w http.ResponseWriter, r *http.Request, c *wiki.Conflict, own string) {
-	var diff bytes.Buffer
+	diff := ""
 	if c.Kind != "gelöscht" {
-		if err := s.tmpl.ExecuteTemplate(&diff, "vergleich", textdiff.Compare(c.Text, own, diffContext)); err != nil {
+		var err error
+		if diff, err = s.diffHTML(c.Text, own); err != nil {
 			text, status := problem(r, err)
 			writeJSON(w, status, map[string]string{"error": text})
 			return
@@ -195,11 +275,61 @@ func (s *Server) writeConflict(w http.ResponseWriter, r *http.Request, c *wiki.C
 	writeJSON(w, http.StatusConflict, map[string]any{
 		"kind": c.Kind, "id": c.ID, "base": c.Change.Nr, "path": c.Path, "url": pages.URL(c.Path),
 		"author": c.Change.Author, "time": c.Change.Time.In(s.loc).Format("02.01.2006, 15:04"),
-		"message": c.Change.Message, "text": c.Text, "diff": diff.String(),
+		"message": c.Change.Message, "text": c.Text, "diff": diff,
 	})
 }
 
+func (s *Server) dropDraft(r *http.Request, path string) {
+	f, _ := s.wiki.Versions.Find(path)
+	if err := s.users.DropDraft(r.Context(), session(r).ID, f.ID, path); err != nil {
+		slog.Error("Entwurf nicht gelöscht", "fehler", err)
+	}
+}
+
+// saveDraft sichert, was gerade im Editor steht, oder verwirft es.
+func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID         int64
+		Base       int
+		Path, Text string
+		Cursor     int
+		Drop       bool
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	path := in.Path
+	if in.ID != 0 {
+		h := s.wiki.Versions.History(in.ID)
+		if len(h) == 0 {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Diese Seite ist unbekannt."})
+			return
+		}
+		if f, ok := s.wiki.Versions.File(in.ID); ok {
+			path = f.Path
+		}
+	}
+	path, err := pages.Sanitize(path)
+	if err != nil || len(in.Text) > wiki.MaxFileSize {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Der Entwurf ist zu lang oder hat keinen gültigen Seitennamen."})
+		return
+	}
+	user := session(r).ID
+	if in.Drop {
+		err = s.users.DropDraft(r.Context(), user, in.ID, path)
+	} else {
+		err = s.users.SaveDraft(r.Context(), user, accounts.Draft{PageID: in.ID, Path: path, Base: in.Base, Text: in.Text, Cursor: max(0, min(in.Cursor, len(in.Text)))})
+	}
+	if err != nil {
+		text, status := problem(r, err)
+		writeJSON(w, status, map[string]string{"error": text})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"time": time.Now().In(s.loc).Format("15:04")})
+}
+
 type renameForm struct {
+	Drafts  int
 	ID      int64
 	Name    string
 	Message string
@@ -229,12 +359,17 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
 		form.Name, form.Message, form.Adjust = r.PostFormValue("name"), r.PostFormValue("nachricht"), r.PostFormValue("links") != ""
-		path, err := s.wiki.Rename(r.Context(), f.ID, form.Name, form.Message, form.Adjust)
+		path, err := s.wiki.Rename(r.Context(), s.author(r), f.ID, form.Name, form.Message, form.Adjust)
 		if err == nil {
 			s.redirect(w, r, pages.URL(path), "umbenannt")
 			return
 		}
 		v.Problem, status = problem(r, err)
+	}
+	var err error
+	if form.Drafts, err = s.users.CountDrafts(r.Context(), f.ID); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	v.Data = form
 	s.render(w, r, status, "umbenennen.html", v)
@@ -256,7 +391,7 @@ func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
 	v.NoIndex, v.Path = true, f.Path
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
-		c, err := s.wiki.Delete(r.Context(), f.ID, r.PostFormValue("nachricht"), r.PostFormValue("unterseiten") != "")
+		c, err := s.wiki.Delete(r.Context(), s.author(r), f.ID, r.PostFormValue("nachricht"), r.PostFormValue("unterseiten") != "")
 		if err == nil {
 			s.redirect(w, r, "/-/aenderung/"+strconv.Itoa(c.Nr), "geloescht")
 			return

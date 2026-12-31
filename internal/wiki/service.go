@@ -36,6 +36,16 @@ type UserError string
 
 func (e UserError) Error() string { return string(e) }
 
+// Author ist, wer etwas ändert.
+type Author struct {
+	ID     int64 // Nummer des Kontos
+	Name   string
+	System bool // darf Systemseiten ändern
+}
+
+// ErrSystemPage meldet, dass jemand ohne Recht eine Systemseite ändern will.
+const ErrSystemPage = UserError("Systemseiten dürfen nur Admins ändern.")
+
 // Service führt alle Änderungen am Wiki aus.
 type Service struct {
 	cfg      config.Config
@@ -197,10 +207,15 @@ func (s *Service) check(ctx context.Context) error {
 }
 
 // commit führt eine vorbereitete Änderung aus. s.mu muss gehalten werden.
-func (s *Service) commit(ctx context.Context, message, action string, reverts int, files []versions.FileChange) (versions.Change, error) {
+func (s *Service) commit(ctx context.Context, by Author, message, action string, reverts int, files []versions.FileChange) (versions.Change, error) {
+	for _, f := range files {
+		if !by.System && (pages.IsSystem(f.OldPath) || pages.IsSystem(f.NewPath)) {
+			return versions.Change{}, ErrSystemPage
+		}
+	}
 	ctx = context.WithoutCancel(ctx) // ein geschlossener Browser bricht nichts mehr ab
 	c, err := s.Versions.Commit(versions.Change{
-		Author: s.cfg.LocalName, Message: s.message(message, action, files), Reverts: reverts, Files: files,
+		Author: by.Name, User: by.ID, Message: s.message(message, action, files), Reverts: reverts, Files: files,
 	})
 	if err != nil {
 		return c, err
@@ -402,7 +417,7 @@ type Saved struct {
 
 // Save speichert eine neue oder geänderte Seite. Hat inzwischen jemand
 // anderes gespeichert, kommt ein Conflict zurück und nichts wird geändert.
-func (s *Service) Save(ctx context.Context, r SaveRequest) (Saved, *Conflict, error) {
+func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *Conflict, error) {
 	text := strings.ReplaceAll(strings.ReplaceAll(strings.ToValidUTF8(r.Text, "\uFFFD"), "\x00", ""), "\r\n", "\n")
 	if len(text) > MaxFileSize {
 		return Saved{}, nil, UserError("Der Text ist zu lang, erlaubt sind 5 MB.")
@@ -464,7 +479,7 @@ func (s *Service) Save(ctx context.Context, r SaveRequest) (Saved, *Conflict, er
 	if _, err := s.Versions.Put([]byte(text)); err != nil {
 		return Saved{}, nil, err
 	}
-	if _, err := s.commit(ctx, r.Message, action, 0, []versions.FileChange{change}); err != nil {
+	if _, err := s.commit(ctx, by, r.Message, action, 0, []versions.FileChange{change}); err != nil {
 		return Saved{}, nil, err
 	}
 	return Saved{Path: change.NewPath}, nil, nil
@@ -529,7 +544,7 @@ func (s *Service) knownFolder(path string) string {
 }
 
 // Rename benennt eine Seite um und passt auf Wunsch alle Links auf sie an.
-func (s *Service) Rename(ctx context.Context, id int64, name, message string, adjustLinks bool) (string, error) {
+func (s *Service) Rename(ctx context.Context, by Author, id int64, name, message string, adjustLinks bool) (string, error) {
 	path, err := pages.Sanitize(name)
 	if err != nil {
 		return "", UserError("Ungültiger Seitenname: " + err.Error())
@@ -561,7 +576,7 @@ func (s *Service) Rename(ctx context.Context, id int64, name, message string, ad
 			}
 		}
 	}
-	_, err = s.commit(ctx, message, "Umbenannt von „"+cur.Path+"“", 0, files)
+	_, err = s.commit(ctx, by, message, "Umbenannt von „"+cur.Path+"“", 0, files)
 	return path, err
 }
 
@@ -633,7 +648,7 @@ func (s *Service) Children(path string) []versions.File {
 }
 
 // Delete löscht eine Seite und auf Wunsch die Seiten in ihren Unterordnern.
-func (s *Service) Delete(ctx context.Context, id int64, message string, withChildren bool) (versions.Change, error) {
+func (s *Service) Delete(ctx context.Context, by Author, id int64, message string, withChildren bool) (versions.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur, ok := s.Versions.File(id)
@@ -648,12 +663,12 @@ func (s *Service) Delete(ctx context.Context, id int64, message string, withChil
 	for i, f := range list {
 		files[i] = versions.FileChange{ID: f.ID, OldPath: f.Path, OldHash: f.Hash}
 	}
-	return s.commit(ctx, message, "Gelöscht: „"+cur.Path+"“", 0, files)
+	return s.commit(ctx, by, message, "Gelöscht: „"+cur.Path+"“", 0, files)
 }
 
 // Revert nimmt eine Änderung zurück. Spätere Änderungen an anderen Stellen
 // bleiben erhalten. Geht das nicht vollständig, geschieht nichts.
-func (s *Service) Revert(ctx context.Context, nr int, message string) (versions.Change, error) {
+func (s *Service) Revert(ctx context.Context, by Author, nr int, message string) (versions.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	target, ok := s.Versions.Change(nr)
@@ -682,7 +697,7 @@ func (s *Service) Revert(ctx context.Context, nr int, message string) (versions.
 			return versions.Change{}, UserError("Das geht nicht mehr: Unter dem Namen „" + f.NewPath + "“ gibt es inzwischen eine andere Seite.")
 		}
 	}
-	return s.commit(ctx, message, fmt.Sprintf("Änderung %d zurückgenommen: %s", nr, target.Message), nr, files)
+	return s.commit(ctx, by, message, fmt.Sprintf("Änderung %d zurückgenommen: %s", nr, target.Message), nr, files)
 }
 
 func (s *Service) undo(f versions.FileChange) (*versions.FileChange, error) {
@@ -822,7 +837,7 @@ func (d Deviation) Token() string {
 }
 
 // Adopt übernimmt Abweichungen als neue Version.
-func (s *Service) Adopt(ctx context.Context, choice []string, message string) error {
+func (s *Service) Adopt(ctx context.Context, by Author, choice []string, message string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.selected(choice)
@@ -869,7 +884,7 @@ func (s *Service) Adopt(ctx context.Context, choice []string, message string) er
 			files = append(files, versions.FileChange{ID: d.ID, OldPath: d.Path, OldHash: d.Old})
 		}
 	}
-	_, err = s.commit(ctx, message, "Außerhalb des Wikis geändert", 0, files)
+	_, err = s.commit(ctx, by, message, "Außerhalb des Wikis geändert", 0, files)
 	return err
 }
 

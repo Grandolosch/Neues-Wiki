@@ -18,7 +18,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
+	"github.com/Grandolosch/Neues-Wiki/internal/backup"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
+	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
@@ -39,6 +42,11 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-spe
 type Server struct {
 	cfg    config.Config
 	wiki   *wiki.Service
+	users  *accounts.Service
+	mailer *mail.Mailer
+	backup *backup.Service
+	secure bool            // nur über HTTPS erreichbar
+	proxy  bool            // vor dem Wiki steht ein eigener Webserver
 	hosts  map[string]bool // unter diesen Namen antwortet das Wiki
 	loc    *time.Location
 	store  *store.Store
@@ -47,8 +55,22 @@ type Server struct {
 	shell  string // Prüfsumme über Gerüst und Einstellungen
 }
 
+// Options ist alles, was der Server braucht.
+type Options struct {
+	Config  config.Config
+	Store   *store.Store
+	Wiki    *wiki.Service
+	Users   *accounts.Service
+	Mailer  *mail.Mailer
+	Backup  *backup.Service
+	Hosts   []string // Rechnernamen, unter denen das Wiki antwortet
+	Address string   // Webadresse des Wikis
+	Proxy   bool     // Anfragen kommen nur über den eigenen Webserver
+}
+
 // New legt den Server an.
-func New(cfg config.Config, s *store.Store, w *wiki.Service, hosts []string) (*Server, error) {
+func New(o Options) (*Server, error) {
+	cfg := o.Config
 	loc := cfg.Location()
 	a, err := loadAssets()
 	if err != nil {
@@ -58,7 +80,12 @@ func New(cfg config.Config, s *store.Store, w *wiki.Service, hosts []string) (*S
 		"seite": pages.URL,
 		"zeit":  func(t time.Time) string { return t.In(loc).Format("02.01.2006, 15:04") },
 		"iso":   func(t time.Time) string { return t.Format(time.RFC3339) },
-		"plus":  func(a, b int) int { return a + b },
+		"tag":   func(t time.Time) string { return t.In(loc).Format("02.01.2006") },
+		// für die Überschriften der Benutzerliste
+		"paar": func(key, label, now string) map[string]string {
+			return map[string]string{"Key": key, "Label": label, "Now": now}
+		},
+		"plus": func(a, b int) int { return a + b },
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -77,45 +104,18 @@ func New(cfg config.Config, s *store.Store, w *wiki.Service, hosts []string) (*S
 		h.Write(raw)
 	}
 	allowed := map[string]bool{}
-	for _, h := range hosts {
+	address, err := url.Parse(o.Address)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range append(o.Hosts, address.Hostname()) {
 		allowed[strings.ToLower(strings.TrimSpace(h))] = true
 	}
-	return &Server{cfg: cfg, store: s, wiki: w, hosts: allowed, loc: loc, assets: a, tmpl: tmpl, shell: hex.EncodeToString(h.Sum(nil)[:6])}, nil
-}
-
-// Handler verteilt die Anfragen. Alles unter /-/ gehört dem Wiki selbst,
-// jede andere Adresse ist ein Seitenname.
-func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("GET "+assetPrefix, s.assets.handler())
-	mux.HandleFunc("GET /-/gesund", s.health)
-	mux.HandleFunc("GET /-/alle/{nr}", s.listKind)
-	mux.HandleFunc("GET /-/quelltext/{path...}", s.source)
-	mux.HandleFunc("GET /-/neu", s.create)
-	mux.HandleFunc("GET /-/bearbeiten/{path...}", s.edit)
-	mux.HandleFunc("POST /-/api/vorschau", s.preview)
-	mux.HandleFunc("POST /-/api/speichern", s.save)
-	mux.HandleFunc("GET /-/umbenennen/{path...}", s.rename)
-	mux.HandleFunc("POST /-/umbenennen/{path...}", s.rename)
-	mux.HandleFunc("GET /-/loeschen/{path...}", s.delete)
-	mux.HandleFunc("POST /-/loeschen/{path...}", s.delete)
-	mux.HandleFunc("GET /-/aenderungen", s.changes)
-	mux.HandleFunc("GET /-/verlauf/{path...}", s.history)
-	mux.HandleFunc("GET /-/aenderung/{nr}", s.change)
-	mux.HandleFunc("POST /-/aenderung/{nr}", s.revert)
-	mux.HandleFunc("GET /-/vergleich/{id}", s.compare)
-	mux.HandleFunc("GET /-/version/{id}/{nr}", s.oldVersion)
-	mux.HandleFunc("GET /-/version/{id}/{nr}/quelltext", s.oldSource)
-	mux.HandleFunc("GET /-/herkunft/{path...}", s.blame)
-	mux.HandleFunc("GET /-/abweichungen", s.deviations)
-	mux.HandleFunc("POST /-/abweichungen", s.deviations)
-	mux.HandleFunc("GET /-/", func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r, "") })
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, assetPrefix+"symbol.svg", http.StatusFound)
-	})
-	mux.HandleFunc("GET /{path...}", s.page)
-	// Fremde Webseiten dürfen im Namen des Benutzers nichts verändern.
-	return s.guard(http.NewCrossOriginProtection().Handler(mux))
+	return &Server{
+		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, mailer: o.Mailer, backup: o.Backup,
+		secure: address.Scheme == "https", proxy: o.Proxy, hosts: allowed, loc: loc, assets: a, tmpl: tmpl,
+		shell: hex.EncodeToString(h.Sum(nil)[:6]),
+	}, nil
 }
 
 // guard setzt die Schutzangaben für den Browser und weist unbekannte
@@ -160,9 +160,11 @@ type view struct {
 	Headings    []tocItem
 	Actions     actions
 	Path        string
+	Who         viewer
+	Login       string    // Ziel nach dem Anmelden
+	AdminNav    []navItem // Reiter der Verwaltung
 	Notice      string
 	Problem     string
-	Deviations  int
 	NoIndex     bool
 	Data        any // Inhalt der einzelnen Vorlagen
 	Entries     []store.Entry
@@ -175,25 +177,45 @@ type actions struct {
 	Edit, History, Blame, Source, Rename, Delete string
 }
 
-func pageActions(path string) actions {
+func (s *Server) pageActions(r *http.Request, path string) actions {
 	u := pages.URL(path)
-	return actions{
-		Edit: "/-/bearbeiten" + u, History: "/-/verlauf" + u, Blame: "/-/herkunft" + u,
-		Source: "/-/quelltext" + u, Rename: "/-/umbenennen" + u, Delete: "/-/loeschen" + u,
+	var a actions
+	if s.allowed(r, toRead) {
+		a.History, a.Blame, a.Source = "/-/verlauf"+u, "/-/herkunft"+u, "/-/quelltext"+u
 	}
+	if s.mayEdit(r, path) {
+		a.Edit = "/-/bearbeiten" + u
+	}
+	if s.allowed(r, adminOnly) {
+		a.Rename, a.Delete = "/-/umbenennen"+u, "/-/loeschen"+u
+	}
+	return a
 }
 
 // notices sind kurze Meldungen nach einer Weiterleitung. In der Adresse steht
 // nur ihr Kürzel, damit niemand über einen Link eigene Texte einschleust.
 var notices = map[string]string{
-	"gespeichert":  "Gespeichert.",
-	"unveraendert": "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
-	"vorhanden":    "Diese Seite gibt es schon.",
-	"umbenannt":    "Umbenannt.",
-	"geloescht":    "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
-	"zurueck":      "Zurückgenommen.",
-	"uebernommen":  "Als neue Version übernommen.",
-	"verworfen":    "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
+	"gespeichert":   "Gespeichert.",
+	"unveraendert":  "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
+	"vorhanden":     "Diese Seite gibt es schon.",
+	"umbenannt":     "Umbenannt.",
+	"geloescht":     "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
+	"angemeldet":    "Angemeldet.",
+	"abgemeldet":    "Abgemeldet.",
+	"willkommen":    "Dein Konto ist angelegt, und du bist angemeldet.",
+	"bestaetigt":    "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
+	"geaendert":     "Geändert.",
+	"passwort":      "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
+	"neuespasswort": "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
+	"angefragt":     "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
+	"beantwortet":   "Die Anfrage ist beantwortet.",
+	"angelegt":      "Angelegt.",
+	"entfernt":      "Gelöscht.",
+	"testmail":      "Die Testmail ist verschickt. Sieh in deinem Postfach nach.",
+	"sicherung":     "Die Sicherung läuft. Lade die Seite gleich neu.",
+	"zurueck":       "Zurückgenommen.",
+	"uebernommen":   "Als neue Version übernommen.",
+	"verworfen":     "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
 }
 
 type tocItem struct {
@@ -219,8 +241,7 @@ func toc(hs []markup.Heading) []tocItem {
 }
 
 func (s *Server) newView(r *http.Request, title string) *view {
-	v := &view{Config: s.cfg, Assets: s.assets, Title: title, Notice: notices[r.URL.Query().Get("hinweis")]}
-	v.Deviations = len(s.wiki.Deviations())
+	v := &view{Config: s.cfg, Assets: s.assets, Title: title, Notice: notices[r.URL.Query().Get("hinweis")], Who: s.viewer(r)}
 	if c, err := r.Cookie("design"); err == nil && (c.Value == "hell" || c.Value == "dunkel") {
 		v.Theme = c.Value
 	}
@@ -231,21 +252,37 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	add := func(list *[]navItem, title, target string) {
 		*list = append(*list, navItem{title, target, target == here})
 	}
+	for _, p := range s.cfg.FooterPages {
+		add(&v.Footer, pages.Base(pages.Clean(p)), pages.URL(pages.Clean(p)))
+	}
+	if r.Method == http.MethodGet && !strings.HasPrefix(here, "/-/anmelden") && !strings.HasPrefix(here, "/-/passwort") && !strings.HasPrefix(here, "/-/bestaetigen") {
+		v.Login = here
+	}
+	if v.Who.Admin {
+		add(&v.AdminNav, "Benutzer", "/-/benutzer")
+		add(&v.AdminNav, "Rechteanfragen", "/-/anfragen")
+		add(&v.AdminNav, "Berechtigungen", "/-/berechtigungen")
+		add(&v.AdminNav, "E-Mail", "/-/mail")
+		add(&v.AdminNav, "Sicherungen", "/-/sicherungen")
+		add(&v.AdminNav, "Außerhalb geändert", "/-/abweichungen")
+	}
 	add(&v.Nav, "Startseite", "/")
+	if !v.Who.CanRead {
+		return v
+	}
 	for i, k := range s.cfg.Kinds {
 		add(&v.Nav, k.Plural, "/-/alle/"+strconv.Itoa(i+1))
 	}
 	add(&v.Nav, "Letzte Änderungen", "/-/aenderungen")
-	add(&v.Nav, "Seite erstellen", "/-/neu")
+	if v.Who.CanWrite {
+		add(&v.Nav, "Seite erstellen", "/-/neu")
+	}
 	for _, m := range s.cfg.Menu {
 		target := m.Target
 		if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
 			target = pages.URL(pages.Clean(target))
 		}
 		add(&v.Menu, m.Title, target)
-	}
-	for _, p := range s.cfg.FooterPages {
-		add(&v.Footer, pages.Base(pages.Clean(p)), pages.URL(pages.Clean(p)))
 	}
 	return v
 }
@@ -255,6 +292,10 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	start := path == ""
 	if start {
 		path = s.cfg.StartPage
+	}
+	if !s.allowed(r, toRead) && !s.alwaysReadable(path) {
+		s.deny(w, r, toRead)
+		return
 	}
 	p, err := s.store.Page(r.Context(), pages.Key(path))
 	if errors.Is(err, store.ErrNotFound) {
@@ -286,7 +327,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if f, ok := s.wiki.Versions.File(p.ID); ok {
 		last, _ = s.wiki.Versions.Change(f.Nr)
 	}
-	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%d%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.Deviations, noticeKey(r))
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%s%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.Who.key(), noticeKey(r))
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")
@@ -301,7 +342,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	v.Description = p.Description
 	v.Content = template.HTML(p.HTML) //nolint:gosec // in markup geprüft und bereinigt
 	v.Headings = toc(p.Headings)
-	v.Actions = pageActions(p.Path)
+	v.Actions = s.pageActions(r, p.Path)
 	v.Data = last
 	s.render(w, r, http.StatusOK, "seite.html", v)
 }
@@ -412,7 +453,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
 	v.Path = path
 	if path != "" {
 		m := missingPage{}
-		if clean, err := pages.Sanitize(path); err == nil && clean == path {
+		if clean, err := pages.Sanitize(path); err == nil && clean == path && s.mayEdit(r, path) {
 			m.CreateURL = "/-/bearbeiten" + pages.URL(path)
 		}
 		if id, ok := s.wiki.Versions.FindDeleted(path); ok {

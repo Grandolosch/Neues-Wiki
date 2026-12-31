@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -81,6 +82,9 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	return s, nil
 }
 
+// Pool gibt anderen Paketen Zugriff auf ihre eigenen Tabellen.
+func (s *Store) Pool() *pgxpool.Pool { return s.pool }
+
 // Close trennt die Verbindung.
 func (s *Store) Close() { s.pool.Close() }
 
@@ -92,31 +96,45 @@ func (s *Store) migrate(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, migrationLock); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS migrations (name text PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now())`); err != nil {
-			return err
+		return Migrate(ctx, tx, nil)
+	})
+}
+
+// Migrate bringt die Tabellen im aktuellen Schema auf den Stand, den only
+// beschreibt. Ist only nil, ist das der neueste.
+func Migrate(ctx context.Context, tx pgx.Tx, only []string) error {
+	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS migrations (name text PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now())`); err != nil {
+		return err
+	}
+	files, err := fs.Glob(migrations, "migrations/*.sql") // alphabetisch sortiert
+	if err != nil {
+		return err
+	}
+	for _, o := range only {
+		if !slices.Contains(files, o) {
+			return fmt.Errorf("%s ist unbekannt, die Daten stammen aus einer neueren Fassung des Programms", o)
 		}
-		files, err := fs.Glob(migrations, "migrations/*.sql") // alphabetisch sortiert
+	}
+	for _, f := range files {
+		if only != nil && !slices.Contains(only, f) {
+			continue
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO migrations (name) VALUES ($1) ON CONFLICT DO NOTHING`, f)
 		if err != nil {
 			return err
 		}
-		for _, f := range files {
-			tag, err := tx.Exec(ctx, `INSERT INTO migrations (name) VALUES ($1) ON CONFLICT DO NOTHING`, f)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() == 0 {
-				continue
-			}
-			sql, err := migrations.ReadFile(f)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, string(sql)); err != nil {
-				return fmt.Errorf("%s: %w", f, err)
-			}
+		if tag.RowsAffected() == 0 {
+			continue
 		}
-		return nil
-	})
+		sql, err := migrations.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, string(sql)); err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+	}
+	return nil
 }
 
 // Page lädt eine Seite.

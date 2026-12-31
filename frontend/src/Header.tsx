@@ -10,7 +10,8 @@ const narrow = matchMedia('(max-width: 899px)')
 
 interface Props {
   sidebarSlot: HTMLElement
-  links: { url: string; label: string }[]
+  /** submit: braucht ein Formular statt eines Links. first: beginnt einen neuen Abschnitt. */
+  links: { url: string; label: string; submit: boolean; first: boolean }[]
 }
 
 export function Header({ sidebarSlot, links }: Props) {
@@ -158,11 +159,17 @@ function Menu({ links }: Pick<Props, 'links'>) {
         </svg>
       </button>
       <div className="aufklapp" id="w-menue-inhalt" hidden={!open}>
-        {links.map((l) => (
-          <a key={l.url} href={l.url}>
-            {l.label}
-          </a>
-        ))}
+        {links.map((l) =>
+          l.submit ? (
+            <form key={l.url} method="post" action={l.url}>
+              <button>{l.label}</button>
+            </form>
+          ) : (
+            <a key={l.url} href={l.url} className={l.first ? 'neuer-abschnitt' : undefined}>
+              {l.label}
+            </a>
+          ),
+        )}
         <button type="button" onClick={printPage}>
           Drucken
         </button>

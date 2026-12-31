@@ -1,0 +1,28 @@
+{{template "oben" .}}
+<article class="weit">
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl">{{.Data.Total}} {{if eq .Data.Total 1}}Konto{{else}}Konten{{end}}</p></header>
+{{template "verwaltung" .}}
+<p class="knoepfe"><a class="knopf" href="/-/benutzer/neu">Benutzer anlegen</a></p>
+<p id="w-benutzer-meldung" class="hilfe" role="status">Häkchen und Gruppe gelten sofort. Zeilen lassen sich mit der Maus in eine andere Gruppe ziehen.</p>
+<div id="w-benutzer">{{$all := .Data.All}}{{$sort := .Data.Sort}}{{$self := .Who.ID}}{{range .Data.Groups}}{{if or .ID .Users (not $all)}}
+<section class="datei" data-gruppe="{{.ID}}">{{if $all}}<h2>{{.Name}}</h2>{{end}}
+<div class="breit-tabelle"><table class="versionen konten"><thead><tr>
+<th>{{template "sortiert" (paar "name" "Name" $sort)}}</th><th>{{template "sortiert" (paar "email" "E-Mail-Adresse" $sort)}}</th><th>{{template "sortiert" (paar "datum" "Registriert" $sort)}}</th><th>{{template "sortiert" (paar "status" "Freigegeben" $sort)}}</th><th>Admin</th>{{if $all}}<th>Gruppe</th>{{end}}<th></th></tr></thead><tbody>
+{{range .Users}}{{$u := .}}<tr data-konto="{{.ID}}"{{if $all}} draggable="true"{{end}}>
+<td><a href="/-/benutzer/{{.ID}}">{{.Name}}</a>{{if eq .ID $self}} (du){{end}}</td>
+<td>{{.Email}}{{if and .MustConfirm (not .Confirmed)}}<br><span class="wann">nicht bestätigt</span>{{end}}{{if not .HasPassword}}<br><span class="wann">noch kein Passwort</span>{{end}}</td>
+<td class="fest">{{tag .Created}}</td>
+<td><input type="checkbox" name="freigegeben" aria-label="{{.Name}} freigegeben"{{if .Approved}} checked{{end}}></td>
+<td><input type="checkbox" name="admin" aria-label="{{.Name}} ist Admin"{{if .Admin}} checked{{end}}></td>
+{{if $all}}<td><select name="gruppe" aria-label="Gruppe von {{.Name}}"><option value="0">Ohne Gruppe</option>{{range $all}}<option value="{{.ID}}"{{if eq .ID $u.GroupID}} selected{{end}}>{{.Name}}</option>{{end}}</select></td>{{end}}
+<td class="fest"><a href="/-/benutzer/{{.ID}}/bearbeitungen">Bearbeitungen</a></td></tr>
+{{end}}</tbody></table></div>
+{{if .ID}}<details class="gruppe-aendern"><summary>Gruppe ändern</summary><form method="post" action="/-/gruppen"><input type="hidden" name="gruppe" value="{{.ID}}"><p class="knoepfe"><input type="text" name="name" value="{{.Name}}" maxlength="80" aria-label="Name der Gruppe"><button class="knopf" name="tun" value="name">Umbenennen</button><button class="knopf zweit" name="tun" value="loeschen">Gruppe löschen</button></p><p class="hilfe">Beim Löschen einer Gruppe bleiben ihre Konten bestehen.</p></form></details>{{end}}
+</section>{{end}}{{end}}</div>
+<form method="post" action="/-/gruppen" class="formular"><h2>Neue Gruppe</h2><p class="hilfe">Gruppen ordnen die Liste. Rechte ändern sie nicht.</p>
+<p class="knoepfe"><input type="text" name="name" required maxlength="80" aria-label="Name der neuen Gruppe"><button class="knopf zweit">Gruppe anlegen</button></p></form>
+<noscript><p>Ohne JavaScript änderst du Rechte und Gruppen nach einem Klick auf den Namen.</p></noscript>
+</article>
+{{template "unten" .}}
+
+{{define "sortiert"}}{{if eq .Key .Now}}{{.Label}}{{else}}<a href="?sortierung={{.Key}}">{{.Label}}</a>{{end}}{{end}}

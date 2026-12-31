@@ -1,0 +1,13 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Data.Mail}}<form method="post" class="formular">
+<p>Du bekommst einen Link per E-Mail. Damit meldest du dich an und setzt ein neues Passwort.</p>
+<label class="feld">E-Mail-Adresse<input type="email" name="email" value="{{.Data.Email}}" required maxlength="254" autocomplete="username" autofocus></label>
+<p class="knoepfe"><button class="knopf">Link anfordern</button><a href="/-/anmelden">Zur Anmeldung</a></p>
+</form>{{else}}<p>Dieses Wiki kann noch keine E-Mails verschicken. Ein Admin kann dir in der Benutzerliste ein neues Passwort setzen.</p>
+<p>Bist du selbst der einzige Admin? Dann erzeugt dieser Befehl im Ordner des Wikis einen Anmeldelink:</p>
+<pre><code>docker compose exec wiki /wiki zugang DEINE-ADRESSE</code></pre>
+<p><a href="/-/anmelden">Zur Anmeldung</a></p>{{end}}
+</article>
+{{template "unten" .}}
