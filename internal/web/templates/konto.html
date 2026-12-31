@@ -18,7 +18,8 @@
 <p class="haken">{{range .}}<input type="hidden" name="bekannt" value="{{.Name}}"><label><input type="checkbox" name="filter" value="{{.Name}}"{{if .On}} checked{{end}}> {{.Name}}</label>
 {{end}}</p>{{end}}
 <p class="haken"><label><input type="checkbox" name="fehlende" value="ja"{{if .Data.Display.Missing}} checked{{end}}> Im Verzeichnis einen Schalter für noch nicht angelegte Seiten anbieten</label>
-<label><input type="checkbox" name="zusammen" value="ja"{{if .Data.Display.Merge}} checked{{end}}> In der Seitenleiste ein- und ausgehende Links zusammenfassen</label></p>
+<label><input type="checkbox" name="zusammen" value="ja"{{if .Data.Display.Merge}} checked{{end}}> In der Seitenleiste ein- und ausgehende Links zusammenfassen</label>
+{{if .Who.Admin}}<label><input type="checkbox" name="modelle" value="ja"{{if .Data.Display.Models}} checked{{end}}> Im Netz einer Seite weitere Anordnungen anbieten</label>{{end}}</p>
 <p><button class="knopf" name="tun" value="anzeige">Anzeige speichern</button></p>
 </form></section>
 <section class="abschnitt"><h2>Passwort</h2>

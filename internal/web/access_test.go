@@ -73,6 +73,13 @@ func TestRightsTable(t *testing.T) {
 	}{
 		{"Seiten ansehen", 0, func() bool { return s.do("GET", "/Ada", "").Code == 200 }},
 		{"Verzeichnisse ansehen", 0, func() bool { return s.do("GET", "/-/alle/1", "").Code == 200 }},
+		{"Netze ansehen", 0, func() bool {
+			return s.do("GET", "/-/api/netz/Ada", "").Code == 200 && s.do("GET", "/-/netz", "").Code == 200
+		}},
+		{"Legende ansehen", 0, func() bool { return s.do("GET", "/-/legende", "").Code == 200 }},
+		{"Farben, Muster und Orte der Legende ändern", 3, func() bool {
+			return s.do("POST", "/-/legende/region", form("name", "Region "+s.who, "farbe", "30")).Code == 303
+		}},
 		{"Versionen ansehen", 0, func() bool { return s.do("GET", "/-/version/"+id+"/1", "").Code == 200 }},
 		{"Persönliche Einstellungen", 1, func() bool { return s.do("GET", "/-/konto", "").Code == 200 }},
 		{"Seiten anlegen", 2, changes(func() *httptest.ResponseRecorder {

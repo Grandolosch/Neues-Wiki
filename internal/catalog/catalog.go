@@ -65,6 +65,9 @@ type Catalog struct {
 
 	valuesOnce sync.Once
 	values     map[string]*category
+
+	netOnce sync.Once
+	net     *Net
 }
 
 // Reference ist eine Seite, die auf eine andere verweist.

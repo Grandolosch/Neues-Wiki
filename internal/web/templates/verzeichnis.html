@@ -11,7 +11,7 @@
 {{if $d.Filters}}<div class="filterleiste">
 {{range $d.Filters}}<details name="filter" class="filter" data-nr="{{.Nr}}"><summary>{{.Name}}<b id="v-zahl-{{.Nr}}"{{if not .Chosen}} hidden{{end}}>{{.Chosen}}</b></summary>
 <div class="feldkasten"><input type="search" name="s.{{.Nr}}" value="{{.Search}}" placeholder="Wert suchen" aria-label="{{.Name}}: Wert suchen" autocomplete="off">
-<div class="werte" id="v-werte-{{.Nr}}">{{range $v := .Values}}<label><input type="checkbox" name="e" value="{{$v.Value}}"{{if $v.On}} checked{{end}}> <span>{{$v.Name}}</span> <small>{{$v.Count}}</small></label>{{end}}
+<div class="werte" id="v-werte-{{.Nr}}">{{range .Groups}}{{with .Region}}{{if .Name}}<label class="region"><input type="checkbox" name="r" value="{{.Value}}"{{if .On}} checked{{end}}> <span>{{.Name}}</span> <small>{{.Count}}</small></label>{{end}}{{end}}{{range $v := .Values}}<label{{if $v.InRegion}} class="darin"{{end}}><input type="checkbox" name="e" value="{{$v.Value}}"{{if $v.On}} checked{{end}}>{{with $v.Swatch}} <i class="probe {{.}}"></i>{{end}} <span>{{$v.Name}}</span> <small>{{$v.Count}}</small></label>{{end}}{{end}}
 {{if .Hidden}}<p class="hilfe">{{.Hidden}} seltenere Werte findest du über die Suche.</p>{{end}}
 {{with .Reset}}<p><a href="{{.}}">Auswahl zurücksetzen</a></p>{{end}}</div>
 <p class="haken"><label><input type="checkbox" name="werte" value="{{.Name}}"{{if .Show}} checked{{end}}> Werte hinter den Namen zeigen</label></p></div></details>
@@ -28,7 +28,7 @@
 {{range $d.Letters}}{{if .On}}<span class="wert">{{.Letter}}</span>{{end}}{{end}}
 {{with $d.Reset}}<a href="{{.}}">Alles zurücksetzen</a>{{end}}</p>
 {{if and $d.Missing $d.Blocked}}<p class="hilfe">Noch nicht angelegte Seiten haben keine Eigenschaften und sind deshalb ausgeblendet.</p>{{end}}
-{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}}</h2><ul class="liste">{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="wert">{{.}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
+{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}}</h2><ul class="liste">{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
 {{else}}<p>{{if or $d.Chosen $d.Filtered}}Zu dieser Auswahl passt keine Seite.{{else}}Hier gibt es noch keine Seiten.{{end}}</p>{{end}}
 {{template "blaettern" .}}
 </div>

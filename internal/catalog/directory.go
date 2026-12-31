@@ -8,7 +8,14 @@ import (
 
 // Condition verlangt einen Wert in einer Kategorie. Ein leerer Wert steht
 // für „unbelegt“. Beides sind Vergleichsformen.
-type Condition struct{ Category, Value string }
+type Condition struct {
+	Category, Value string
+	Region          string // statt eines Werts: irgendein Ort dieser Region
+}
+
+// Resolver nennt zu einem Wert die gemeinte Schreibweise und seine Region,
+// alles in Vergleichsform.
+type Resolver func(category, value string) (key, region string)
 
 // Filter wählt Seiten für ein Verzeichnis aus.
 type Filter struct {
@@ -17,6 +24,7 @@ type Filter struct {
 	Any        bool     // eine Bedingung genügt
 	Letters    []string // leer: alle
 	Missing    bool     // auch noch nicht angelegte Seiten
+	Resolve    Resolver // darf fehlen
 }
 
 // Entry ist eine Zeile im Verzeichnis. Page fehlt bei nicht angelegten Seiten.
@@ -45,12 +53,12 @@ func (c *Catalog) List(f Filter, categories []string) Listing {
 		if p.Kind != f.Kind {
 			continue
 		}
-		have = p.conditions(have[:0], keys)
+		have = p.conditions(have[:0], keys, f.Resolve)
 		match := len(f.Conditions) == 0
 		if !match {
 			hits := 0
 			for _, want := range f.Conditions {
-				if slices.Contains(have, want) || !slices.Contains(keys, want.Category) && p.has(want) {
+				if slices.Contains(have, want) || !slices.Contains(keys, want.Category) && slices.Contains(p.conditions(nil, []string{want.Category}, f.Resolve), want) {
 					hits++
 				}
 			}
@@ -93,25 +101,30 @@ func (c *Catalog) List(f Filter, categories []string) Listing {
 	return out
 }
 
-func (p *Page) conditions(into []Condition, keys []string) []Condition {
+func (p *Page) conditions(into []Condition, keys []string, resolve Resolver) []Condition {
 	for _, k := range keys {
 		values := p.Values(k)
+		first := len(into)
+		add := func(c Condition) { // zwei Orte einer Region zählen die Seite nur einmal
+			if !slices.Contains(into[first:], c) {
+				into = append(into, c)
+			}
+		}
 		for _, v := range values {
-			into = append(into, Condition{k, ValueKey(v)})
+			key, region := ValueKey(v), ""
+			if resolve != nil {
+				key, region = resolve(k, key)
+			}
+			add(Condition{Category: k, Value: key})
+			if region != "" {
+				add(Condition{Category: k, Region: region})
+			}
 		}
 		if len(values) == 0 {
 			into = append(into, Condition{Category: k})
 		}
 	}
 	return into
-}
-
-func (p *Page) has(want Condition) bool {
-	values := p.Values(want.Category)
-	if want.Value == "" {
-		return len(values) == 0
-	}
-	return slices.ContainsFunc(values, func(v string) bool { return ValueKey(v) == want.Value })
 }
 
 // Values nennt die Werte einer Seite in einer Kategorie (Vergleichsform).

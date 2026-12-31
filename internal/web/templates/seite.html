@@ -7,4 +7,5 @@
 {{if .Data.Nr}}<footer class="stand">Zuletzt geändert: {{template "wann" .Data}}</footer>{{end}}
 </article>
 {{with .Headings}}<aside class="verzeichnis breit" aria-labelledby="w-toc"><h2 id="w-toc">Auf dieser Seite</h2>{{template "toc" .}}</aside>{{end}}
+{{with .Net}}<aside class="netzspalte" id="w-netz" data-netz-seite="{{$.Path}}" aria-label="Netz dieser Seite"></aside>{{end}}
 {{template "unten" .}}

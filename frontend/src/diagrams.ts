@@ -1,8 +1,5 @@
 import mermaid from 'mermaid'
-
-const root = document.documentElement
-const system = matchMedia('(prefers-color-scheme: dark)')
-const isDark = () => (root.dataset.design ? root.dataset.design === 'dunkel' : system.matches)
+import { isDark, onThemeChange } from './theme'
 
 const shown = new Map<HTMLElement, { source: string; pre: HTMLElement }>()
 let watching = false
@@ -11,9 +8,7 @@ let watching = false
 export function showDiagrams(list: HTMLElement[]) {
   if (!watching) {
     watching = true
-    const again = () => void drawAll([...shown.keys()].filter((box) => box.isConnected))
-    new MutationObserver(again).observe(root, { attributes: true, attributeFilter: ['data-design'] })
-    system.addEventListener('change', again)
+    onThemeChange(() => void drawAll([...shown.keys()].filter((box) => box.isConnected)))
   }
   for (const pre of list) {
     const box = document.createElement('div')

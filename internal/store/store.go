@@ -306,3 +306,38 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64, he
 		return err
 	})
 }
+
+// NetLayout ist eine gespeicherte Anordnung des globalen Netzes.
+type NetLayout struct {
+	Print  uint64
+	Size   int
+	Points map[string][2]float32
+}
+
+// NetLayout liest eine Anordnung. Fehlt sie, ist das Ergebnis leer.
+func (s *Store) NetLayout(ctx context.Context, model string) (NetLayout, error) {
+	var l NetLayout
+	var print int64
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `SELECT print, size, points FROM net_layout WHERE model = $1`, model).Scan(&print, &l.Size, &raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return l, nil
+	}
+	if err != nil {
+		return l, err
+	}
+	l.Print = uint64(print) //nolint:gosec // nur ein anderer Name für dieselben Bits
+	return l, json.Unmarshal(raw, &l.Points)
+}
+
+// SetNetLayout speichert eine Anordnung.
+func (s *Store) SetNetLayout(ctx context.Context, model string, l NetLayout) error {
+	raw, err := json.Marshal(l.Points)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO net_layout (model, print, size, points) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (model) DO UPDATE SET print = excluded.print, size = excluded.size, points = excluded.points`,
+		model, int64(l.Print), l.Size, raw) //nolint:gosec // nur ein anderer Name für dieselben Bits
+	return err
+}

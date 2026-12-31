@@ -1,4 +1,6 @@
 @import './sizes.css';
+@import './farben.css';
+@import './netz.css';
 /* Alle Farben, Schriften und Maße stehen hier oben an einer Stelle. */
 :root {
   color-scheme: light dark;

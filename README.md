@@ -1,6 +1,6 @@
 # Neues Wiki
 
-Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)** und **Etappe 5 (Finden)**.
+Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)**, **Etappe 5 (Finden)** und **Etappe 6 (Netze und Legende)**.
 
 ## Starten
 
@@ -31,6 +31,7 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 4. `docker compose up -d --build` ausführen.
 5. Vorhandene Seiten bleiben, wie sie sind. Die neue Hilfeseite „Formatierung“ bekommst du, indem du alles aus `beispiele/seiten/_wiki`, das mit `Formatierung` beginnt, nach `daten/seiten/_wiki` kopierst und im Wiki links unter „Außerhalb geändert“ übernimmst.
 6. Beim Wechsel von Etappe 1 bis 4: Damit Personen unter ihrem Nachnamen stehen, in `daten/wiki.yaml` unter der Seitenart Person die Zeile `    sortierung: nachname` ergänzen und `docker compose restart wiki` ausführen. Kategorien, die in deinen Seiten schon stehen, übernimmt das Wiki von selbst.
+7. Beim Wechsel von Etappe 1 bis 5 vergibt das Wiki beim ersten Start von selbst Farben für alle vorhandenen Werte. Kategorien wie „Schauplatz“, „Herkunftsort“ oder „Wohnort“ gelten dabei als Orte. Prüfe das unter „Verwaltung“ und „Eigenschaften“ in der Spalte „Verwendung“.
 
 ## Der Ordner `daten`
 
@@ -61,7 +62,9 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 - Einbettungen: Infokasten, Bild mit Rahmen, Tabelle aus CSV, Video, Listen von Anhängen und Unterseiten
 - Schnellsuche mit Vorschlägen, die kleine Tippfehler verzeiht, und Volltextsuche auch mit Suchmustern
 - Eigenschaften wie Beruf oder Schauplatz, mit Formular im Editor
-- Verzeichnis A–Z mit Filtern nach Buchstaben und Eigenschaften
+- Verzeichnis A–Z mit Filtern nach Buchstaben, Eigenschaften und Regionen
+- Netz einer Seite neben dem Text und globales Netz aller Seiten, mit Farben nach Eigenschaften
+- Legende: jeder Wert hat überall dieselbe Farbe, Orte lassen sich zu Regionen ordnen
 - alle Verlinkungen auf eine Seite mit Sprung zur Fundstelle, dazu verlinkte Seiten links in der Leiste
 - Entwürfe, die beim Schreiben von selbst gesichert werden
 - Warnung, wenn zwei Personen oder Fenster dieselbe Seite bearbeiten
@@ -70,7 +73,7 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 
 Die Seite „Formatierung“ in einem neuen Wiki zeigt jede Schreibweise mit Ergebnis.
 
-Tastenkürzel: `/` suchen, `c` Seite erstellen, `e` bearbeiten, `[` linke und `]` rechte Spalte. Im Editor gelten, am Mac mit ⌘ statt Strg:
+Tastenkürzel: `/` suchen, `c` Seite erstellen, `e` bearbeiten, `n` Netz der Seite, `[` linke und `]` rechte Spalte. Im Editor gelten, am Mac mit ⌘ statt Strg:
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -96,6 +99,18 @@ Welche Kategorien es gibt, bei welchen Seitenarten das Formular sie zeigt und we
 
 Im Verzeichnis springt ein Linksklick auf einen Buchstaben dorthin, ein Rechtsklick zeigt nur ihn. Alt + Klick auf einen Namen öffnet dessen Verlinkungen. Unter „Mein Konto“ wählt jeder, welche Filter erscheinen, ob das Verzeichnis auch noch nicht angelegte Seiten anbietet und wie die Seitenleiste verlinkte Seiten zusammenfasst.
 
+## Netze
+
+Das Netz-Zeichen oben rechts oder `n` öffnet neben dem Text das Netz der Seite. Unter „Einstellungen“ wählst du die Zahl der Ebenen, die Farben und eines von zehn Modellen für die Anordnung. Ein Klick auf einen Punkt öffnet die Seite, das Netz bleibt dabei offen. Der Trenner zwischen Text und Netz lässt sich ziehen.
+
+„Globales Netz“ links im Menü zeigt alle Seiten. Die Anordnung berechnet der Server im Hintergrund vor und passt sie nach Änderungen an. Ein Klick auf einen Punkt zeigt dort einen Steckbrief mit allen Nachbarn.
+
+## Legende
+
+Neue Werte bekommen von selbst eine Farbe. Admins ändern unter „Legende“ Farbe und Muster, tragen andere Schreibweisen ein („auch: Praha“) und ordnen Orte Regionen zu. Alle Orte einer Region tragen Abstufungen derselben Farbe. Sind sich zwei Farben zu ähnlich, weist die Legende darauf hin und löst das auf Wunsch auf.
+
+Beim Bearbeiten eines Ortes kann ein Admin ihn nachschlagen, um die Region zu übernehmen. Der eingegebene Name geht dann an den Suchdienst von OpenStreetMap, aber nur nach einem Klick auf „Suchen“. Wer das nicht will, setzt in `daten/wiki.yaml` die Zeile `ortssuche: ""` und führt `docker compose restart wiki` aus.
+
 ## Konten und Rechte
 
 | Stufe | Darf zusätzlich |
@@ -113,7 +128,7 @@ Das Wiki ist voreingestellt nur auf dem eigenen Rechner erreichbar. Im Netz geh�
 
 ## Sicherung
 
-Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Konten und Entwürfe in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
+Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Legende, Konten und Entwürfe in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
 
 Der Ordner liegt auf derselben Festplatte wie das Wiki. **Kopiere ihn deshalb regelmäßig auf einen anderen Datenträger** oder trage dessen Pfad in `.env` als `WIKI_SICHERUNGEN` ein. Kopiere immer den ganzen Ordner, denn alle Sicherungen teilen sich `inhalte`. Er enthält Adressen, Prüfwerte der Passwörter und das Passwort des Postausgangs und gehört nicht in fremde Hände.
 
@@ -138,6 +153,9 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 | `internal/textdiff` | Texte vergleichen und zusammenführen |
 | `internal/properties` | Angaben am Anfang einer Seite lesen |
 | `internal/catalog` | Überblick im Arbeitsspeicher für Suche, Verzeichnis und Verlinkungen |
+| `internal/legend` | Farben, Muster und Regionen |
+| `internal/layout` | Anordnung der Netze berechnen |
+| `internal/geo` | Orte nachschlagen |
 | `internal/wiki` | speichern, umbenennen, löschen, zurücknehmen, Dateien abgleichen |
 | `internal/store` | Tabellen und Seiten in PostgreSQL |
 | `internal/accounts` | Konten, Rechte, Anmeldung, Entwürfe |
@@ -161,7 +179,7 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 
 ## Ladezeit messen
 
-`wiki testdaten -ziel ORDNER` legt 10.000 Seiten an, `wiki messen -adresse URL` ruft 2.000 davon ab und misst danach Suche und Verzeichnis. Mit `-cookie` misst es als angemeldetes Konto. Gemessen am 31.12.2026 mit 10.000 Seiten:
+`wiki testdaten -ziel ORDNER` legt 10.000 Seiten an (`-links 5` bestimmt, wie viele Links jede im Schnitt hat), `wiki messen -adresse URL` ruft 2.000 davon ab und misst danach Suche, Verzeichnis, Netze und Legende. Mit `-cookie` misst es als angemeldetes Konto. Gemessen am 31.12.2026 mit 10.000 Seiten:
 
 | Messwert | Ziel | Ergebnis |
 | --- | --- | --- |
@@ -169,12 +187,16 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 | Vorschlag der Schnellsuche sichtbar | unter 100 ms | 15 bis 30 ms |
 | Volltextsuche, Antwort des Servers bei 95 % der Aufrufe | – | 63 ms |
 | Verzeichnis filtern, sichtbar | – | 30 bis 60 ms |
+| Globales Netz mit 10.495 Punkten und 47.440 Linien sichtbar | – | 1,4 bis 1,7 s |
+| Globales Netz ziehen und zoomen, Zeit je Bild: Mitte / 95 % | – | 17 ms / höchstens 27 ms |
+| Netz einer Seite mit 2 Ebenen, Antwort des Servers bei 95 % der Aufrufe | – | 54 ms |
 | Text sichtbar, erster Besuch | unter 400 ms | 52 ms |
 | Text sichtbar, viermal langsamerer Prozessor | – | 196 ms |
 | JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 74 KB |
 | zusätzlich beim ersten Öffnen des Editors | – | 209 KB |
 | zusätzlich auf Seiten mit Formeln / Diagrammen | – | 77 KB / 175 KB und mehr |
-| Seite speichern | – | 43 bis 50 ms |
+| zusätzlich beim ersten Öffnen eines Netzes | – | 141 KB |
+| Seite speichern | – | 40 bis 50 ms |
 | Sichern und prüfen, erstes Mal / danach | – | 6 s / 1 s |
 
 Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start etwa 1,5 Sekunden. Das Wiki hält alle Texte im Arbeitsspeicher und braucht dafür bei 10.000 Seiten 300 bis 450 MB.

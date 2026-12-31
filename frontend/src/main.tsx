@@ -3,6 +3,7 @@ import { enhance } from './enhance'
 import { enableCopying, enableUploads } from './files'
 import { addPasswordToggles, guardForms } from './forms'
 import { Header } from './Header'
+import { enablePanel } from './net/panel'
 import { enableSearch, revealTarget } from './search'
 import { listenForShortcuts } from './shortcuts'
 import { followHeadings, toggleContents } from './toc'
@@ -42,6 +43,15 @@ const directory = document.querySelector<HTMLFormElement>('#v-filter')
 if (directory) {
   void import('./directory').then((m) => m.enhanceDirectory(directory))
 }
+
+const net = document.getElementById('w-netz')
+if (net && 'allein' in net.dataset) void import('./net/page').then((m) => m.showPageNet(net))
+else if (net) enablePanel(net)
+
+const map = document.getElementById('w-karte')
+if (map) void import('./net/map').then((m) => m.showMap(map))
+
+if (document.querySelector('.legende')) void import('./legend').then((m) => m.enhanceLegend())
 
 const users = document.getElementById('w-benutzer')
 if (users) {

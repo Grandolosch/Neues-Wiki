@@ -34,6 +34,10 @@ groesster_anhang_mb: 100
 # Mit true heißen Links [[Text|Seite]] statt [[Seite|Text]].
 links_text_zuerst: false
 
+# Geografischer Suchdienst, über den Admins Orte der Legende nachschlagen.
+# Übertragen wird dabei nur der eingegebene Ortsname. Mit "" ist die Suche aus.
+ortssuche: https://nominatim.openstreetmap.org
+
 # Eigene Einträge in der Seitenleiste: Seitenname oder Webadresse.
 menue:
   - titel: Formatierung

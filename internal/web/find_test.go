@@ -66,7 +66,7 @@ func TestFinding(t *testing.T) {
 	s.expect("/-/alle/1?e=Ort:prag&verknuepfung=und", 200, ">Tycho</a>", ">Kepler</a>", "!>Neu</a>", "2 Einträge", "Ort: Prag")
 	s.expect("/-/alle/1?e=Ort:Prag&e=Beruf:unbelegt", 200, ">Tycho</a>", "!>Kepler</a>")
 	s.expect("/-/alle/1?e=Ort:Graz&e=Beruf:Astronom:+%3Cb%3E&verknuepfung=oder", 200, ">Neu</a>", ">Kepler</a>", "!>Tycho</a>")
-	s.expect("/-/alle/1?b=K&werte=Ort", 200, ">Kepler</a>", "!>Tycho</a>", `<span class="wert">Prag</span>`)
+	s.expect("/-/alle/1?b=K&werte=Ort", 200, ">Kepler</a>", "!>Tycho</a>", `</i> Prag</span>`)
 	s.expect("/-/alle/2?e=Ort:Prag", 200, ">Brief</a>", "!Bedingung")
 	s.expect("/-/alle/1?blatt=99", 200, ">Tycho</a>")
 

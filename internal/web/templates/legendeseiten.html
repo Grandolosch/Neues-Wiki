@@ -1,0 +1,6 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><p class="art"><a href="{{.Data.Back}}">Legende</a></p><h1><i class="probe {{.Data.Swatch}}"></i> {{.Title}}</h1><p class="zahl">{{.Data.Count}}</p></header>
+<ul class="liste" id="l-seiten">{{range .Data.List}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}{{with .Next}}<li><a href="{{.}}">Weitere anzeigen</a></li>{{end}}</ul>
+</article>
+{{template "unten" .}}

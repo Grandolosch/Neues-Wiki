@@ -17,6 +17,8 @@ type Category struct {
 	Name   string
 	Kinds  []string // Ordner der Seitenarten, bei denen das Formular sie anbietet
 	Filter bool     // im Verzeichnis als Filter anbieten
+	Color  bool     // im Netz als Farbmodus anbieten
+	Places bool     // Werte sind Orte und lassen sich Regionen zuordnen
 }
 
 // For meldet, ob die Kategorie zu einer Seitenart gehört.
@@ -67,7 +69,11 @@ func (s *Service) refreshCatalog(ctx context.Context, records []store.Record, re
 			return nil
 		})
 		s.catalog.Store(old.With(changed, removed))
-		return nil
+		s.netStale()
+		if s.legend.Load() == nil {
+			return nil // beim Start, loadLegend holt das nach
+		}
+		return s.growLegend(ctx, changed)
 	}
 	list, err := s.db.Contents(ctx)
 	if err != nil {
@@ -80,6 +86,7 @@ func (s *Service) refreshCatalog(ctx context.Context, records []store.Record, re
 		return nil
 	})
 	s.catalog.Store(catalog.New(s.kindNr, all))
+	s.netStale()
 	return nil
 }
 
@@ -108,7 +115,7 @@ func (s *Service) loadCategories(ctx context.Context) error {
 }
 
 func (s *Service) adopt(u catalog.Used) Category {
-	c := Category{Name: u.Name, Filter: true}
+	c := Category{Name: u.Name, Filter: true, Color: true, Places: soundsLikePlaces(u.Name)}
 	for _, k := range u.Kinds {
 		c.Kinds = append(c.Kinds, s.cfg.Kinds[k].Folder)
 	}
@@ -158,7 +165,19 @@ func (s *Service) addCategory(ctx context.Context, c Category) error {
 	return s.storeCategories(ctx, append(slices.Clone(list), c))
 }
 
-// UpdateCategories ändert Seitenarten und Filter vorhandener Kategorien.
+// soundsLikePlaces erkennt übliche Namen von Ortsangaben. Das ist nur eine
+// Vorgabe, Admins können sie ändern.
+func soundsLikePlaces(name string) bool {
+	key := pages.Fold(name)
+	for _, end := range []string{"sort", "tort", "nort", "dort", "beort", "sorte", "schauplatz"} {
+		if strings.HasSuffix(key, end) {
+			return true
+		}
+	}
+	return key == "ort" || key == "orte"
+}
+
+// UpdateCategories ändert die Angaben vorhandener Kategorien.
 func (s *Service) UpdateCategories(ctx context.Context, change func(*Category)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -186,7 +205,7 @@ func (s *Service) storeCategories(ctx context.Context, list []Category) error {
 		return err
 	}
 	s.categories.Store(&list)
-	return nil
+	return s.growLegend(ctx, s.Catalog().Pages())
 }
 
 // checkHead prüft die Angaben am Anfang eines Textes und nennt Kategorien,

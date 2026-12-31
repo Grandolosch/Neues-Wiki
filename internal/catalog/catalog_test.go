@@ -157,7 +157,7 @@ func TestList(t *testing.T) {
 		return strings.Join(out, ", ")
 	}
 	cats := []string{"Ort", "Beruf"}
-	prag, astro, none := Condition{"ort", "prag"}, Condition{"beruf", "astronom"}, Condition{Category: "beruf"}
+	prag, astro, none := Condition{Category: "ort", Value: "prag"}, Condition{Category: "beruf", Value: "astronom"}, Condition{Category: "beruf"}
 	for _, x := range []struct {
 		f    Filter
 		want string
@@ -175,7 +175,7 @@ func TestList(t *testing.T) {
 		}
 	}
 	l := c.List(Filter{Conditions: []Condition{prag}}, cats)
-	if l.Counts[astro] != 1 || l.Counts[none] != 1 || l.Counts[prag] != 3 || l.Counts[Condition{"ort", "hven"}] != 1 {
+	if l.Counts[astro] != 1 || l.Counts[none] != 1 || l.Counts[prag] != 3 || l.Counts[Condition{Category: "ort", Value: "hven"}] != 1 {
 		t.Errorf("%v", l.Counts)
 	}
 	if l := c.List(Filter{Conditions: []Condition{prag}, Any: true}, cats); l.Counts[none] != 2 {
@@ -240,7 +240,7 @@ func TestSpeed(t *testing.T) {
 	for name, job := range map[string]func(){
 		"Schnellsuche":         func() { c.Suggest("Berta Aer", 8) },
 		"mit Tippfehler":       func() { c.Suggest("Jokab Xeerr", 8) },
-		"Verzeichnis":          func() { c.List(Filter{Conditions: []Condition{{"ort", "ort 7"}}}, []string{"Ort"}) },
+		"Verzeichnis":          func() { c.List(Filter{Conditions: []Condition{{Category: "ort", Value: "ort 7"}}}, []string{"Ort"}) },
 		"Volltext":             func() { _, _ = c.Search(context.Background(), Query{Text: "satz prag 77"}) },
 		"nach dem Speichern":   func() { c.With([]*Page{c.Pages()[5]}, nil) },
 		"Verlinkungen aufbaun": func() { c.With(nil, nil).Missing() },

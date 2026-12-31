@@ -1,0 +1,23 @@
+/* Farben und Muster der Legende. Farbton, Abstufung und Muster sind je eine Klasse,
+   weil die Schutzregel des Wikis eigene Farben im HTML verbietet. Die Zahlen der
+   Abstufungen stehen auch in src/net/colors.ts. */
+.h0{--h:0}.h5{--h:5}.h10{--h:10}.h15{--h:15}.h20{--h:20}.h25{--h:25}.h30{--h:30}.h35{--h:35}.h40{--h:40}.h45{--h:45}.h50{--h:50}.h55{--h:55}.h60{--h:60}
+.h65{--h:65}.h70{--h:70}.h75{--h:75}.h80{--h:80}.h85{--h:85}.h90{--h:90}.h95{--h:95}.h100{--h:100}.h105{--h:105}.h110{--h:110}.h115{--h:115}.h120{--h:120}
+.h125{--h:125}.h130{--h:130}.h135{--h:135}.h140{--h:140}.h145{--h:145}.h150{--h:150}.h155{--h:155}.h160{--h:160}.h165{--h:165}.h170{--h:170}.h175{--h:175}
+.h180{--h:180}.h185{--h:185}.h190{--h:190}.h195{--h:195}.h200{--h:200}.h205{--h:205}.h210{--h:210}.h215{--h:215}.h220{--h:220}.h225{--h:225}.h230{--h:230}
+.h235{--h:235}.h240{--h:240}.h245{--h:245}.h250{--h:250}.h255{--h:255}.h260{--h:260}.h265{--h:265}.h270{--h:270}.h275{--h:275}.h280{--h:280}.h285{--h:285}
+.h290{--h:290}.h295{--h:295}.h300{--h:300}.h305{--h:305}.h310{--h:310}.h315{--h:315}.h320{--h:320}.h325{--h:325}.h330{--h:330}.h335{--h:335}.h340{--h:340}
+.h345{--h:345}.h350{--h:350}.h355{--h:355}
+.t0 { --hell: .62 .14; --dunkel: .7 .13; --strich: light-dark(#fff, #000); }
+.t1 { --hell: .42 .11; --dunkel: .5 .12; --strich: light-dark(#fff, #fff); }
+.t2 { --hell: .8 .1; --dunkel: .87 .08; --strich: light-dark(#000, #000); }
+.t3 { --hell: .55 .045; --dunkel: .63 .04; --strich: light-dark(#fff, #000); }
+.m1 { --muster: repeating-linear-gradient(0deg, var(--strich) 0 2px, transparent 2px 5px); }
+.m2 { --muster: repeating-linear-gradient(90deg, var(--strich) 0 2px, transparent 2px 5px); }
+.m3 { --muster: repeating-linear-gradient(135deg, var(--strich) 0 1.7px, transparent 1.7px 5px); }
+.m4 { --muster: repeating-linear-gradient(45deg, var(--strich) 0 1.7px, transparent 1.7px 5px); }
+.m5 { --muster: radial-gradient(circle at 50% 50%, var(--strich) 1.4px, transparent 1.7px) 0 0 / 5px 5px; }
+.probe {
+  display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; border-radius: 4px; vertical-align: -.15em;
+  background: var(--muster, none), light-dark(oklch(var(--hell) var(--h)), oklch(var(--dunkel) var(--h)));
+}

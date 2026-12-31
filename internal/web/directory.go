@@ -10,6 +10,7 @@ import (
 
 	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
 	"github.com/Grandolosch/Neues-Wiki/internal/catalog"
+	"github.com/Grandolosch/Neues-Wiki/internal/legend"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/properties"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
@@ -51,17 +52,27 @@ type filterView struct {
 	Name    string
 	Chosen  int
 	Search  string
-	Values  []valueView
+	Groups  []valueGroup
 	Hidden  int // weitere Werte, die nur die Suche zeigt
 	Show    bool
 	Reset   string
 	Matches int
 }
 
+// valueGroup sind die Werte einer Region. Alle anderen Werte stehen in einer
+// Gruppe ohne Namen.
+type valueGroup struct {
+	Region valueView
+	Values []valueView
+}
+
 type valueView struct {
 	Name, Value string // Value steht in der Adresse
+	Swatch      string
 	Count       int
 	On          bool
+
+	region string
 }
 
 type chosenView struct{ Label, URL string }
@@ -74,7 +85,7 @@ type entryGroup struct {
 type entryView struct {
 	catalog.Entry
 	URL, Backlinks string
-	Values         []string
+	Values         []propValue
 }
 
 // directory zeigt alle Seiten einer Art von A bis Z.
@@ -110,7 +121,19 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			d.Any = cookie.Value == "oder"
 		}
 	}
-	f := catalog.Filter{Kind: nr - 1, Any: d.Any}
+	leg := s.wiki.Legend()
+	places := map[string]bool{}
+	for _, cat := range cats {
+		places[pages.Key(cat.Name)] = cat.Places
+	}
+	resolve := func(category, value string) (key, region string) {
+		if !places[category] {
+			return value, ""
+		}
+		key = leg.Resolve(legend.Places, value)
+		return key, pages.Key(leg.Groups[legend.Places][key].Region)
+	}
+	f := catalog.Filter{Kind: nr - 1, Any: d.Any, Resolve: resolve}
 	for _, e := range q["e"] {
 		name, value, _ := strings.Cut(e, ":")
 		i := slices.IndexFunc(cats, func(c wiki.Category) bool { return pages.Key(c.Name) == pages.Key(name) })
@@ -120,8 +143,17 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 		want := catalog.Condition{Category: pages.Key(name), Value: catalog.ValueKey(value)}
 		if properties.IsNone(value) {
 			want.Value = ""
+		} else {
+			want.Value, _ = resolve(want.Category, want.Value)
 		}
 		if !slices.Contains(f.Conditions, want) {
+			f.Conditions = append(f.Conditions, want)
+		}
+	}
+	for _, e := range q["r"] {
+		name, region, _ := strings.Cut(e, ":")
+		want := catalog.Condition{Category: pages.Key(name), Region: pages.Key(region)}
+		if _, ok := leg.Region(region); ok && places[want.Category] && len(f.Conditions) < maxConditions && !slices.Contains(f.Conditions, want) {
 			f.Conditions = append(f.Conditions, want)
 		}
 	}
@@ -172,37 +204,70 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 		fv := filterView{Nr: i, Name: name, Search: strings.TrimSpace(q.Get("s." + strconv.Itoa(i))), Show: slices.Contains(q["werte"], name)}
 		show[i] = fv.Show
 		key := pages.Key(name)
-		add := func(label, value string) {
+		drop := func(param string, match func(value string) bool) string {
+			return with(func(n url.Values) {
+				n[param] = slices.DeleteFunc(n[param], func(e string) bool {
+					c, val, _ := strings.Cut(e, ":")
+					return pages.Key(c) == key && match(val)
+				})
+			})
+		}
+		find := pages.Fold(fv.Search)
+		var values []valueView
+		add := func(label, value, region string) {
 			cond := catalog.Condition{Category: key, Value: value}
-			on := slices.Contains(f.Conditions, cond)
-			v := valueView{Name: label, Value: name + ":" + label, Count: list.Counts[cond], On: on}
-			if on {
+			v := valueView{Name: label, Value: name + ":" + label, Count: list.Counts[cond], On: slices.Contains(f.Conditions, cond), region: region}
+			if value != "" {
+				v.Swatch = s.swatch(cats[i], label)
+			}
+			if v.On {
 				fv.Chosen++
-				d.Chosen = append(d.Chosen, chosenView{name + ": " + label, with(func(n url.Values) {
-					n["e"] = slices.DeleteFunc(n["e"], func(e string) bool {
-						c, val, _ := strings.Cut(e, ":")
-						return pages.Key(c) == key && (catalog.ValueKey(val) == value || value == "" && properties.IsNone(val))
-					})
+				d.Chosen = append(d.Chosen, chosenView{name + ": " + label, drop("e", func(val string) bool {
+					k, _ := resolve(key, catalog.ValueKey(val))
+					return k == value || value == "" && properties.IsNone(val)
 				})})
 			}
-			if on || (fv.Search == "" || strings.Contains(pages.Fold(label), pages.Fold(fv.Search))) && (v.Count > 0 || fv.Search != "") {
-				fv.Values = append(fv.Values, v)
+			found := find == "" || strings.Contains(pages.Fold(label), find) || region != "" && strings.Contains(pages.Fold(region), find)
+			if v.On || found && (v.Count > 0 || find != "") {
+				values = append(values, v)
 			}
 		}
+		done := map[string]bool{}
 		for _, v := range c.Values(name) {
-			add(v.Name, v.Key)
+			label := v.Name
+			k, _ := resolve(key, v.Key)
+			if done[k] {
+				continue
+			}
+			done[k] = true
+			region := ""
+			if e, ok := leg.Groups[cats[i].LegendGroup()][k]; ok {
+				label, region = e.Name, e.Region
+			}
+			add(label, k, region)
 		}
-		fv.Values, fv.Hidden = busiest(fv.Values, valuesPerTab)
-		add(properties.None, "")
+		values, fv.Hidden = busiest(values, valuesPerTab)
+		add(properties.None, "", "")
+		fv.Groups = s.grouped(values, func(r legend.Region) valueView {
+			cond := catalog.Condition{Category: key, Region: pages.Key(r.Name)}
+			v := valueView{Name: r.Name, Value: name + ":" + r.Name, Count: list.Counts[cond], On: slices.Contains(f.Conditions, cond), Swatch: swatch(legend.Style{Hue: r.Hue})}
+			if v.On {
+				fv.Chosen++
+				d.Chosen = append(d.Chosen, chosenView{name + ": " + r.Name, drop("r", func(val string) bool { return pages.Key(val) == cond.Region })})
+			}
+			return v
+		})
 		if fv.Chosen > 0 {
 			fv.Reset = with(func(n url.Values) {
-				n["e"] = slices.DeleteFunc(n["e"], func(e string) bool { c, _, _ := strings.Cut(e, ":"); return pages.Key(c) == key })
+				for _, param := range []string{"e", "r"} {
+					n[param] = slices.DeleteFunc(n[param], func(e string) bool { c, _, _ := strings.Cut(e, ":"); return pages.Key(c) == key })
+				}
 			})
 		}
 		d.Filters = append(d.Filters, fv)
 	}
 	if len(f.Conditions) > 0 || d.Filtered {
-		d.Reset = with(func(n url.Values) { n.Del("e"); n.Del("b") })
+		d.Reset = with(func(n url.Values) { n.Del("e"); n.Del("r"); n.Del("b") })
 	}
 
 	from := (page - 1) * pageSize
@@ -213,7 +278,9 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 		if e.Page != nil {
 			for i, name := range names {
 				if show[i] {
-					ev.Values = append(ev.Values, e.Page.Values(pages.Key(name))...)
+					for _, value := range e.Page.Values(pages.Key(name)) {
+						ev.Values = append(ev.Values, propValue{Name: value, Swatch: s.swatch(cats[i], value)})
+					}
 				}
 			}
 		}
@@ -254,6 +321,30 @@ func alphabet(found map[string]int, chosen []string) []string {
 	}
 	slices.Sort(more)
 	return append(out, more...)
+}
+
+// grouped teilt Orte nach Regionen auf. Regionen ohne passenden Ort fehlen.
+func (s *Server) grouped(values []valueView, region func(legend.Region) valueView) []valueGroup {
+	rest := valueGroup{}
+	at := map[string]int{}
+	var out []valueGroup
+	for _, r := range s.wiki.Legend().Regions {
+		if slices.ContainsFunc(values, func(v valueView) bool { return pages.Key(v.region) == pages.Key(r.Name) }) {
+			at[pages.Key(r.Name)] = len(out)
+			out = append(out, valueGroup{Region: region(r)})
+		}
+	}
+	for _, v := range values {
+		if i, ok := at[pages.Key(v.region)]; ok && v.region != "" {
+			out[i].Values = append(out[i].Values, v)
+		} else {
+			rest.Values = append(rest.Values, v)
+		}
+	}
+	if len(rest.Values) > 0 {
+		out = append(out, rest)
+	}
+	return out
 }
 
 // busiest behält bei sehr vielen Werten die häufigsten und alle gewählten.
@@ -327,14 +418,15 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 					return // inzwischen von jemand anderem angelegt
 				}
 				c.Filter = r.PostForm.Has("filter:" + c.Name)
+				c.Color, c.Places = r.PostForm.Has("farbe:"+c.Name), r.PostForm.Has("orte:"+c.Name)
 				c.Kinds = r.PostForm["art:"+c.Name]
 			})
 		case "anlegen":
 			notice = "angelegt"
-			err = s.wiki.AddCategory(ctx, wiki.Category{Name: r.PostFormValue("name"), Kinds: r.PostForm["art"], Filter: r.PostForm.Has("filter")})
+			err = s.wiki.AddCategory(ctx, wiki.Category{Name: r.PostFormValue("name"), Kinds: r.PostForm["art"], Filter: r.PostForm.Has("filter"), Color: r.PostForm.Has("farbe"), Places: r.PostForm.Has("orte")})
 		case "aufnehmen":
 			notice = "angelegt"
-			err = s.wiki.AddCategory(ctx, wiki.Category{Name: name, Filter: true})
+			err = s.wiki.AddCategory(ctx, wiki.Category{Name: name, Filter: true, Color: true})
 		case "loeschen":
 			notice = "entfernt"
 			err = s.wiki.RemoveCategory(ctx, name)
@@ -362,7 +454,7 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 
 // display speichert die persönlichen Anzeigeoptionen aus „Mein Konto“.
 func (s *Server) display(r *http.Request) accounts.Display {
-	d := accounts.Display{Missing: r.PostFormValue("fehlende") != "", Merge: r.PostFormValue("zusammen") != ""}
+	d := accounts.Display{Missing: r.PostFormValue("fehlende") != "", Merge: r.PostFormValue("zusammen") != "", Models: r.PostFormValue("modelle") != ""}
 	for _, name := range r.PostForm["bekannt"] {
 		if !slices.Contains(r.PostForm["filter"], name) {
 			d.Hidden = append(d.Hidden, name)
@@ -386,3 +478,6 @@ func (s *Server) filterChoices(d accounts.Display) []filterChoice {
 	slices.SortStableFunc(out, func(a, b filterChoice) int { return cmp.Compare(pages.Fold(a.Name), pages.Fold(b.Name)) })
 	return out
 }
+
+// InRegion meldet für die Vorlage, ob der Wert unter einer Region steht.
+func (v valueView) InRegion() bool { return v.region != "" }

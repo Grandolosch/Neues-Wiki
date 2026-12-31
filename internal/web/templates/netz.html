@@ -1,0 +1,6 @@
+{{template "oben" .}}
+<article class="weit netzansicht">
+<header class="titel"><p class="art"><a href="{{.Data.URL}}">Zur Seite „{{.Data.Title}}“</a></p><h1>{{.Title}}</h1></header>
+<div class="netzkasten" id="w-netz" data-netz-seite="{{.Data.Path}}" data-allein><noscript><p>Das Netz braucht JavaScript. Dieselben Verbindungen stehen als <a href="{{.Data.Linked}}">Liste der verlinkten Seiten</a> bereit.</p></noscript></div>
+</article>
+{{template "unten" .}}

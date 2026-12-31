@@ -39,17 +39,33 @@ func testName(i int) string {
 func testData(args []string) error {
 	fs := flag.NewFlagSet("testdaten", flag.ExitOnError)
 	count := fs.Int("anzahl", 10000, "Zahl der Seiten")
+	links := fs.Int("links", 5, "Links je Seite, im Schnitt")
 	dir := fs.String("ziel", "", "leerer Ordner für die Seiten")
 	_ = fs.Parse(args)
 	if *dir == "" {
 		return errors.New("bitte -ziel angeben")
+	}
+	if *count < 1 || *links < 0 {
+		return errors.New("anzahl muss größer als 0 sein und links darf nicht negativ sein")
 	}
 	if old, err := os.ReadDir(*dir); err == nil && len(old) > 0 {
 		return fmt.Errorf("%s ist nicht leer", *dir)
 	}
 	rnd := rand.New(rand.NewPCG(1, 2))
 	const words = "Der Brief nennt mehrere Orte und eine Reise nach Süden, deren Verlauf nur aus späteren Abschriften bekannt ist. "
+	target := func(from int) string {
+		switch n := rnd.IntN(20); {
+		case n == 0: // etwa jeder zwanzigste Link führt auf eine fehlende Seite
+			return testName(*count + rnd.IntN(max(1, *count/20)))
+		case n < 13: // meist verweisen Seiten auf ihr Umfeld
+			return testName(min(from/50*50+rnd.IntN(50), *count-1))
+		case n < 16: // einige wenige Seiten sind sehr bekannt
+			return testName(rnd.IntN(max(1, *count/100)) * 10 % *count)
+		}
+		return testName(rnd.IntN(*count))
+	}
 	for i := range *count {
+		left := rnd.IntN(2**links + 1)
 		var b strings.Builder
 		if i%10 < 8 {
 			fmt.Fprintf(&b, "---\nBeteiligung: %s\nSchauplatz: [Ort %d, Stadt %d]\n", []string{"Verfasser", "Empfänger", "Zeuge"}[rnd.IntN(3)], rnd.IntN(300), rnd.IntN(40))
@@ -62,12 +78,17 @@ func testData(args []string) error {
 			fmt.Fprintf(&b, "## Abschnitt %d\n\n", s+1)
 			for range 3 {
 				b.WriteString(strings.Repeat(words, 2+rnd.IntN(3)))
-				// Etwa jeder zwanzigste Link führt auf eine fehlende Seite.
-				fmt.Fprintf(&b, "Siehe [[%s]] und **[[%s|diese Seite]]**.\n\n",
-					testName(rnd.IntN(*count+*count/20)), testName(rnd.IntN(*count)))
+				if left > 0 {
+					fmt.Fprintf(&b, "Siehe [[%s]].", target(i))
+					left--
+				}
+				b.WriteString("\n\n")
 			}
 		}
-		b.WriteString("| Jahr | Ort |\n| --- | --- |\n| 1601 | Prag |\n| 1604 | Wien |\n")
+		for ; left > 0; left-- {
+			fmt.Fprintf(&b, "- Siehe auch **[[%s|diese Seite]]**\n", target(i))
+		}
+		b.WriteString("\n| Jahr | Ort |\n| --- | --- |\n| 1601 | Prag |\n| 1604 | Wien |\n")
 		file := filepath.Join(*dir, filepath.FromSlash(testName(i))+".md")
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			return err
@@ -108,6 +129,11 @@ func measure(ctx context.Context, args []string) error {
 		{"Verzeichnis mit Filter", max(*n/100, 1), func() string {
 			return "/-/alle/1?" + url.Values{"e": {"Profession:" + jobs[rnd.IntN(len(jobs))], fmt.Sprintf("Schauplatz:Stadt %d", rnd.IntN(40))}}.Encode()
 		}},
+		{"Netz einer Seite, 2 Ebenen", max(*n/20, 1), func() string {
+			return "/-/api/netz" + pages.URL(testName(rnd.IntN(*count))) + "?umkreis=2&arten=1&fehlende=1"
+		}},
+		{"Globales Netz", max(*n/100, 1), func() string { return "/-/api/netz" }},
+		{"Legende", max(*n/100, 1), func() string { return "/-/legende" }},
 	} {
 		if err := measureOne(ctx, job.name, *base, *cookie, job.n, job.path); err != nil {
 			return err

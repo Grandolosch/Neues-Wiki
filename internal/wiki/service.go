@@ -27,6 +27,7 @@ import (
 
 	"github.com/Grandolosch/Neues-Wiki/internal/catalog"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
+	"github.com/Grandolosch/Neues-Wiki/internal/legend"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
@@ -69,6 +70,8 @@ type Service struct {
 	deviations atomic.Pointer[[]Deviation]
 	catalog    atomic.Pointer[catalog.Catalog]
 	categories atomic.Pointer[[]Category]
+	legend     atomic.Pointer[legend.Legend]
+	net        network
 	step       func(string)
 }
 
@@ -102,7 +105,9 @@ func open(ctx context.Context, cfg config.Config, dataDir string, db *store.Stor
 		},
 	}
 	s.deviations.Store(&[]Deviation{})
+	s.net.wake = make(chan struct{}, 1)
 	if err := s.start(ctx); err != nil {
+		s.stopNetwork()
 		_ = vs.Close()
 		return nil, err
 	}
@@ -128,11 +133,18 @@ func (s *Service) start(ctx context.Context) error {
 	if err := s.loadCategories(ctx); err != nil {
 		return fmt.Errorf("kategorien lesen: %w", err)
 	}
+	if err := s.loadLegend(ctx); err != nil {
+		return fmt.Errorf("legende lesen: %w", err)
+	}
+	if err := s.startNetwork(ctx); err != nil {
+		return fmt.Errorf("anordnung des netzes lesen: %w", err)
+	}
 	return s.check(ctx)
 }
 
 // Close beendet laufende Änderungen und schließt den Versionsspeicher.
 func (s *Service) Close() error {
+	s.stopNetwork()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.Versions.Close()
@@ -607,7 +619,7 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 		folder = k.Folder
 	}
 	for _, name := range fresh {
-		if err := s.addCategory(context.WithoutCancel(ctx), Category{Name: name, Kinds: []string{folder}, Filter: true}); err != nil {
+		if err := s.addCategory(context.WithoutCancel(ctx), Category{Name: name, Kinds: []string{folder}, Filter: true, Color: true, Places: soundsLikePlaces(name)}); err != nil {
 			slog.Error("Kategorie nicht angelegt", "name", name, "fehler", err)
 		}
 	}

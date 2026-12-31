@@ -1,5 +1,5 @@
 {{define "oben"}}<!doctype html>
-<html lang="de"{{with .Theme}} data-design="{{.}}"{{end}}{{if .SidebarOff}} data-leiste="zu"{{end}}{{if .ContentsOff}} data-verzeichnis="zu"{{end}}>
+<html lang="de"{{with .Theme}} data-design="{{.}}"{{end}}{{if .SidebarOff}} data-leiste="zu"{{end}}{{if .ContentsOff}} data-verzeichnis="zu"{{end}}{{with .NetWidth}} data-netz="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,7 @@
 {{if .Who.CanRead}}<form class="suchfeld" id="w-suche" role="search" action="/-/suche"><input type="search" name="q" value="{{.Search}}" placeholder="Suchen" aria-label="Suchen" title="Suchen (/)" maxlength="500" autocomplete="off"></form>
 <a class="symbol lupe" href="/-/suche" aria-label="Suchen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.4 12.4 17 17"/></svg></a>{{else}}<span class="rechts"></span>{{end}}
 {{if .Who.CanAsk}}<form method="post" action="/-/konto" class="anfordern"><button class="knopf zweit" name="tun" value="rechte">Rechte anfordern</button></form>{{end}}
+{{with .Net}}<a class="symbol" id="w-netz-knopf" href="{{.}}" data-taste="n" aria-label="Netz dieser Seite" title="Netz dieser Seite (n)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.4 8.6 12 5.8M6.5 11l4.6 3"/><circle cx="4.5" cy="9.7" r="2"/><circle cx="14" cy="4.8" r="2"/><circle cx="13" cy="15" r="2"/></svg></a>{{end}}
 {{with .Actions.Edit}}<a class="symbol" href="{{.}}" data-taste="e" aria-label="Bearbeiten" title="Bearbeiten (e)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.4L13.4 4a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1L7.4 15.2z"/></svg></a>{{end}}
 {{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Mein Konto{{with .Who.Requests}}, offene Rechteanfragen: {{.}}{{end}}" title="{{.Who.Name}}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"/></svg>{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>
 {{else}}<a class="anmelden" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">Anmelden</a>{{end}}
@@ -65,7 +66,7 @@
 {{end}}{{end}}
 
 {{/* Punkt ist eine Liste von Kategorien mit ihren Werten */}}
-{{define "angaben"}}{{if .}}<details class="eigenschaften" open><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="wert">{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
+{{define "angaben"}}{{if .}}<details class="eigenschaften" open><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</a>{{else}}<span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
 
 {{define "toc"}}<ol>{{range .}}<li class="tiefe{{.Depth}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol>{{end}}
 

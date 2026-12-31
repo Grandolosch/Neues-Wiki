@@ -21,6 +21,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
 	"github.com/Grandolosch/Neues-Wiki/internal/backup"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
+	"github.com/Grandolosch/Neues-Wiki/internal/geo"
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
@@ -52,7 +53,9 @@ type Server struct {
 	assets    assets
 	tmpl      *template.Template
 	searching chan struct{} // begrenzt gleichzeitige Volltextsuchen
-	shell     string        // Prüfsumme über Gerüst und Einstellungen
+	geo       *geo.Service
+	globalNet netCache
+	shell     string // Prüfsumme über Gerüst und Einstellungen
 }
 
 // Options ist alles, was der Server braucht.
@@ -119,6 +122,7 @@ func New(o Options) (*Server, error) {
 		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, mailer: o.Mailer, backup: o.Backup,
 		secure: address.Scheme == "https", proxy: o.Proxy, hosts: allowed, loc: loc, assets: a, tmpl: tmpl,
 		searching: make(chan struct{}, 2),
+		geo:       geo.New(cfg.PlaceSearch),
 		shell:     hex.EncodeToString(h.Sum(nil)[:6]),
 	}, nil
 }
@@ -169,6 +173,8 @@ type view struct {
 	Backlinks   string // Verlinkungen auf diese Seite
 	Props       []propView
 	Linked      []linkGroup // verlinkte Seiten in der Seitenleiste
+	Net         string      // Netz dieser Seite
+	NetWidth    int         // Breite der Netzspalte in Prozent, 0: geschlossen
 	Search      string      // steht im Suchfeld
 	Who         viewer
 	Login       string    // Ziel nach dem Anmelden
@@ -290,6 +296,8 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	for i, k := range s.cfg.Kinds {
 		add(&v.Nav, k.Plural, "/-/alle/"+strconv.Itoa(i+1))
 	}
+	add(&v.Nav, "Globales Netz", "/-/netz")
+	add(&v.Nav, "Legende", "/-/legende")
 	add(&v.Nav, "Letzte Änderungen", "/-/aenderungen")
 	if v.Who.CanWrite {
 		add(&v.Nav, "Seite erstellen", "/-/neu")
@@ -350,13 +358,14 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		v.Linked = s.linked(p.Path, session(r).Display.Merge, maxLinked)
 		if !pages.IsSystem(p.Path) {
 			v.Backlinks = "/-/verweise" + pages.URL(p.Path)
+			v.Net, v.NetWidth = "/-/netz"+pages.URL(p.Path), netWidth(r)
 		}
 	}
 	if known := s.wiki.Catalog().Page(p.ID); known != nil {
 		v.Props = s.propViews(r, known.Kind, known.Props)
 	}
 	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v", v.Linked, v.Props))
-	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%s%s-%x"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.Who.key(), noticeKey(r), around[:6])
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%d%s%s-%x"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.NetWidth, v.Who.key(), noticeKey(r), around[:6])
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")

@@ -1,0 +1,36 @@
+{{template "oben" .}}
+<article class="legendenwert">{{$d := .Data}}
+<header class="titel"><p class="art"><a href="{{$d.Back}}">Legende, {{$d.Group.Title}}</a></p><h1><i class="probe {{$d.Swatch}}"></i> {{$d.Name}}</h1></header>
+{{if $d.Clashes}}<div class="meldung problem"><p>Das sieht genauso oder fast genauso aus wie {{range $i, $n := $d.Clashes}}{{if lt $i 5}}{{if $i}}, {{end}}„{{$n}}“{{end}}{{end}}{{if gt (len $d.Clashes) 5}} und weitere{{end}}. Gut unterscheidbar sind:</p>
+{{template "vorschlaege" $d}}</div>{{end}}
+{{if and $d.Places $d.Service}}<section class="abschnitt"><h2>Ort nachschlagen</h2>
+<form method="post" class="formular"><p class="zeile-eins"><input type="text" name="ort" value="{{$d.Query}}" aria-label="Ortsname" required maxlength="200"> <button class="knopf zweit" name="tun" value="suchen">Suchen</button></p>
+<p class="hilfe">Der eingegebene Name geht dafür an {{$d.Service}}. Sonst wird nichts übertragen.</p></form>
+{{range $d.Found}}<form method="post" class="fund"><p><strong>{{.Name}}</strong><br><small>{{.Lat}}, {{.Lon}}</small></p><input type="hidden" name="breite" value="{{.Lat}}"><input type="hidden" name="laenge" value="{{.Lon}}">
+<p class="haken">{{range $i, $r := .Regions}}<label><input type="radio" name="region" value="{{$r.Name}}"{{if not $i}} checked{{end}}> {{$r.Name}}{{if $r.New}} <small>als neue Region</small>{{end}}</label>{{end}}<label><input type="radio" name="region" value=""{{if not .Regions}} checked{{end}}> {{with $d.Region}}Region {{.}} behalten{{else}}Ohne Region{{end}}</label></p>
+<p><button class="knopf zweit" name="tun" value="ort">Diesen Ort übernehmen</button></p></form>
+{{else}}{{if $d.Asked}}<p>Dazu gibt es keinen Fund. Versuche eine andere Schreibweise.</p>{{end}}{{end}}
+{{if $d.Found}}<p class="hilfe">Ortsdaten: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap-Mitwirkende</a></p>{{end}}</section>{{end}}
+<form method="post" class="formular" data-warnen>
+<section class="abschnitt"><h2>Farbe und Muster</h2>
+<p class="haken"><label><input type="radio" name="vergabe" value="automatisch"{{if not $d.Manual}} checked{{end}}> Automatisch{{if $d.Places}}, passend zur Region{{end}}</label>
+<label><input type="radio" name="vergabe" value="fest"{{if $d.Manual}} checked{{end}}> Selbst wählen</label></p>
+<div class="palette" role="radiogroup" aria-label="Farbe">{{range $d.Colors}}<div>{{range .}}<label title="{{.Title}}"><input type="radio" name="farbe" value="{{.Value}}" aria-label="{{.Title}}"{{if .On}} checked{{end}}><i class="probe {{.Swatch}}"></i></label>{{end}}</div>{{end}}</div>
+<div class="musterwahl" role="radiogroup" aria-label="Muster">{{range $d.Patterns}}<label><input type="radio" name="muster" value="{{.Value}}"{{if .On}} checked{{end}}><i class="probe {{.Swatch}}"></i> {{.Title}}</label>{{end}}</div>
+</section>
+{{if $d.Places}}<section class="abschnitt"><h2>Ort</h2>
+<label class="feld">Region<select name="region"><option value="">Ohne Region</option>{{range $d.Regions}}<option{{if eq .Name $d.Region}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<p class="hilfe">Eine <a href="/-/legende/region">neue Region</a> legst du vorher an.</p>
+<div class="zeile-eins"><label class="feld">Breite<input type="text" name="breite" value="{{$d.Lat}}" inputmode="decimal" placeholder="50,0875"></label><label class="feld">Länge<input type="text" name="laenge" value="{{$d.Lon}}" inputmode="decimal" placeholder="14,4214"></label></div>
+{{with $d.Source}}<p class="hilfe">Koordinaten: {{.}}</p>{{end}}
+<label class="feld">Andere Schreibweisen<textarea class="mehrzeilig" name="auch" rows="3">{{$d.Aliases}}</textarea></label>
+<p class="hilfe">Eine je Zeile. Sie zählen in Legende, Filtern und Netzen als derselbe Ort.</p></section>{{end}}
+<section class="abschnitt"><h2>Schreibweise</h2>
+<label class="feld">Anzeigen als<input type="text" name="name" value="{{$d.Name}}" maxlength="200"></label>
+<p class="hilfe">Groß- und Kleinschreibung zählen beim Vergleichen nicht. Hier bestimmst du, wie der Wert in Legende, Filtern und Netzen steht.</p></section>
+<p><button class="knopf" name="tun" value="speichern">Speichern</button></p>
+</form>
+{{if not $d.Clashes}}<section class="abschnitt"><h2>Gut unterscheidbare Vorschläge</h2>{{template "vorschlaege" $d}}</section>{{end}}
+</article>
+{{template "unten" .}}
+{{define "vorschlaege"}}<form method="post" class="vorschlagsreihe">{{range .Suggest}}<button class="klein-knopf" name="tun" value="vorschlag:{{.Value}}" title="{{.Title}}"><i class="probe {{.Swatch}}"></i> Nehmen</button> {{end}}</form>{{end}}

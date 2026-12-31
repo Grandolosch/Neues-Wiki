@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -48,6 +49,7 @@ type Config struct {
 	DefaultMessage string     `yaml:"standardnachricht"`
 	LabelFirst     bool       `yaml:"links_text_zuerst"`   // [[Text|Seite]] statt [[Seite|Text]]
 	MaxUploadMB    int64      `yaml:"groesster_anhang_mb"` // je Datei
+	PlaceSearch    string     `yaml:"ortssuche"`           // Adresse des geografischen Suchdiensts, leer: aus
 }
 
 // Location ist die Zeitzone für alle angezeigten Zeiten.
@@ -70,6 +72,7 @@ func Default() Config {
 		MessageMode:    "freiwillig",
 		DefaultMessage: "{aktion}",
 		MaxUploadMB:    100,
+		PlaceSearch:    "https://nominatim.openstreetmap.org",
 		Kinds:          []Kind{{Name: "Seite", Plural: "Seiten"}},
 	}
 }
@@ -110,6 +113,9 @@ func (c *Config) check() error {
 	}
 	if c.MaxUploadMB < 1 || c.MaxUploadMB > 10_000 {
 		return errors.New("wiki.yaml: groesster_anhang_mb muss zwischen 1 und 10000 liegen")
+	}
+	if u, err := url.Parse(c.PlaceSearch); err != nil || c.PlaceSearch != "" && (u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("wiki.yaml: ortssuche muss eine Webadresse oder leer sein, nicht %q", c.PlaceSearch)
 	}
 	seen := map[string]bool{}
 	for i := range c.Kinds {

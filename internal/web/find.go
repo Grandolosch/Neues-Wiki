@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -13,8 +14,10 @@ import (
 
 	"github.com/Grandolosch/Neues-Wiki/internal/catalog"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
+	"github.com/Grandolosch/Neues-Wiki/internal/legend"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/properties"
+	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
 const (
@@ -344,7 +347,22 @@ type propView struct {
 	Values []propValue
 }
 
-type propValue struct{ Name, URL string }
+type propValue struct {
+	Name, URL string
+	Swatch    string // Klassen für Farbe und Muster der Legende
+}
+
+// swatch nennt die Klassen, mit denen das Stylesheet einen Wert darstellt.
+func swatch(st legend.Style) string {
+	return fmt.Sprintf("h%d t%d m%d", st.Hue, st.Tone, st.Pattern)
+}
+
+func (s *Server) swatch(c wiki.Category, value string) string {
+	if e, ok := s.wiki.Legend().Find(c.LegendGroup(), catalog.ValueKey(value)); ok {
+		return swatch(e.Style)
+	}
+	return ""
+}
 
 func (s *Server) propViews(r *http.Request, kind int, list []properties.Property) []propView {
 	var out []propView
@@ -357,6 +375,9 @@ func (s *Server) propViews(r *http.Request, kind int, list []properties.Property
 		link := ok && c.Filter && kind >= 0 && s.allowed(r, toRead)
 		for _, value := range p.Values {
 			v := propValue{Name: value}
+			if ok {
+				v.Swatch = s.swatch(c, value)
+			}
 			if link {
 				v.URL = "/-/alle/" + strconv.Itoa(kind+1) + "?" + url.Values{"e": {c.Name + ":" + value}}.Encode()
 			}
