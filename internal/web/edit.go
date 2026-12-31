@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -94,6 +95,10 @@ type editorData struct {
 	MessageMode string     `json:"messageMode"`
 	OldVersion  int        `json:"oldVersion"`
 	Draft       *draftData `json:"draft"`
+	Upload      bool       `json:"upload"`     // darf Anhänge hochladen
+	LabelFirst  bool       `json:"labelFirst"` // [[Text|Seite]]
+	MaxMB       int64      `json:"maxMB"`
+	Nonce       string     `json:"nonce"` // erlaubt dem Schreibfeld eigene Formatangaben
 }
 
 // draftData ist ein Entwurf, der beim Öffnen zur Wahl steht.
@@ -148,7 +153,7 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		s.deny(w, r, adminOnly)
 		return
 	}
-	d := editorData{MessageMode: s.cfg.MessageMode}
+	d := editorData{MessageMode: s.cfg.MessageMode, LabelFirst: s.cfg.LabelFirst, MaxMB: s.cfg.MaxUploadMB, Upload: s.mayUpload(r, path)}
 	title := ""
 	f, exists := s.wiki.Versions.Find(path)
 	if exists {
@@ -189,6 +194,8 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 	}
 	v := s.newView(r, title)
 	v.NoIndex = true
+	d.Nonce = rand.Text()
+	w.Header().Set("Content-Security-Policy", strings.Replace(contentSecurityPolicy, "style-src 'self'", "style-src 'self' 'nonce-"+d.Nonce+"'", 1))
 	v.Data = d
 	s.render(w, r, http.StatusOK, "editor.html", v)
 }
@@ -210,7 +217,7 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 }
 
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Text string }
+	var in struct{ Path, Text string }
 	if !readJSON(w, r, &in) {
 		return
 	}
@@ -218,7 +225,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Der Text ist zu lang, erlaubt sind 5 MB."})
 		return
 	}
-	out, err := s.wiki.Render([]byte(in.Text))
+	out, err := s.wiki.Render(pages.Clean(in.Path), []byte(in.Text))
 	if err != nil {
 		text, status := problem(r, err)
 		writeJSON(w, status, map[string]string{"error": text})
@@ -305,7 +312,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Diese Seite ist unbekannt."})
 			return
 		}
-		if f, ok := s.wiki.Versions.File(in.ID); ok {
+		if f, ok := s.wiki.Versions.Page(in.ID); ok {
 			path = f.Path
 		}
 	}
@@ -341,7 +348,7 @@ type renameForm struct {
 func (s *Server) current(r *http.Request) (versions.File, bool) {
 	if r.Method == http.MethodPost {
 		id, _ := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
-		return s.wiki.Versions.File(id)
+		return s.wiki.Versions.Page(id)
 	}
 	return s.wiki.Versions.Find(r.PathValue("path"))
 }
@@ -378,6 +385,8 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
 type deleteForm struct {
 	ID       int64
 	Children []versions.File
+	Files    int // Anhänge der Seite
+	More     int // Anhänge der Seiten in Unterordnern
 }
 
 func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
@@ -391,13 +400,17 @@ func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
 	v.NoIndex, v.Path = true, f.Path
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
-		c, err := s.wiki.Delete(r.Context(), s.author(r), f.ID, r.PostFormValue("nachricht"), r.PostFormValue("unterseiten") != "")
+		c, err := s.wiki.Delete(r.Context(), s.author(r), f.ID, r.PostFormValue("nachricht"), r.PostFormValue("unterseiten") != "", r.PostFormValue("anhaenge") != "")
 		if err == nil {
 			s.redirect(w, r, "/-/aenderung/"+strconv.Itoa(c.Nr), "geloescht")
 			return
 		}
 		v.Problem, status = problem(r, err)
 	}
-	v.Data = deleteForm{f.ID, s.wiki.Children(f.Path)}
+	form := deleteForm{ID: f.ID, Children: s.wiki.Children(f.Path), Files: len(s.wiki.Versions.Attachments(f.ID))}
+	for _, c := range form.Children {
+		form.More += len(s.wiki.Versions.Attachments(c.ID))
+	}
+	v.Data = form
 	s.render(w, r, status, "loeschen.html", v)
 }

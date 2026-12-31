@@ -77,6 +77,7 @@ func (u User) Level() Level {
 type Settings struct {
 	Read         Level    `json:"lesen"`
 	Write        Level    `json:"schreiben"`
+	Upload       Level    `json:"hochladen"`
 	Registration bool     `json:"registrierung"`
 	Confirm      bool     `json:"adresse_bestaetigen"`
 	AutoApprove  bool     `json:"sofort_freigeben"`
@@ -89,6 +90,9 @@ type Settings struct {
 // WriteLevel ist die Stufe, ab der geschrieben werden darf. Ein
 // freigegebenes Konto ist dafür immer nötig.
 func (s Settings) WriteLevel() Level { return max(Approved, s.Write) }
+
+// UploadLevel ist die Stufe, ab der Anhänge geändert werden dürfen.
+func (s Settings) UploadLevel() Level { return max(Approved, s.Upload) }
 
 // Options sind feste Angaben beim Start.
 type Options struct {
@@ -113,7 +117,7 @@ type Service struct {
 func Open(ctx context.Context, pool *pgxpool.Pool, mailer *post.Mailer, opt Options, lastUser int64) (*Service, error) {
 	opt.AdminEmail = emailKey(opt.AdminEmail)
 	s := &Service{pool: pool, mailer: mailer, opt: opt, limits: newLimits(), hashing: make(chan struct{}, 4)}
-	set := Settings{Write: Approved, Registration: true, MailNew: true, MailRequest: true, MailApproved: true}
+	set := Settings{Write: Approved, Upload: Approved, Registration: true, MailNew: true, MailRequest: true, MailApproved: true}
 	if err := s.load(ctx, "zugriff", &set); err != nil {
 		return nil, err
 	}
@@ -162,7 +166,7 @@ func (s *Service) Settings() Settings { return *s.settings.Load() }
 
 // SetSettings ändert die Regeln.
 func (s *Service) SetSettings(ctx context.Context, set Settings) error {
-	if set.Read < Visitor || set.Read > Admin || set.Write < Approved || set.Write > Admin {
+	if set.Read < Visitor || set.Read > Admin || set.Write < Approved || set.Write > Admin || set.Upload < Approved || set.Upload > Admin {
 		return Problem("Diese Stufe gibt es nicht.")
 	}
 	if set.Confirm && !s.mailer.Ready() {

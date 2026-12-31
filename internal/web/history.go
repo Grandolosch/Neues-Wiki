@@ -1,10 +1,12 @@
 package web
 
 import (
+	"cmp"
 	"html/template"
 	"net/http"
 	"strconv"
 
+	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/textdiff"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
@@ -31,6 +33,8 @@ type fileItem struct {
 	versions.FileChange
 	Action string
 	Exists bool
+	Label  string // Name für die Anzeige, bei Anhängen mit ihrer Seite
+	URL    string
 }
 
 func (f fileItem) Path() string {
@@ -52,7 +56,14 @@ func (s *Server) item(f versions.FileChange) fileItem {
 	default:
 		out.Action = "geändert"
 	}
+	if f.Owner != 0 {
+		page, _ := s.wiki.Versions.PagePath(f.Owner)
+		_, out.Exists = s.wiki.Versions.File(f.ID)
+		out.Label, out.URL = page+": "+out.Path(), "/-/anhang/"+strconv.FormatInt(f.ID, 10)
+		return out
+	}
 	_, out.Exists = s.wiki.Versions.Find(out.Path())
+	out.Label, out.URL = out.Path(), pages.URL(out.Path())
 	return out
 }
 
@@ -114,7 +125,32 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 
 type fileDiff struct {
 	fileItem
-	Rows []textdiff.Row
+	Rows     []textdiff.Row
+	Old, New *markup.File // nur bei Anhängen
+	OldNr    int          // Änderung, aus der Old stammt
+}
+
+// attachmentDiff stellt zwei Fassungen eines Anhangs gegenüber.
+func (s *Server) attachmentDiff(f versions.FileChange, nr int) fileDiff {
+	out := fileDiff{fileItem: s.item(f)}
+	version := func(at int) *markup.File {
+		c, f, ok := s.wiki.Versions.At(f.ID, at)
+		if !ok || f.NewHash == "" {
+			return nil
+		}
+		info := s.wiki.FileInfo(versions.File{ID: f.ID, Path: f.NewPath, Hash: f.NewHash, Nr: c.Nr, Owner: f.Owner, Size: f.Size})
+		return &info
+	}
+	out.New = version(nr)
+	if f.OldHash != f.NewHash {
+		for _, h := range s.wiki.Versions.History(f.ID) {
+			if h < nr {
+				out.OldNr = h
+			}
+		}
+		out.Old = version(out.OldNr)
+	}
+	return out
 }
 
 func (s *Server) diff(oldHash, newHash string) ([]textdiff.Row, error) {
@@ -150,12 +186,16 @@ func (s *Server) showChange(w http.ResponseWriter, r *http.Request, trouble stri
 	last := min(len(c.Files), first+filesPerChange)
 	var diffs []fileDiff
 	for _, f := range c.Files[first:last] {
+		if f.Owner != 0 {
+			diffs = append(diffs, s.attachmentDiff(f, nr))
+			continue
+		}
 		rows, err := s.diff(f.OldHash, f.NewHash)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
-		diffs = append(diffs, fileDiff{s.item(f), rows})
+		diffs = append(diffs, fileDiff{fileItem: s.item(f), Rows: rows})
 	}
 	v.NoIndex, v.Problem = true, trouble
 	v.Data = map[string]any{"Change": c, "Files": diffs, "Head": s.wiki.Versions.Head()}
@@ -179,7 +219,7 @@ func (s *Server) version(r *http.Request) (versions.Change, versions.FileChange,
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	nr, _ := strconv.Atoi(r.PathValue("nr"))
 	c, f, ok := s.wiki.Versions.At(id, nr)
-	return c, f, ok && f.NewHash != ""
+	return c, f, ok && f.Owner == 0 && f.NewHash != ""
 }
 
 func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
@@ -191,7 +231,7 @@ func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
 	}
 	before, old, ok1 := s.wiki.Versions.At(id, x)
 	after, cur, ok2 := s.wiki.Versions.At(id, y)
-	if !ok1 || !ok2 {
+	if !ok1 || !ok2 || cur.Owner != 0 {
 		s.notFound(w, r, "")
 		return
 	}
@@ -207,6 +247,11 @@ func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "gegenueber.html", v)
 }
 
+func (s *Server) lastPath(id int64) string {
+	path, _ := s.wiki.Versions.PagePath(id)
+	return path
+}
+
 func (s *Server) oldVersion(w http.ResponseWriter, r *http.Request) {
 	c, f, ok := s.version(r)
 	if !ok {
@@ -218,7 +263,7 @@ func (s *Server) oldVersion(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out, err := s.wiki.Render([]byte(text))
+	out, err := s.wiki.Render(cmp.Or(s.lastPath(f.ID), f.NewPath), []byte(text))
 	if err != nil {
 		s.fail(w, r, err)
 		return

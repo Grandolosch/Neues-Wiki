@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { post, message } from './editor/api'
+import { Field, type Status, type Writer } from './editor/Field'
+import { Helper, type Panel } from './editor/Helper'
+import { Toolbar } from './editor/Toolbar'
+import { UploadDialog } from './editor/UploadDialog'
+import { remember } from './cookie'
+import { enhance } from './enhance'
+import { isShortcut } from './shortcuts'
 
 interface PageData {
   id: number
@@ -11,6 +19,10 @@ interface PageData {
   messageMode: 'pflicht' | 'freiwillig' | 'aus'
   oldVersion: number
   draft: Draft | null
+  upload: boolean
+  labelFirst: boolean
+  maxMB: number
+  nonce: string
 }
 
 interface Draft {
@@ -99,25 +111,7 @@ function Start({ page }: { page: PageData }) {
   )
 }
 
-async function post(url: string, body: unknown): Promise<{ status: number; data: unknown }> {
-  let response: Response
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new Error('Das Wiki ist nicht erreichbar. Dein Text ist noch hier im Fenster.')
-  }
-  const data: unknown = await response.json().catch(() => null)
-  if (!response.ok && response.status !== 409) {
-    throw new Error((data as { error?: string } | null)?.error ?? `Das Wiki meldet einen Fehler (${response.status}).`)
-  }
-  return { status: response.status, data }
-}
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const wide = matchMedia('(min-width: 1100px)')
 
 function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; cursor?: number; fromDraft?: boolean }) {
   const [text, setText] = useState(page.text)
@@ -126,9 +120,15 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const field = useRef<HTMLTextAreaElement>(null)
+  const [status, setStatus] = useState<Status>({ undo: false, redo: false, table: false })
+  const [panel, setPanel] = useState<Panel | null>(() => (wide.matches && document.documentElement.dataset.verzeichnis !== 'zu' ? 'anhaenge' : null))
+  const [incoming, setIncoming] = useState<File[]>([])
+  const [filesChanged, setFilesChanged] = useState(0)
+  const writer = useRef<Writer>(null)
+  const tools = useRef<HTMLDivElement>(null)
+  const previewBox = useRef<HTMLDivElement>(null)
   const noteField = useRef<HTMLInputElement>(null)
-  const place = useRef<{ start: number; end: number; scroll: number } | null>(null)
+  const scroll = useRef(0)
   const leaving = useRef(false)
   const dirty = text !== page.saved
 
@@ -157,7 +157,7 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     if (leaving.current || now === stored.current) return
     const drop = now === page.saved
     if (drop && stored.current === null) return
-    const start = field.current?.selectionStart ?? place.current?.start ?? 0
+    const start = writer.current?.cursor() ?? 0
     sending.current = sending.current
       .then(() => post('/-/api/entwurf', { id: page.id, base: page.base, path: page.path, text: drop ? '' : now, cursor: start, drop }))
       .then(({ data }) => {
@@ -179,21 +179,23 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     return () => document.removeEventListener('visibilitychange', hidden)
   }, [])
 
-  // Beim Start und nach der Vorschau dort weiterschreiben, wo man war.
+  // Nach der Vorschau dort weiterschreiben, wo man war. Das Feld bleibt so
+  // lange nur verborgen, damit auch das Rückgängigmachen erhalten bleibt.
   const editing = !preview && !conflict
+  const started = useRef(false)
   useLayoutEffect(() => {
-    const area = field.current
-    if (!editing || !area) return
-    fit(area)
-    const p = place.current ?? { start: cursor, end: cursor, scroll: window.scrollY }
-    area.focus({ preventScroll: true })
-    area.setSelectionRange(p.start, p.end)
-    window.scrollTo(0, p.scroll)
+    if (!editing) return
+    if (started.current) writer.current?.show(scroll.current)
+    started.current = true
   }, [editing])
 
-  function leaveField() {
-    const area = field.current
-    if (area) place.current = { start: area.selectionStart, end: area.selectionEnd, scroll: window.scrollY }
+  useEffect(() => {
+    if (preview && previewBox.current) enhance(previewBox.current)
+  }, [preview])
+
+  function choosePanel(next: Panel | null) {
+    setPanel(next)
+    if (wide.matches) remember('verzeichnis', next ? null : 'zu')
   }
 
   async function togglePreview() {
@@ -201,8 +203,8 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     setError('')
     setBusy(true)
     try {
-      const { data } = await post('/-/api/vorschau', { text })
-      leaveField()
+      const { data } = await post('/-/api/vorschau', { path: page.path, text })
+      scroll.current = window.scrollY
       setPreview(data as Preview)
       window.scrollTo(0, 0)
     } catch (e) {
@@ -231,7 +233,7 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
       const target = over ? { id: over.id, base: over.base } : { id: page.id, base: page.base }
       const { status, data } = await post('/-/api/speichern', { ...target, path: page.path, text, message: note })
       if (status === 409) {
-        if (editing) leaveField()
+        if (editing) scroll.current = window.scrollY
         setPreview(null)
         stored.current = text // der Server hat ihn als Entwurf gesichert
         setConflict(data as Conflict)
@@ -250,6 +252,7 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === ']' && isShortcut(e) && editing) choosePanel(panel ? null : 'anhaenge')
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
       if (e.key === 's') {
         e.preventDefault()
@@ -257,6 +260,9 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
       } else if (e.key === 'p') {
         e.preventDefault()
         if (!conflict && !busy) void togglePreview()
+      } else if (e.key === 'f' && editing && !e.defaultPrevented) {
+        e.preventDefault()
+        writer.current?.search()
       }
     }
     addEventListener('keydown', key)
@@ -269,17 +275,16 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     </p>
   )
 
-  if (conflict) {
-    return (
-      <>
-        {problem}
-        <ConflictView conflict={conflict} own={text} busy={busy} onBack={() => setConflict(null)} onReplace={() => void save(conflict)} />
-      </>
-    )
-  }
-
   return (
+    <>
+      {conflict && (
+        <>
+          {problem}
+          <ConflictView conflict={conflict} own={text} busy={busy} onBack={() => setConflict(null)} onReplace={() => void save(conflict)} />
+        </>
+      )}
     <form
+      hidden={!!conflict}
       onSubmit={(e) => {
         e.preventDefault()
         void save()
@@ -288,8 +293,8 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
       {page.oldVersion > 0 && (
         <p className="meldung">Du bearbeitest Version {page.oldVersion}. Beim Speichern wird sie zur neuen aktuellen Version.</p>
       )}
-      {preview ? (
-        <div className="vorschau">
+      {preview && (
+        <div className="vorschau" ref={previewBox}>
           <p className="hilfe">Vorschau, noch nicht gespeichert</p>
           {preview.headings.length > 1 && (
             <details className="verzeichnis klein immer">
@@ -306,20 +311,36 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
           {/* Der Server hat gefährliche Bestandteile schon entfernt. */}
           <div className="text" dangerouslySetInnerHTML={{ __html: preview.html }} />
         </div>
-      ) : (
-        <textarea
-          ref={field}
-          className="schreibfeld"
-          aria-label="Text der Seite"
-          value={text}
-          spellCheck
-          lang="de"
-          onChange={(e) => {
-            setText(e.target.value)
-            fit(e.target)
-          }}
-        />
       )}
+      <div hidden={!!preview}>
+        <div className="werkzeuge">
+          <Toolbar writer={writer} status={status} panel={panel} onPanel={choosePanel} />
+          <div ref={tools} className="suche" />
+        </div>
+        <div className="schreibbereich">
+          <Field
+            ref={writer}
+            text={page.text}
+            cursor={cursor}
+            nonce={page.nonce}
+            tools={tools}
+            onText={setText}
+            onStatus={setStatus}
+            onFiles={page.upload ? setIncoming : undefined}
+          />
+          {panel && (
+            <Helper
+              panel={panel}
+              path={page.path}
+              labelFirst={page.labelFirst}
+              changed={filesChanged}
+              writer={writer}
+              onPanel={choosePanel}
+              onFiles={page.upload ? setIncoming : undefined}
+            />
+          )}
+        </div>
+      </div>
       <div className="speicherleiste">
         {problem}
         {page.messageMode !== 'aus' && (
@@ -347,15 +368,23 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
         </div>
       </div>
     </form>
+      {incoming.length > 0 && (
+        <UploadDialog
+          files={incoming}
+          path={page.path}
+          maxMB={page.maxMB}
+          onClose={() => {
+            setIncoming([])
+            writer.current?.focus()
+          }}
+          onDone={(refs) => {
+            setFilesChanged((n) => n + 1)
+            writer.current?.insert(refs)
+          }}
+        />
+      )}
+    </>
   )
-}
-
-/** Das Feld wächst mit dem Text, damit nur die Seite selbst rollt. */
-function fit(area: HTMLTextAreaElement) {
-  const scroll = window.scrollY
-  area.style.height = 'auto'
-  area.style.height = `${area.scrollHeight + 2}px`
-  window.scrollTo(0, scroll)
 }
 
 const reasons: Record<Conflict['kind'], string> = {

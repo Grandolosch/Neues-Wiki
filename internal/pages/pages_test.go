@@ -65,3 +65,19 @@ func TestSanitize(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeFile(t *testing.T) {
+	for in, want := range map[string]string{
+		"bild.png": "bild.png", " a/b .png": "a b .png", "..x": "x", "x": "x", "": "", "/": "", "CON.txt": "", "a?.pdf": "a.pdf", "Ü.PNG.": "Ü.PNG", "x.png": "x.png",
+	} {
+		got, err := SanitizeFile(in)
+		if got != want || (err != nil) != (want == "") {
+			t.Errorf("%q: %q, %v", in, got, err)
+		}
+	}
+	for _, p := range []string{"A.dateien/b", "a/B.DATEIEN"} {
+		if _, err := Sanitize(p); err == nil {
+			t.Errorf("%q angenommen", p)
+		}
+	}
+}

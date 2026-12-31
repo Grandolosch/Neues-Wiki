@@ -1,3 +1,6 @@
+import { remember } from './cookie'
+import { isShortcut } from './shortcuts'
+
 /** Hebt im Inhaltsverzeichnis den Abschnitt hervor, der gerade zu lesen ist. */
 export function followHeadings() {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.verzeichnis.breit a')]
@@ -27,4 +30,15 @@ export function followHeadings() {
   addEventListener('scroll', schedule, { passive: true })
   addEventListener('resize', schedule, { passive: true })
   update()
+}
+
+/** Die Taste ] blendet das Inhaltsverzeichnis am rechten Rand aus und ein. */
+export function toggleContents() {
+  addEventListener('keydown', (e) => {
+    if (e.key !== ']' || !isShortcut(e) || !document.querySelector('.verzeichnis.breit')) return
+    const root = document.documentElement
+    const off = root.dataset.verzeichnis !== 'zu'
+    root.dataset.verzeichnis = off ? 'zu' : ''
+    remember('verzeichnis', off ? 'zu' : null)
+  })
 }

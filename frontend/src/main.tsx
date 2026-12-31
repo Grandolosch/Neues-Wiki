@@ -1,8 +1,10 @@
 import { createRoot } from 'react-dom/client'
+import { enhance } from './enhance'
+import { enableCopying, enableUploads } from './files'
 import { addPasswordToggles, guardForms } from './forms'
 import { Header } from './Header'
 import { listenForShortcuts } from './shortcuts'
-import { followHeadings } from './toc'
+import { followHeadings, toggleContents } from './toc'
 import './style.css'
 
 const menu = document.getElementById('w-menue')
@@ -15,6 +17,10 @@ followHeadings()
 listenForShortcuts()
 addPasswordToggles()
 guardForms()
+toggleContents()
+enableCopying()
+enableUploads()
+enhance(document)
 
 // Eine Meldung wie „Gespeichert“ soll beim Neuladen nicht wieder erscheinen.
 const here = new URL(location.href)

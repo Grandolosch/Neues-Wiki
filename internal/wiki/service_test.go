@@ -15,7 +15,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
 )
 
-var admin = Author{ID: 7, Name: "Ada", System: true}
+var admin = Author{ID: 7, Name: "Ada", System: true, Upload: true}
 
 type env struct {
 	*Service
@@ -104,7 +104,7 @@ func (e *env) consistent() {
 			e.t.Fatalf("Datei weicht ab: %s %v", f.Path, err)
 		}
 	}
-	if err := e.copy.scan(); err != nil {
+	if err := e.copy.scan(e.Versions); err != nil {
 		e.t.Fatal(err)
 	}
 	if e.findDeviations(); len(e.Deviations()) != 0 {
@@ -148,7 +148,7 @@ func TestSaveAndConflicts(t *testing.T) {
 	}
 	conflict("umbenannt", SaveRequest{ID: id, Base: base, Text: "fünf"})
 	base = e.Versions.Head()
-	if _, err := e.Delete(ctx, admin, id, "", true); err != nil {
+	if _, err := e.Delete(ctx, admin, id, "", true, true); err != nil {
 		t.Fatal(err)
 	}
 	c = conflict("gelöscht", SaveRequest{ID: id, Base: base, Text: "fünf"})
@@ -223,7 +223,7 @@ func TestRevert(t *testing.T) {
 		t.Error("geänderte Seite durch Rücknahme gelöscht:", err)
 	}
 	e.save("A/Unter", "u")
-	c, err := e.Delete(ctx, admin, id, "", true)
+	c, err := e.Delete(ctx, admin, id, "", true, true)
 	if err != nil || len(c.Files) != 2 {
 		t.Fatal(c, err)
 	}
@@ -232,7 +232,7 @@ func TestRevert(t *testing.T) {
 	if _, err := e.Revert(ctx, admin, c.Nr, ""); !isUserError(err) {
 		t.Error("vergebener Name:", err)
 	}
-	if _, err := e.Delete(ctx, admin, other, "", false); err != nil {
+	if _, err := e.Delete(ctx, admin, other, "", false, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Revert(ctx, admin, c.Nr, ""); err != nil || e.text("A") != "ganz anders\n" || e.text("A/Unter") != "u" {
@@ -343,9 +343,13 @@ func TestCrashAtEveryStep(t *testing.T) {
 			_, err := e.Rename(ctx, admin, f.ID, "Ordner/Z", "", true)
 			return err
 		},
+		"anhängen": func(e *env) error {
+			_, err := e.Attach(ctx, admin, "A", []Upload{e.upload("x.txt", "neu"), e.upload("y.txt", "neu")}, "", true)
+			return err
+		},
 		"löschen": func(e *env) error {
 			f, _ := e.Versions.Find("A")
-			_, err := e.Delete(ctx, admin, f.ID, "", true)
+			_, err := e.Delete(ctx, admin, f.ID, "", true, true)
 			return err
 		},
 	}
@@ -357,6 +361,7 @@ func TestCrashAtEveryStep(t *testing.T) {
 				e.save("A", "alt [[A]]")
 				e.save("A/Kind", "[[A]]")
 				e.save("B", "[[A]] und [[A|x]]")
+				e.attach("A", "x.txt", "alt")
 				head := e.Versions.Head()
 				n := 0
 				e.reopen(func(string) {
@@ -407,7 +412,7 @@ func TestCrashAtEveryStep(t *testing.T) {
 func TestStaleDatabaseCatchesUp(t *testing.T) {
 	e, ctx := newEnv(t), context.Background()
 	e.save("A", "a")
-	if err := e.db.Apply(ctx, nil, []int64{1}); err != nil {
+	if err := e.db.Apply(ctx, nil, []int64{1}, 0); err != nil {
 		t.Fatal(err)
 	}
 	e.reopen(nil)

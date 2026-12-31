@@ -42,6 +42,8 @@ type Config struct {
 	TimeZone       string     `yaml:"zeitzone"`
 	MessageMode    string     `yaml:"aenderungsnachricht"`
 	DefaultMessage string     `yaml:"standardnachricht"`
+	LabelFirst     bool       `yaml:"links_text_zuerst"`   // [[Text|Seite]] statt [[Seite|Text]]
+	MaxUploadMB    int64      `yaml:"groesster_anhang_mb"` // je Datei
 }
 
 // Location ist die Zeitzone für alle angezeigten Zeiten.
@@ -63,6 +65,7 @@ func Default() Config {
 		TimeZone:       "Europe/Berlin",
 		MessageMode:    "freiwillig",
 		DefaultMessage: "{aktion}",
+		MaxUploadMB:    100,
 		Kinds:          []Kind{{Name: "Seite", Plural: "Seiten"}},
 	}
 }
@@ -100,6 +103,9 @@ func (c *Config) check() error {
 	}
 	if c.LocalName == "" || c.DefaultMessage == "" {
 		return errors.New("wiki.yaml: lokaler_name und standardnachricht dürfen nicht leer sein")
+	}
+	if c.MaxUploadMB < 1 || c.MaxUploadMB > 10_000 {
+		return errors.New("wiki.yaml: groesster_anhang_mb muss zwischen 1 und 10000 liegen")
 	}
 	seen := map[string]bool{}
 	for i := range c.Kinds {

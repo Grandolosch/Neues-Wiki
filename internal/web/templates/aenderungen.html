@@ -10,4 +10,4 @@
 </article>
 {{template "unten" .}}
 
-{{define "betroffen"}}<span class="tat">{{.Action}}</span> {{if eq .Action "umbenannt"}}{{.OldPath}} → {{end}}{{if .Exists}}<a href="{{seite .Path}}">{{.Path}}</a>{{else}}{{.Path}}{{end}}{{end}}
+{{define "betroffen"}}<span class="tat">{{.Action}}</span> {{if eq .Action "umbenannt"}}{{.OldPath}} → {{end}}{{if .Exists}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{end}}

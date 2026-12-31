@@ -30,11 +30,13 @@ func (n *wikiLink) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"target": n.target, "section": n.section}, nil)
 }
 
-type wikiLinkParser struct{}
+type wikiLinkParser struct {
+	labelFirst bool // [[Text|Seite]]
+}
 
 func (wikiLinkParser) Trigger() []byte { return []byte{'['} }
 
-func (wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
+func (p wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node {
 	line, seg := block.PeekLine()
 	if !bytes.HasPrefix(line, []byte("[[")) {
 		return nil
@@ -49,7 +51,18 @@ func (wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast
 	}
 	start := seg.Start - seg.Padding + 2
 	stop := start + len(inner)
-	if i := strings.IndexAny(inner, `|#\`); i >= 0 {
+	if i := strings.LastIndexByte(inner, '|'); p.labelFirst && i >= 0 {
+		start += i + 1
+		label := strings.TrimSuffix(inner[:i], `\`)
+		inner = inner[i+1:]
+		if inner == "" {
+			return nil
+		}
+		if i := strings.IndexByte(inner, '#'); i >= 0 {
+			stop = start + i
+		}
+		inner += "|" + label
+	} else if i := strings.IndexAny(inner, `|#\`); i >= 0 {
 		stop = start + i
 	}
 	// In Tabellen muss der senkrechte Strich als \| geschrieben werden.
@@ -87,8 +100,7 @@ func renderWikiLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (a
 	var path string
 	exists := true
 	if n.target != "" {
-		v, _ := n.OwnerDocument().Meta()[metaResolver].(*pages.Resolver)
-		path, exists = v.Resolve(n.target)
+		path, exists = stateOf(n).env.Resolve(n.target)
 	}
 	href := ""
 	if path != "" {

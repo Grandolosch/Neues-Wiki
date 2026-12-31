@@ -2,8 +2,9 @@
 //
 // Zwei Dinge liegen auf der Festplatte:
 //
-//	inhalte/ab/abcd…       jede Fassung einer Datei, komprimiert, benannt
+//	inhalte/ab/abcd…       jede Fassung einer Seite, komprimiert, benannt
 //	                       nach der Prüfsumme ihres Inhalts
+//	inhalte/ab/abcd….roh   jede Fassung eines Anhangs, unverändert
 //	protokoll/000001.log   das Änderungsprotokoll, eine Zeile je Änderung
 //
 // Eine Änderung gilt genau dann, wenn ihre Zeile vollständig im Protokoll
@@ -25,25 +26,38 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 )
 
-const changesPerFile = 1000
+const (
+	changesPerFile = 1000
+	rawSuffix      = ".roh"
+)
 
 // ErrDamaged meldet ein beschädigtes Protokoll oder einen beschädigten Inhalt.
 var ErrDamaged = errors.New("versionsspeicher beschädigt")
 
-// FileChange beschreibt, was eine Änderung mit einer Seite macht. Fehlt der
-// alte Pfad, ist die Seite neu. Fehlt der neue Pfad, wurde sie gelöscht.
+// NewOwner steht als Besitzer eines Anhangs, dessen Seite es noch nie gab.
+// Der Speicher vergibt dann schon ihre Nummer.
+const NewOwner = -1
+
+// FileChange beschreibt, was eine Änderung mit einer Seite oder einem Anhang
+// macht. Fehlt der alte Pfad, ist die Datei neu. Fehlt der neue Pfad, wurde
+// sie gelöscht. Bei Anhängen ist der Pfad nur der Dateiname. Sie hängen an
+// der Nummer ihrer Seite und ziehen deshalb beim Umbenennen von selbst mit.
 type FileChange struct {
-	ID      int64  `json:"id"`
-	OldPath string `json:"alter_pfad,omitempty"`
-	NewPath string `json:"pfad,omitempty"`
-	OldHash string `json:"alter_inhalt,omitempty"`
-	NewHash string `json:"inhalt,omitempty"`
+	ID        int64  `json:"id"`
+	Owner     int64  `json:"anhang_von,omitempty"` // Seite des Anhangs, bei Seiten 0
+	OwnerPath string `json:"fuer_seite,omitempty"` // ihr Name, solange es sie noch nie gab
+	Size      int64  `json:"groesse,omitempty"`    // nur bei Anhängen
+	OldPath   string `json:"alter_pfad,omitempty"`
+	NewPath   string `json:"pfad,omitempty"`
+	OldHash   string `json:"alter_inhalt,omitempty"`
+	NewHash   string `json:"inhalt,omitempty"`
 }
 
 // Change ist eine gespeicherte Änderung.
@@ -58,12 +72,22 @@ type Change struct {
 	Files   []FileChange `json:"dateien"`
 }
 
-// File ist der aktuelle Stand einer Seite.
+// File ist der aktuelle Stand einer Seite oder eines Anhangs.
 type File struct {
-	ID   int64
-	Path string
-	Hash string
-	Nr   int // letzte Änderung
+	ID    int64
+	Path  string
+	Hash  string
+	Nr    int   // letzte Änderung
+	Owner int64 // Seite des Anhangs, bei Seiten 0
+	Size  int64 // nur bei Anhängen
+}
+
+// key unterscheidet Seiten und Anhänge gleichen Namens.
+func key(owner int64, path string) string {
+	if owner == 0 {
+		return pages.Key(path)
+	}
+	return fmt.Sprintf("\x00%d/%s", owner, pages.Key(path))
 }
 
 // Store darf von mehreren Vorgängen gleichzeitig benutzt werden.
@@ -82,8 +106,10 @@ type Store struct {
 	changes []Change
 	files   map[int64]File
 	byKey   map[string]int64
-	history map[int64][]int // Nummern der Änderungen je Seite, aufsteigend
+	history map[int64][]int // Nummern der Änderungen je Datei, aufsteigend
 	lastKey map[string]int64
+	paths   map[int64]string         // letzter Name jeder Seite, auch gelöschter
+	owned   map[int64]map[int64]bool // vorhandene Anhänge je Seite
 
 	// Step wird in Tests vor jedem Schritt aufgerufen, um Abbrüche nachzustellen.
 	Step func(name string)
@@ -107,6 +133,7 @@ func open(dir, blobs string, readOnly bool) (_ *Store, err error) {
 	s := &Store{
 		dir: dir, blobs: blobs, nextID: 1, readOnly: readOnly,
 		files: map[int64]File{}, byKey: map[string]int64{}, history: map[int64][]int{}, lastKey: map[string]int64{},
+		paths: map[int64]string{}, owned: map[int64]map[int64]bool{},
 	}
 	if readOnly {
 		s.broken = errors.New("versionsspeicher ist nur zum Lesen geöffnet")
@@ -276,12 +303,29 @@ func (s *Store) Put(content []byte) (string, error) {
 // WriteFile schreibt eine Datei so, dass sie nach einem Abbruch entweder
 // ganz oder gar nicht da ist.
 func WriteFile(name string, content []byte, step func(string)) error {
+	return writeFrom(name, bytes.NewReader(content), step)
+}
+
+// CopyFile kopiert eine Datei auf dieselbe Weise.
+func CopyFile(from, to string, step func(string)) error {
+	r, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	return writeFrom(to, r, step)
+}
+
+// RawName ist die Datei mit dem Inhalt eines Anhangs.
+func (s *Store) RawName(hash string) string { return s.blobName(hash) + rawSuffix }
+
+func writeFrom(name string, content io.Reader, step func(string)) error {
 	f, err := os.CreateTemp(filepath.Dir(name), ".neu-*")
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
-	_, err = f.Write(content)
+	_, err = io.Copy(f, content)
 	err = errors.Join(err, f.Chmod(0o644), f.Sync(), f.Close())
 	if err == nil {
 		if step != nil {
@@ -306,7 +350,89 @@ func syncDir(dir string) {
 	}
 }
 
-// Get liest einen Inhalt und prüft ihn.
+// blobOf nennt die Datei mit dem neuen Inhalt einer Änderung.
+func (s *Store) blobOf(f FileChange) string {
+	if f.Owner != 0 {
+		return s.blobName(f.NewHash) + rawSuffix
+	}
+	return s.blobName(f.NewHash)
+}
+
+// ErrTooLarge meldet einen Anhang, der größer ist als erlaubt.
+var ErrTooLarge = errors.New("datei zu groß")
+
+// PutRaw legt den Inhalt eines Anhangs ab, ohne ihn ganz in den Speicher zu
+// laden. Sichtbar wird er erst durch Commit.
+func (s *Store) PutRaw(r io.Reader, limit int64) (hash string, size int64, err error) {
+	f, err := os.CreateTemp(s.blobs, ".neu-*")
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() {
+		_ = f.Close()
+		_ = os.Remove(f.Name()) // nach dem Umbenennen gibt es sie nicht mehr
+	}()
+	sum := sha256.New()
+	size, err = io.Copy(io.MultiWriter(f, sum), io.LimitReader(r, limit+1))
+	if err != nil {
+		return "", 0, err
+	}
+	if size > limit {
+		return "", 0, ErrTooLarge
+	}
+	hash = hex.EncodeToString(sum.Sum(nil))
+	name := s.blobName(hash) + rawSuffix
+	if info, err := os.Stat(name); err == nil && info.Size() == size {
+		return hash, size, nil
+	}
+	if err := errors.Join(f.Chmod(0o644), f.Sync(), f.Close()); err != nil {
+		return "", 0, err
+	}
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return "", 0, err
+	}
+	s.step("anhang")
+	if err := os.Rename(f.Name(), name); err != nil {
+		return "", 0, err
+	}
+	syncDir(filepath.Dir(name))
+	return hash, size, nil
+}
+
+// OpenRaw öffnet den Inhalt eines Anhangs.
+func (s *Store) OpenRaw(hash string) (*os.File, error) {
+	if len(hash) != 64 {
+		return nil, fmt.Errorf("%w: ungültige Kennung %q", ErrDamaged, hash)
+	}
+	f, err := os.Open(s.blobName(hash) + rawSuffix)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("%w: Inhalt %s fehlt", ErrDamaged, hash)
+	}
+	return f, err
+}
+
+// checkContent prüft den neuen Inhalt einer Änderung.
+func (s *Store) checkContent(f FileChange) error {
+	if f.Owner == 0 {
+		_, err := s.Get(f.NewHash)
+		return err
+	}
+	r, err := s.OpenRaw(f.NewHash)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, r); err != nil {
+		return err
+	}
+	if hex.EncodeToString(sum.Sum(nil)) != f.NewHash {
+		return fmt.Errorf("%w: Inhalt %s ist verändert", ErrDamaged, f.NewHash)
+	}
+	return nil
+}
+
+// Get liest den Inhalt einer Seite und prüft ihn.
 func (s *Store) Get(hash string) ([]byte, error) {
 	if len(hash) != 64 {
 		return nil, fmt.Errorf("%w: ungültige Kennung %q", ErrDamaged, hash)
@@ -347,6 +473,14 @@ func (s *Store) Commit(c Change) (Change, error) {
 	c.Prev = s.last
 	c.Files = slices.Clone(c.Files)
 	next := s.nextID
+	if slices.ContainsFunc(c.Files, func(f FileChange) bool { return f.Owner == NewOwner }) {
+		for i := range c.Files {
+			if c.Files[i].Owner == NewOwner {
+				c.Files[i].Owner = next
+			}
+		}
+		next++
+	}
 	for i := range c.Files {
 		if c.Files[i].ID == 0 {
 			c.Files[i].ID = next
@@ -358,7 +492,7 @@ func (s *Store) Commit(c Change) (Change, error) {
 	}
 	for _, f := range c.Files {
 		if f.NewHash != "" {
-			if _, err := os.Stat(s.blobName(f.NewHash)); err != nil {
+			if _, err := os.Stat(s.blobOf(f)); err != nil {
 				return c, fmt.Errorf("inhalt nicht abgelegt: %w", err)
 			}
 		}
@@ -424,23 +558,29 @@ func (s *Store) check(files []FileChange) error {
 		if exists != (f.OldPath != "") || cur.Path != f.OldPath || cur.Hash != f.OldHash {
 			return fmt.Errorf("seite %d ist nicht auf dem erwarteten Stand", f.ID)
 		}
+		if exists && cur.Owner != f.Owner {
+			return fmt.Errorf("anhang %d gehört zu einer anderen Seite", f.ID)
+		}
+		if f.Owner != 0 && s.paths[f.Owner] == "" && f.OwnerPath == "" {
+			return fmt.Errorf("die Seite des Anhangs %d ist unbekannt", f.ID)
+		}
 		if (f.NewPath == "") != (f.NewHash == "") || (f.OldPath == "" && f.NewPath == "") {
 			return fmt.Errorf("angaben zu Seite %d sind unvollständig", f.ID)
 		}
 		if exists {
-			leaving[pages.Key(cur.Path)] = true
+			leaving[key(f.Owner, cur.Path)] = true
 		}
 	}
 	for _, f := range files {
 		if f.NewPath == "" {
 			continue
 		}
-		key := pages.Key(f.NewPath)
-		_, used := s.byKey[key]
-		if _, twice := taken[key]; twice || used && !leaving[key] {
+		k := key(f.Owner, f.NewPath)
+		_, used := s.byKey[k]
+		if _, twice := taken[k]; twice || used && !leaving[k] {
 			return fmt.Errorf("der Name %q ist vergeben", f.NewPath)
 		}
-		taken[key] = f.ID
+		taken[k] = f.ID
 	}
 	return nil
 }
@@ -448,19 +588,36 @@ func (s *Store) check(files []FileChange) error {
 func (s *Store) apply(c Change, sum string) {
 	for _, f := range c.Files {
 		if f.OldPath != "" {
-			delete(s.byKey, pages.Key(f.OldPath))
+			delete(s.byKey, key(f.Owner, f.OldPath))
 		}
 	}
 	for _, f := range c.Files {
 		if f.NewPath != "" {
-			s.files[f.ID] = File{f.ID, f.NewPath, f.NewHash, c.Nr}
-			s.byKey[pages.Key(f.NewPath)] = f.ID
-			s.lastKey[pages.Key(f.NewPath)] = f.ID
+			k := key(f.Owner, f.NewPath)
+			s.files[f.ID] = File{ID: f.ID, Path: f.NewPath, Hash: f.NewHash, Nr: c.Nr, Owner: f.Owner, Size: f.Size}
+			s.byKey[k] = f.ID
+			s.lastKey[k] = f.ID
 		} else {
 			delete(s.files, f.ID)
 		}
+		switch {
+		case f.Owner == 0 && f.NewPath != "":
+			s.paths[f.ID] = f.NewPath
+		case f.Owner != 0 && f.NewPath == "":
+			delete(s.owned[f.Owner], f.ID)
+		case f.Owner != 0:
+			if s.owned[f.Owner] == nil {
+				s.owned[f.Owner] = map[int64]bool{}
+			}
+			s.owned[f.Owner][f.ID] = true
+			if f.OwnerPath != "" && s.paths[f.Owner] == "" {
+				// Wer die Seite später unter diesem Namen anlegt, findet ihre Anhänge.
+				s.paths[f.Owner] = f.OwnerPath
+				s.lastKey[pages.Key(f.OwnerPath)] = f.Owner
+			}
+		}
 		s.history[f.ID] = append(s.history[f.ID], c.Nr)
-		s.nextID = max(s.nextID, f.ID+1)
+		s.nextID = max(s.nextID, f.ID+1, f.Owner+1)
 	}
 	s.changes = append(s.changes, c)
 	s.last = sum
@@ -495,12 +652,18 @@ func (s *Store) LastUser() int64 {
 	return last
 }
 
-// File liefert den aktuellen Stand einer Seite.
+// File liefert den aktuellen Stand einer Seite oder eines Anhangs.
 func (s *Store) File(id int64) (File, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	f, ok := s.files[id]
 	return f, ok
+}
+
+// Page liefert den aktuellen Stand einer Seite, aber keinen Anhang.
+func (s *Store) Page(id int64) (File, bool) {
+	f, ok := s.File(id)
+	return f, ok && f.Owner == 0
 }
 
 // Find sucht eine vorhandene Seite nach ihrem Pfad.
@@ -521,14 +684,50 @@ func (s *Store) FindDeleted(path string) (id int64, ok bool) {
 }
 
 // Files liefert alle vorhandenen Seiten.
-func (s *Store) Files() []File {
+func (s *Store) Files() []File { return s.filter(func(f File) bool { return f.Owner == 0 }) }
+
+// AllAttachments liefert alle vorhandenen Anhänge.
+func (s *Store) AllAttachments() []File { return s.filter(func(f File) bool { return f.Owner != 0 }) }
+
+func (s *Store) filter(want func(File) bool) []File {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := make([]File, 0, len(s.files))
 	for _, f := range s.files {
-		out = append(out, f)
+		if want(f) {
+			out = append(out, f)
+		}
 	}
 	return out
+}
+
+// Attachments liefert die Anhänge einer Seite nach Namen, auch wenn es die
+// Seite nicht mehr gibt.
+func (s *Store) Attachments(page int64) []File {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]File, 0, len(s.owned[page]))
+	for id := range s.owned[page] {
+		out = append(out, s.files[id])
+	}
+	slices.SortFunc(out, func(a, b File) int { return strings.Compare(pages.Key(a.Path), pages.Key(b.Path)) })
+	return out
+}
+
+// FindAttachment sucht einen Anhang nach seinem Namen.
+func (s *Store) FindAttachment(page int64, name string) (File, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	f, ok := s.files[s.byKey[key(page, name)]]
+	return f, ok && page != 0
+}
+
+// PagePath nennt den letzten Namen einer Seite. live sagt, ob es sie gibt.
+func (s *Store) PagePath(id int64) (path string, live bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	f, ok := s.files[id]
+	return s.paths[id], ok && f.Owner == 0
 }
 
 // History liefert die Nummern aller Änderungen an einer Seite, aufsteigend.
@@ -560,11 +759,11 @@ func (s *Store) Verify() (checked int, err error) {
 	var errs []error
 	for _, c := range changes {
 		for _, f := range c.Files {
-			if f.NewHash == "" || seen[f.NewHash] {
+			if f.NewHash == "" || seen[s.blobOf(f)] {
 				continue
 			}
-			seen[f.NewHash] = true
-			if _, err := s.Get(f.NewHash); err != nil {
+			seen[s.blobOf(f)] = true
+			if err := s.checkContent(f); err != nil {
 				errs = append(errs, fmt.Errorf("änderung %d, %s: %w", c.Nr, f.NewPath, err))
 			}
 		}
@@ -609,25 +808,21 @@ func (s *Store) CopyTo(dir, blobs string) (changes, contents int, err error) {
 	seen := map[string]bool{}
 	for _, c := range list {
 		for _, f := range c.Files {
-			if f.NewHash == "" || seen[f.NewHash] {
+			if f.NewHash == "" || seen[s.blobOf(f)] {
 				continue
 			}
-			seen[f.NewHash] = true
-			if _, err := copied.Get(f.NewHash); err == nil {
+			seen[s.blobOf(f)] = true
+			if copied.checkContent(f) == nil {
 				continue
 			}
-			if _, err := s.Get(f.NewHash); err != nil {
+			if err := s.checkContent(f); err != nil {
 				return 0, 0, err
 			}
-			raw, err := os.ReadFile(s.blobName(f.NewHash))
-			if err != nil {
-				return 0, 0, err
-			}
-			target := copied.blobName(f.NewHash)
+			target := copied.blobOf(f)
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 				return 0, 0, err
 			}
-			if err := WriteFile(target, raw, nil); err != nil {
+			if err := CopyFile(s.blobOf(f), target, nil); err != nil {
 				return 0, 0, err
 			}
 		}

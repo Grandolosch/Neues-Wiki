@@ -85,7 +85,7 @@ func (s *site) do(method, path, body string, header ...string) *httptest.Respons
 	return w
 }
 
-var admin = wiki.Author{ID: 1, Name: "admin", System: true}
+var admin = wiki.Author{ID: 1, Name: "admin", System: true, Upload: true}
 
 func (s *site) save(path, text string) int64 {
 	s.t.Helper()
@@ -149,7 +149,7 @@ func TestReading(t *testing.T) {
 	}
 	// Wird sie gelöscht, ist der Link wieder rot.
 	f, _ := s.svc.Versions.Find("Quellen/Brief")
-	if _, err := s.svc.Delete(context.Background(), admin, f.ID, "", true); err != nil {
+	if _, err := s.svc.Delete(context.Background(), admin, f.ID, "", true, true); err != nil {
 		t.Fatal(err)
 	}
 	want("/Ada", 200, `class="fehlt"`)

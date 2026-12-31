@@ -52,6 +52,7 @@ type Record struct {
 	State
 	Source, ETag string
 	Result       markup.Result
+	Uses         []string // Anhänge und Verzeichnisse, von denen das HTML abhängt
 }
 
 // Open verbindet sich und legt fehlende Tabellen an. Die Datenbank darf beim
@@ -193,20 +194,38 @@ func (s *Store) States(ctx context.Context) (map[int64]State, error) {
 	return m, nil
 }
 
-// LinkingTo nennt die Seiten mit einem Link auf einen der Namen. Verglichen
-// wird ohne Ordner, weil eine neue Seite auch Links ohne Ordner verändert.
-func (s *Store) LinkingTo(ctx context.Context, bases []string) ([]int64, error) {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT from_page FROM links WHERE target_base = ANY($1)`, bases)
+// Affected nennt die Seiten mit einem Link auf einen der Namen oder mit einem
+// der Bestandteile in uses. Links werden ohne Ordner verglichen, weil eine
+// neue Seite auch Links ohne Ordner verändert.
+func (s *Store) Affected(ctx context.Context, bases, uses []string) ([]int64, error) {
+	if len(bases)+len(uses) == 0 {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT from_page FROM links WHERE target_base = ANY($1)
+		UNION SELECT from_page FROM page_uses WHERE what = ANY($2)`, bases, uses)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
+// Seen ist die letzte Änderung, die in der Datenbank angekommen ist.
+func (s *Store) Seen(ctx context.Context) (nr int, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT coalesce(max(change), 0) FROM index_state`).Scan(&nr)
+	return nr, err
+}
+
 // Apply speichert neue und geänderte Seiten und entfernt gelöschte. Leser
 // sehen entweder den alten oder den neuen Stand, nie eine Mischung.
-func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64) error {
+// Alles bis zur Änderung head ist damit eingearbeitet.
+func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64, head int) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO index_state (one, change) VALUES (true, $1) ON CONFLICT (one) DO UPDATE SET change = $1`, head); err != nil {
+			return err
+		}
+		if len(changed)+len(removed) == 0 {
+			return nil
+		}
 		ids := append([]int64(nil), removed...)
 		for _, r := range changed {
 			ids = append(ids, r.ID)
@@ -216,7 +235,7 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64) er
 			return err
 		}
 		pageRows := make([][]any, len(changed))
-		var linkRows [][]any
+		var linkRows, useRows [][]any
 		for i, r := range changed {
 			headings := r.Result.Headings
 			if headings == nil {
@@ -224,6 +243,9 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64) er
 			}
 			pageRows[i] = []any{r.ID, pages.Key(r.Path), r.Path, pages.Base(r.Path), r.Hash, r.Source, r.Result.HTML,
 				headings, r.Result.Description, r.ETag, r.RenderID}
+			for _, u := range r.Uses {
+				useRows = append(useRows, []any{r.ID, u})
+			}
 			for _, l := range r.Result.Links {
 				key := pages.Key(l.Target)
 				linkRows = append(linkRows, []any{r.ID, key, pages.Base(key), pages.Key(l.Resolved)})
@@ -231,6 +253,9 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64) er
 		}
 		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"pages"}, []string{"id", "key", "path", "title", "hash", "source", "html",
 			"headings", "description", "etag", "render_id"}, pgx.CopyFromRows(pageRows)); err != nil {
+			return err
+		}
+		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"page_uses"}, []string{"from_page", "what"}, pgx.CopyFromRows(useRows)); err != nil {
 			return err
 		}
 		_, err := tx.CopyFrom(ctx, pgx.Identifier{"links"}, []string{"from_page", "target_key", "target_base", "resolved"}, pgx.CopyFromRows(linkRows))

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/microcosm-cc/bluemonday"
@@ -23,9 +24,7 @@ import (
 
 // Version steigt, sobald sich das erzeugte HTML ändert. Dann werden beim
 // nächsten Start alle Seiten neu umgewandelt.
-const Version = 1
-
-const metaResolver = "resolver"
+const Version = 2
 
 const descriptionLength = 160
 
@@ -55,33 +54,52 @@ type Result struct {
 type Renderer struct {
 	md     goldmark.Markdown
 	policy *bluemonday.Policy
+	opt    Options
 }
 
 // New legt einen Renderer an.
-func New(externalNewTab bool) *Renderer {
+func New(opt Options) *Renderer {
+	if opt.Location == nil {
+		opt.Location = time.UTC
+	}
 	md := goldmark.New(
 		goldmark.WithExtensions(
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 			extension.Strikethrough,
 			extension.Linkify,
 			extension.TaskList,
+			extension.Footnote,
 		),
 		goldmark.WithParserOptions(
 			parser.WithAutoHeadingID(),
+			parser.WithBlockParsers(
+				util.Prioritized(blockParser{}, 50),
+				util.Prioritized(embedParser{}, 50),
+				util.Prioritized(mathBlockParser{}, 50),
+				util.Prioritized(abbrParser{}, 50), // vor Listen und Trennlinien
+			),
 			parser.WithInlineParsers(
-				util.Prioritized(wikiLinkParser{}, 199), // vor den normalen Links (200)
+				util.Prioritized(citationParser{}, 150),
+				util.Prioritized(wikiLinkParser{opt.LabelFirst}, 199), // vor den normalen Links (200)
+				util.Prioritized(mathParser{}, 180),
 				util.Prioritized(markParser{}, 500),
 			),
 		),
 		goldmark.WithRendererOptions(
 			html.WithUnsafe(), // eingebettetes HTML prüft anschließend bluemonday
 			renderer.WithNodeRenderers(
-				util.Prioritized(wikiLinkRenderer{}, 500),
-				util.Prioritized(markRenderer{}, 500),
+				util.Prioritized(wikiLinkRenderer{}, 100),
+				util.Prioritized(markRenderer{}, 100),
+				util.Prioritized(blockRenderer{}, 100),
+				util.Prioritized(embedRenderer{}, 100),
+				util.Prioritized(mathRenderer{}, 100),
+				util.Prioritized(notesRenderer{}, 100),
+				util.Prioritized(codeRenderer{}, 100),
+				util.Prioritized(filesRenderer{}, 100),
 			),
 		),
 	)
-	return &Renderer{md: md, policy: newPolicy(externalNewTab)}
+	return &Renderer{md: md, policy: newPolicy(opt.ExternalNewTab), opt: opt}
 }
 
 func newPolicy(externalNewTab bool) *bluemonday.Policy {
@@ -90,7 +108,6 @@ func newPolicy(externalNewTab bool) *bluemonday.Policy {
 	p.AddTargetBlankToFullyQualifiedLinks(externalNewTab)
 	p.AllowAttrs("id").Matching(regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)).OnElements("h1", "h2", "h3", "h4", "h5", "h6")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^fehlt$`)).OnElements("a")
-	p.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[\w+#-]+$`)).OnElements("code")
 	p.AllowAttrs("align").Matching(regexp.MustCompile(`^(left|right|center)$`)).OnElements("th", "td")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").OnElements("input")
@@ -98,14 +115,51 @@ func newPolicy(externalNewTab bool) *bluemonday.Policy {
 	return p
 }
 
+// ownMarks ersetzt die Zeichen, mit denen dieses Paket eigenes HTML
+// kennzeichnet. Gleich lange Zeichen lassen alle Stellen im Text gültig.
+var ownMarks = strings.NewReplacer(markOpen, "\uFFFD", markClose, "\uFFFD")
+
+func (r *Renderer) parse(body []byte) (ast.Node, parser.Context) {
+	pc := parser.NewContext(parser.WithIDs(&headingIDs{used: map[string]bool{}}))
+	return r.md.Parser().Parse(text.NewReader(body), parser.WithContext(pc)), pc
+}
+
+// Headings liest nur die Überschriften eines Texts.
+func (r *Renderer) Headings(source []byte) []Heading {
+	body := StripFrontMatter(source)
+	doc, _ := r.parse(body)
+	return headings(doc, body)
+}
+
+func headings(doc ast.Node, body []byte) []Heading {
+	var out []Heading
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if h, ok := n.(*ast.Heading); ok && entering {
+			if id, ok := h.AttributeString("id"); ok {
+				out = append(out, Heading{Level: h.Level, ID: string(id.([]byte)), Text: plainText(h, body)})
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	return out
+}
+
 // Render wandelt den Text einer Seite um. Angaben am Anfang der Datei
 // (zwischen zwei Zeilen mit ---) gehören nicht zum sichtbaren Text.
-func (r *Renderer) Render(source []byte, res *pages.Resolver) (Result, error) {
+func (r *Renderer) Render(source []byte, env Env) (Result, error) {
 	body := StripFrontMatter(source)
-	doc := r.md.Parser().Parse(text.NewReader(body), parser.WithContext(parser.NewContext(parser.WithIDs(&headingIDs{used: map[string]bool{}}))))
-	doc.OwnerDocument().AddMeta(metaResolver, res)
+	if bytes.Contains(body, []byte("\xee\x80")) {
+		body = []byte(ownMarks.Replace(string(body)))
+	}
+	doc, pc := r.parse(body)
+	st := &state{env: env, opt: r.opt}
+	doc.OwnerDocument().AddMeta(metaState, st)
+	alerts(doc, body)
+	pairs(doc, body)
+	st.citations(doc, body)
+	list, _ := pc.Get(abbrKey).(map[string]string)
 
-	var out Result
+	out := Result{Headings: headings(doc, body)}
 	seen := map[string]bool{}
 	err := ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -115,31 +169,26 @@ func (r *Renderer) Render(source []byte, res *pages.Resolver) (Result, error) {
 		case *wikiLink:
 			if n.target != "" && !seen[pages.Key(n.target)] {
 				seen[pages.Key(n.target)] = true
-				path, _ := res.Resolve(n.target)
+				path, _ := env.Resolve(n.target)
 				out.Links = append(out.Links, Link{Target: n.target, Resolved: path})
-			}
-		case *ast.Heading:
-			if id, ok := n.AttributeString("id"); ok {
-				out.Headings = append(out.Headings, Heading{Level: n.Level, ID: string(id.([]byte)), Text: plainText(n, body)})
 			}
 		case *ast.Paragraph:
 			if out.Description == "" && n.Parent().Kind() == ast.KindDocument {
 				out.Description = shorten(plainText(n, body), descriptionLength)
 			}
-		case *ast.Image:
-			n.SetAttributeString("loading", []byte("lazy"))
 		}
 		return ast.WalkContinue, nil
 	})
 	if err != nil {
 		return out, err
 	}
+	abbreviations(doc, body, list)
 
 	var buf bytes.Buffer
 	if err := r.md.Renderer().Render(&buf, body, doc); err != nil {
 		return out, fmt.Errorf("markdown: %w", err)
 	}
-	out.HTML = r.policy.Sanitize(buf.String())
+	out.HTML = st.fill(r.policy.Sanitize(buf.String()))
 	return out, nil
 }
 
@@ -209,6 +258,10 @@ func plainText(n ast.Node, src []byte) string {
 			b.Write(c.Label(src))
 		case *wikiLink:
 			b.WriteString(c.label)
+		case *math:
+			b.Write(c.tex)
+		case *abbr:
+			b.WriteString(c.short)
 		}
 		return ast.WalkContinue, nil
 	})

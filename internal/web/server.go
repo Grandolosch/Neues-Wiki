@@ -35,7 +35,8 @@ var templateFS embed.FS
 const pageSize = 500
 
 const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self'; " +
-	"img-src 'self' https: data:; media-src 'self' https:; font-src 'self'; connect-src 'self'; manifest-src 'self'; " +
+	"img-src 'self' https: data:; media-src 'self' https:; font-src 'self'; connect-src 'self'; " +
+	"frame-src https://www.youtube-nocookie.com; manifest-src 'self'; " +
 	"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 // Server beantwortet alle Anfragen des Wikis.
@@ -85,7 +86,10 @@ func New(o Options) (*Server, error) {
 		"paar": func(key, label, now string) map[string]string {
 			return map[string]string{"Key": key, "Label": label, "Now": now}
 		},
-		"plus": func(a, b int) int { return a + b },
+		"groesse": markup.Size,
+		"symbol":  func(f markup.File) template.HTML { return template.HTML(f.Icon()) },                 //nolint:gosec // in markup entschärft
+		"bild":    func(f markup.File) template.HTML { return template.HTML(f.ImageTag("", "", 0, 0)) }, //nolint:gosec // in markup entschärft
+		"plus":    func(a, b int) int { return a + b },
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -150,6 +154,7 @@ type view struct {
 	Assets      assets
 	Theme       string // "hell", "dunkel" oder leer für die Vorgabe des Geräts
 	SidebarOff  bool
+	ContentsOff bool // rechte Spalte
 	Nav         []navItem
 	Menu        []navItem
 	Footer      []navItem
@@ -174,13 +179,14 @@ type view struct {
 
 // actions sind die Adressen im Menü einer Seite. Fehlt eine, entfällt sie.
 type actions struct {
-	Edit, History, Blame, Source, Rename, Delete string
+	Edit, Files, History, Blame, Source, Rename, Delete string
 }
 
 func (s *Server) pageActions(r *http.Request, path string) actions {
 	u := pages.URL(path)
 	var a actions
 	if s.allowed(r, toRead) {
+		a.Files = "/-/anhaenge" + u
 		a.History, a.Blame, a.Source = "/-/verlauf"+u, "/-/herkunft"+u, "/-/quelltext"+u
 	}
 	if s.mayEdit(r, path) {
@@ -195,27 +201,30 @@ func (s *Server) pageActions(r *http.Request, path string) actions {
 // notices sind kurze Meldungen nach einer Weiterleitung. In der Adresse steht
 // nur ihr Kürzel, damit niemand über einen Link eigene Texte einschleust.
 var notices = map[string]string{
-	"gespeichert":   "Gespeichert.",
-	"unveraendert":  "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
-	"vorhanden":     "Diese Seite gibt es schon.",
-	"umbenannt":     "Umbenannt.",
-	"geloescht":     "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
-	"angemeldet":    "Angemeldet.",
-	"abgemeldet":    "Abgemeldet.",
-	"willkommen":    "Dein Konto ist angelegt, und du bist angemeldet.",
-	"bestaetigt":    "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
-	"geaendert":     "Geändert.",
-	"passwort":      "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
-	"neuespasswort": "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
-	"angefragt":     "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
-	"beantwortet":   "Die Anfrage ist beantwortet.",
-	"angelegt":      "Angelegt.",
-	"entfernt":      "Gelöscht.",
-	"testmail":      "Die Testmail ist verschickt. Sieh in deinem Postfach nach.",
-	"sicherung":     "Die Sicherung läuft. Lade die Seite gleich neu.",
-	"zurueck":       "Zurückgenommen.",
-	"uebernommen":   "Als neue Version übernommen.",
-	"verworfen":     "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
+	"gespeichert":       "Gespeichert.",
+	"unveraendert":      "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
+	"vorhanden":         "Diese Seite gibt es schon.",
+	"umbenannt":         "Umbenannt.",
+	"geloescht":         "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
+	"angemeldet":        "Angemeldet.",
+	"abgemeldet":        "Abgemeldet.",
+	"willkommen":        "Dein Konto ist angelegt, und du bist angemeldet.",
+	"bestaetigt":        "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
+	"geaendert":         "Geändert.",
+	"passwort":          "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
+	"neuespasswort":     "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
+	"angefragt":         "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
+	"beantwortet":       "Die Anfrage ist beantwortet.",
+	"angelegt":          "Angelegt.",
+	"entfernt":          "Gelöscht.",
+	"testmail":          "Die Testmail ist verschickt. Sieh in deinem Postfach nach.",
+	"sicherung":         "Die Sicherung läuft. Lade die Seite gleich neu.",
+	"zurueck":           "Zurückgenommen.",
+	"hochgeladen":       "Hochgeladen.",
+	"ersetzt":           "Ersetzt. Die bisherige Fassung bleibt erhalten.",
+	"wiederhergestellt": "Diese Fassung ist wieder die aktuelle.",
+	"uebernommen":       "Als neue Version übernommen.",
+	"verworfen":         "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
 }
 
 type tocItem struct {
@@ -247,6 +256,9 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	}
 	if c, err := r.Cookie("leiste"); err == nil && c.Value == "zu" {
 		v.SidebarOff = true
+	}
+	if c, err := r.Cookie("verzeichnis"); err == nil && c.Value == "zu" {
+		v.ContentsOff = true
 	}
 	here := r.URL.EscapedPath()
 	add := func(list *[]navItem, title, target string) {
@@ -327,7 +339,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if f, ok := s.wiki.Versions.File(p.ID); ok {
 		last, _ = s.wiki.Versions.Change(f.Nr)
 	}
-	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%s%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.Who.key(), noticeKey(r))
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%s%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.Who.key(), noticeKey(r))
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")
@@ -440,6 +452,7 @@ func (v *view) paginateBy(total, page, size int) {
 // missingPage erklärt, warum es eine Seite nicht gibt.
 type missingPage struct {
 	CreateURL string
+	FilesURL  string           // Anhänge, die ohne die Seite noch da sind
 	Gone      *versions.Change // letzte Änderung an der früheren Seite
 	NewPath   string           // leer, wenn sie gelöscht wurde
 }
@@ -455,6 +468,9 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
 		m := missingPage{}
 		if clean, err := pages.Sanitize(path); err == nil && clean == path && s.mayEdit(r, path) {
 			m.CreateURL = "/-/bearbeiten" + pages.URL(path)
+		}
+		if s.allowed(r, toRead) && len(s.wiki.Attachments(path)) > 0 {
+			m.FilesURL = "/-/anhaenge" + pages.URL(path)
 		}
 		if id, ok := s.wiki.Versions.FindDeleted(path); ok {
 			if h := s.wiki.Versions.History(id); len(h) > 0 {

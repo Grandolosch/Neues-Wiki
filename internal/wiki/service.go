@@ -7,11 +7,13 @@ package wiki
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -41,7 +43,11 @@ type Author struct {
 	ID     int64 // Nummer des Kontos
 	Name   string
 	System bool // darf Systemseiten ändern
+	Upload bool // darf Anhänge ändern
 }
+
+// ErrUpload meldet, dass jemand ohne Recht Anhänge ändern will.
+const ErrUpload = UserError("Dir fehlt das Recht, Anhänge zu ändern.")
 
 // ErrSystemPage meldet, dass jemand ohne Recht eine Systemseite ändern will.
 const ErrSystemPage = UserError("Systemseiten dürfen nur Admins ändern.")
@@ -54,6 +60,7 @@ type Service struct {
 	copy     *workCopy
 	renderer *markup.Renderer
 	renderID string
+	thumbs   *thumbs
 
 	mu         sync.Mutex // es ändert immer nur ein Vorgang
 	stale      bool       // die Datenbank hinkt hinterher
@@ -83,8 +90,9 @@ func open(ctx context.Context, cfg config.Config, dataDir string, db *store.Stor
 	}
 	s := &Service{
 		cfg: cfg, Versions: vs, db: db, step: step, stale: true,
-		renderer: markup.New(cfg.ExternalNewTab),
-		renderID: fmt.Sprintf("%d-%t", markup.Version, cfg.ExternalNewTab),
+		renderer: markup.New(markup.Options{ExternalNewTab: cfg.ExternalNewTab, LabelFirst: cfg.LabelFirst, Location: cfg.Location()}),
+		renderID: fmt.Sprintf("%d-%t-%t-%s", markup.Version, cfg.ExternalNewTab, cfg.LabelFirst, cfg.TimeZone),
+		thumbs:   newThumbs(filepath.Join(dataDir, "vorschaubilder")),
 		copy: &workCopy{
 			dir: filepath.Join(dataDir, "seiten"), trash: filepath.Join(dataDir, "papierkorb"),
 			marker: filepath.Join(vdir, "arbeitskopie"), files: map[string]diskFile{}, warned: map[string]bool{}, step: step,
@@ -102,7 +110,7 @@ func (s *Service) start(ctx context.Context) error {
 	if err := os.MkdirAll(s.copy.dir, 0o755); err != nil {
 		return err
 	}
-	if err := s.copy.scan(); err != nil {
+	if err := s.copy.scan(s.Versions); err != nil {
 		return err
 	}
 	if s.Versions.Head() == 0 && len(s.copy.files) > 0 {
@@ -124,27 +132,60 @@ func (s *Service) Close() error {
 	return s.Versions.Close()
 }
 
+// importAll übernimmt beim ersten Start alle Dateien. Anhänge brauchen die
+// Nummer ihrer Seite und kommen deshalb als zweite Änderung.
 func (s *Service) importAll() error {
-	list := make([]diskFile, 0, len(s.copy.files))
-	for _, f := range s.copy.files {
-		list = append(list, f)
-	}
-	slices.SortFunc(list, func(a, b diskFile) int { return strings.Compare(a.path, b.path) })
-	files := make([]versions.FileChange, len(list))
-	err := parallel(len(list), func(i int) error {
-		raw, err := os.ReadFile(s.copy.full(list[i].rel))
+	for _, attached := range []bool{false, true} {
+		var list []diskFile
+		for _, f := range s.copy.files {
+			if _, ok := s.Versions.Find(f.path); attached == (f.name != "") && (ok || !attached) {
+				list = append(list, f)
+			}
+		}
+		if len(list) == 0 {
+			continue
+		}
+		slices.SortFunc(list, func(a, b diskFile) int { return strings.Compare(a.rel, b.rel) })
+		files := make([]versions.FileChange, len(list))
+		err := parallel(len(list), func(i int) (err error) {
+			files[i], err = s.fromDisk(list[i])
+			return err
+		})
 		if err != nil {
 			return err
 		}
-		hash, err := s.Versions.Put(raw)
-		files[i] = versions.FileChange{NewPath: list[i].path, NewHash: hash}
-		return err
-	})
-	if err != nil {
-		return err
+		message := "Vorhandene Dateien übernommen"
+		if attached {
+			message = "Vorhandene Anhänge übernommen"
+		}
+		if _, err := s.Versions.Commit(versions.Change{Author: s.cfg.LocalName, Message: message, Files: files}); err != nil {
+			return err
+		}
 	}
-	_, err = s.Versions.Commit(versions.Change{Author: s.cfg.LocalName, Message: "Vorhandene Dateien übernommen", Files: files})
-	return err
+	return nil
+}
+
+// fromDisk legt eine Datei der Arbeitskopie im Versionsspeicher ab.
+func (s *Service) fromDisk(d diskFile) (versions.FileChange, error) {
+	f, err := os.Open(s.copy.full(d.rel))
+	if err != nil {
+		return versions.FileChange{}, err
+	}
+	defer f.Close()
+	if d.name == "" {
+		raw, err := io.ReadAll(f)
+		if err != nil {
+			return versions.FileChange{}, err
+		}
+		hash, err := s.Versions.Put(raw)
+		return versions.FileChange{NewPath: d.path, NewHash: hash}, err
+	}
+	page, ok := s.Versions.Find(d.path)
+	if !ok {
+		return versions.FileChange{}, UserError("Zu „" + d.rel + "“ fehlt die Seite „" + d.path + "“.")
+	}
+	hash, size, err := s.Versions.PutRaw(f, 1<<50)
+	return versions.FileChange{Owner: page.ID, Size: size, NewPath: d.name, NewHash: hash}, err
 }
 
 func parallel(n int, job func(i int) error) error {
@@ -198,7 +239,7 @@ func (s *Service) check(ctx context.Context) error {
 	if s.stale {
 		errs = append(errs, s.syncIndex(ctx))
 	}
-	if err := s.copy.scan(); err != nil {
+	if err := s.copy.scan(s.Versions); err != nil {
 		return errors.Join(append(errs, err)...)
 	}
 	errs = append(errs, s.copy.catchUp(s.Versions))
@@ -209,7 +250,15 @@ func (s *Service) check(ctx context.Context) error {
 // commit führt eine vorbereitete Änderung aus. s.mu muss gehalten werden.
 func (s *Service) commit(ctx context.Context, by Author, message, action string, reverts int, files []versions.FileChange) (versions.Change, error) {
 	for _, f := range files {
-		if !by.System && (pages.IsSystem(f.OldPath) || pages.IsSystem(f.NewPath)) {
+		names := []string{f.OldPath, f.NewPath}
+		if f.Owner != 0 {
+			if !by.Upload {
+				return versions.Change{}, ErrUpload
+			}
+			page, _ := s.Versions.PagePath(f.Owner)
+			names = []string{page, f.OwnerPath}
+		}
+		if !by.System && slices.ContainsFunc(names, pages.IsSystem) {
 			return versions.Change{}, ErrSystemPage
 		}
 	}
@@ -247,9 +296,10 @@ func (s *Service) message(message, action string, files []versions.FileChange) s
 	}
 	name := ""
 	if len(files) > 0 {
-		name = files[0].NewPath
-		if name == "" {
-			name = files[0].OldPath
+		name = cmp.Or(files[0].NewPath, files[0].OldPath)
+		if files[0].Owner != 0 {
+			page, _ := s.Versions.PagePath(files[0].Owner)
+			name = cmp.Or(page, files[0].OwnerPath)
 		}
 	}
 	return strings.NewReplacer("{aktion}", action, "{seite}", name).Replace(s.cfg.DefaultMessage)
@@ -265,9 +315,9 @@ func (s *Service) refreshResolver() {
 	s.resolver.Store(pages.NewResolver(paths))
 }
 
-// Render wandelt einen Text um, ohne ihn zu speichern.
-func (s *Service) Render(text []byte) (markup.Result, error) {
-	return s.renderer.Render(clean(text), s.resolver.Load())
+// Render wandelt den Text einer Seite um, ohne ihn zu speichern.
+func (s *Service) Render(path string, text []byte) (markup.Result, error) {
+	return s.renderer.Render(clean(text), s.env(path))
 }
 
 func clean(b []byte) []byte {
@@ -290,35 +340,91 @@ func (s *Service) syncIndex(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	render := map[int64]bool{}
-	var bases []string
+	seen, err := s.db.Seen(ctx)
+	if err != nil {
+		return err
+	}
+	job := indexJob{render: map[int64]bool{}, head: s.Versions.Head()}
 	files := s.Versions.Files()
 	for _, f := range files {
 		old, ok := known[f.ID]
 		if !ok || old.Path != f.Path {
-			bases = append(bases, pages.Base(pages.Key(f.Path)))
+			job.moved(f.Path)
 			if ok {
-				bases = append(bases, pages.Base(pages.Key(old.Path)))
+				job.moved(old.Path)
 			}
 		}
 		if !ok || old != (store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.renderID}) {
-			render[f.ID] = true
+			job.render[f.ID] = true
 		}
 		delete(known, f.ID)
 	}
-	var removed []int64
 	for id, old := range known {
-		removed = append(removed, id)
-		bases = append(bases, pages.Base(pages.Key(old.Path)))
+		job.removed = append(job.removed, id)
+		job.moved(old.Path)
 	}
-	if err := s.applyIndex(ctx, render, bases, removed); err != nil {
+	// Anhänge und Verzeichnisse: Was seit dem letzten Mal geschah, steht im
+	// Protokoll. Passt es nicht dazu, wird alles neu umgewandelt.
+	if seen > job.head || seen == 0 && len(known) > 0 {
+		for _, f := range files {
+			job.render[f.ID] = true
+		}
+	} else {
+		for nr := seen + 1; nr <= job.head; nr++ {
+			c, _ := s.Versions.Change(nr)
+			s.collectUses(&job, c.Files)
+		}
+	}
+	if err := s.applyIndex(ctx, job); err != nil {
 		return err
 	}
 	s.stale = false
-	if len(render)+len(removed) > 0 {
-		slog.Info("Datenbank abgeglichen", "seiten", len(files), "umgewandelt", len(render), "dauer", time.Since(begin).Round(time.Millisecond))
+	if len(job.render)+len(job.removed) > 0 {
+		slog.Info("Datenbank abgeglichen", "seiten", len(files), "umgewandelt", len(job.render), "dauer", time.Since(begin).Round(time.Millisecond))
 	}
 	return nil
+}
+
+// indexJob sammelt, was in der Datenbank zu erneuern ist.
+type indexJob struct {
+	render  map[int64]bool // neu umzuwandelnde Seiten
+	removed []int64
+	bases   []string // Namen, die es neu oder nicht mehr gibt: Links darauf ändern ihre Farbe
+	uses    []string // Anhänge und Verzeichnisse, die sich geändert haben
+	head    int      // bis zu dieser Änderung
+}
+
+func (j *indexJob) moved(path string) {
+	j.bases = append(j.bases, pages.Base(pages.Key(path)))
+}
+
+// collectUses nennt, was sich durch eine Änderung außer der Seite selbst ändert.
+func (s *Service) collectUses(job *indexJob, files []versions.FileChange) {
+	for _, f := range files {
+		if f.Owner != 0 {
+			if f.OwnerPath != "" { // eine Seite, die es noch nicht gibt, hat jetzt eine Nummer
+				job.moved(f.OwnerPath)
+			}
+			job.uses = append(job.uses, useFiles(f.Owner))
+			for _, name := range []string{f.OldPath, f.NewPath} {
+				if name != "" {
+					job.uses = append(job.uses, useFile(f.Owner, name))
+				}
+			}
+			continue
+		}
+		for _, p := range []string{f.OldPath, f.NewPath} {
+			for folder := pages.Folder(p); p != ""; folder = pages.Folder(folder) {
+				job.uses = append(job.uses, useHeadings(folder))
+				if f.OldPath != f.NewPath {
+					job.uses = append(job.uses, useFolder(folder))
+				}
+				if folder == "" {
+					break
+				}
+			}
+		}
+	}
 }
 
 // updateIndex überträgt eine einzelne Änderung.
@@ -326,69 +432,66 @@ func (s *Service) updateIndex(ctx context.Context, files []versions.FileChange) 
 	if s.stale {
 		return s.syncIndex(ctx)
 	}
-	render := map[int64]bool{}
-	var bases []string
-	var removed []int64
+	job := indexJob{render: map[int64]bool{}, head: s.Versions.Head()}
 	for _, f := range files {
+		if f.Owner != 0 {
+			continue
+		}
 		if f.NewPath == "" {
-			removed = append(removed, f.ID)
+			job.removed = append(job.removed, f.ID)
 		} else {
-			render[f.ID] = true
+			job.render[f.ID] = true
 		}
 		if f.OldPath != f.NewPath {
 			for _, p := range []string{f.OldPath, f.NewPath} {
 				if p != "" {
-					bases = append(bases, pages.Base(pages.Key(p)))
+					job.moved(p)
 				}
 			}
 		}
 	}
-	return s.applyIndex(ctx, render, bases, removed)
+	s.collectUses(&job, files)
+	return s.applyIndex(ctx, job)
 }
 
-func (s *Service) applyIndex(ctx context.Context, render map[int64]bool, bases []string, removed []int64) error {
-	if len(bases) > 0 {
-		// Links auf neue, gelöschte und umbenannte Seiten ändern ihre Farbe.
-		linking, err := s.db.LinkingTo(ctx, bases)
-		if err != nil {
-			return err
-		}
-		for _, id := range linking {
-			render[id] = true
-		}
+func (s *Service) applyIndex(ctx context.Context, job indexJob) error {
+	affected, err := s.db.Affected(ctx, job.bases, job.uses)
+	if err != nil {
+		return err
+	}
+	for _, id := range affected {
+		job.render[id] = true
 	}
 	var files []versions.File
-	for id := range render {
-		if f, ok := s.Versions.File(id); ok {
+	for id := range job.render {
+		if f, ok := s.Versions.Page(id); ok {
 			files = append(files, f)
 		}
 	}
-	if len(files)+len(removed) == 0 {
-		return nil
-	}
 	records := make([]store.Record, len(files))
-	res := s.resolver.Load()
-	err := parallel(len(files), func(i int) error {
+	err = parallel(len(files), func(i int) error {
 		f := files[i]
 		text, err := s.Text(f.Hash)
 		if err != nil {
 			return err
 		}
-		result, err := s.renderer.Render([]byte(text), res)
+		env := s.env(f.Path)
+		result, err := s.renderer.Render([]byte(text), env)
 		if err != nil {
 			return fmt.Errorf("%s: %w", f.Path, err)
 		}
+		env.addLinks(&result)
 		sum := sha256.Sum256([]byte(f.Path + "\x00" + result.HTML))
 		records[i] = store.Record{
 			State:  store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.renderID},
-			Source: text, ETag: hex.EncodeToString(sum[:8]), Result: result,
+			Source: text, ETag: hex.EncodeToString(sum[:8]), Result: result, Uses: env.used(),
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return s.db.Apply(ctx, records, removed)
+	return s.db.Apply(ctx, records, job.removed, job.head)
 }
 
 // Conflict beschreibt, was dem Speichern im Weg steht.
@@ -445,7 +548,11 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 			return Saved{}, c, err
 		}
 		change.NewPath, action = path, "Seite angelegt"
-	} else if cur, ok := s.Versions.File(r.ID); ok {
+		// Liegen unter dem Namen schon Anhänge, gehören sie zu dieser Seite.
+		if id := s.owner(path); id != versions.NewOwner && len(s.Versions.Attachments(id)) > 0 {
+			change.ID = id
+		}
+	} else if cur, ok := s.Versions.Page(r.ID); ok {
 		if cur.Hash == hash {
 			return Saved{cur.Path, true}, nil, nil
 		}
@@ -551,7 +658,7 @@ func (s *Service) Rename(ctx context.Context, by Author, id int64, name, message
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cur, ok := s.Versions.File(id)
+	cur, ok := s.Versions.Page(id)
 	if !ok {
 		return "", UserError("Diese Seite gibt es nicht mehr.")
 	}
@@ -561,6 +668,9 @@ func (s *Service) Rename(ctx context.Context, by Author, id int64, name, message
 	}
 	if other, taken := s.Versions.Find(path); taken && other.ID != id {
 		return "", UserError("Es gibt schon eine Seite mit dem Namen „" + other.Path + "“.")
+	}
+	if gone := s.owner(path); gone != id && gone != versions.NewOwner && len(s.Versions.Attachments(gone)) > 0 {
+		return "", UserError("Unter diesem Namen liegen noch Anhänge einer gelöschten Seite. Lösche sie zuerst unter „Anhänge“.")
 	}
 	files := []versions.FileChange{{ID: id, OldPath: cur.Path, OldHash: cur.Hash, NewPath: path, NewHash: cur.Hash}}
 	if adjustLinks {
@@ -586,7 +696,7 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 			return nil, err
 		}
 	}
-	ids, err := s.db.LinkingTo(ctx, []string{pages.Base(pages.Key(from))})
+	ids, err := s.db.Affected(ctx, []string{pages.Base(pages.Key(from))}, []string{useFolder(from), useHeadings(from)})
 	if err != nil {
 		return nil, err
 	}
@@ -601,7 +711,7 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 	after := pages.NewResolver(paths)
 	var out []versions.FileChange
 	for _, id := range ids {
-		f, ok := s.Versions.File(id)
+		f, ok := s.Versions.Page(id)
 		if !ok {
 			continue
 		}
@@ -609,7 +719,7 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 		if err != nil {
 			return nil, err
 		}
-		next := s.renderer.RewriteLinks(raw, func(target string) (string, bool) {
+		rename := func(target string) (string, bool) {
 			if path, ok := before.Resolve(target); !ok || path != from {
 				return "", false
 			}
@@ -621,6 +731,14 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 				}
 			}
 			return to, true
+		}
+		next := s.renderer.Rewrite(raw, rename, func(ref string) (string, bool) {
+			page, name := markup.Ref(ref)
+			if page == "" {
+				return "", false
+			}
+			page, ok := rename(page)
+			return page + "/" + name, ok
 		})
 		if bytes.Equal(raw, next) {
 			continue
@@ -647,11 +765,12 @@ func (s *Service) Children(path string) []versions.File {
 	return out
 }
 
-// Delete löscht eine Seite und auf Wunsch die Seiten in ihren Unterordnern.
-func (s *Service) Delete(ctx context.Context, by Author, id int64, message string, withChildren bool) (versions.Change, error) {
+// Delete löscht eine Seite und auf Wunsch die Seiten in ihren Unterordnern
+// und die Anhänge aller gelöschten Seiten.
+func (s *Service) Delete(ctx context.Context, by Author, id int64, message string, withChildren, withFiles bool) (versions.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cur, ok := s.Versions.File(id)
+	cur, ok := s.Versions.Page(id)
 	if !ok {
 		return versions.Change{}, UserError("Diese Seite gibt es nicht mehr.")
 	}
@@ -659,10 +778,16 @@ func (s *Service) Delete(ctx context.Context, by Author, id int64, message strin
 	if withChildren {
 		list = append(list, s.Children(cur.Path)...)
 	}
-	files := make([]versions.FileChange, len(list))
-	for i, f := range list {
-		files[i] = versions.FileChange{ID: f.ID, OldPath: f.Path, OldHash: f.Hash}
+	var files, attached []versions.FileChange
+	for _, f := range list {
+		files = append(files, versions.FileChange{ID: f.ID, OldPath: f.Path, OldHash: f.Hash})
+		if withFiles {
+			for _, a := range s.Versions.Attachments(f.ID) {
+				attached = append(attached, removal(a))
+			}
+		}
 	}
+	files = append(files, attached...)
 	return s.commit(ctx, by, message, "Gelöscht: „"+cur.Path+"“", 0, files)
 }
 
@@ -690,11 +815,18 @@ func (s *Service) Revert(ctx context.Context, by Author, nr int, message string)
 	}
 	leaving := map[string]bool{}
 	for _, f := range files {
-		leaving[pages.Key(f.OldPath)] = true
+		leaving[fmt.Sprint(f.Owner, "/", pages.Key(f.OldPath))] = true
 	}
 	for _, f := range files {
-		if other, taken := s.Versions.Find(f.NewPath); f.NewPath != "" && taken && other.ID != f.ID && !leaving[pages.Key(f.NewPath)] {
-			return versions.Change{}, UserError("Das geht nicht mehr: Unter dem Namen „" + f.NewPath + "“ gibt es inzwischen eine andere Seite.")
+		if f.NewPath == "" || leaving[fmt.Sprint(f.Owner, "/", pages.Key(f.NewPath))] {
+			continue
+		}
+		other, taken := s.Versions.Find(f.NewPath)
+		if f.Owner != 0 {
+			other, taken = s.Versions.FindAttachment(f.Owner, f.NewPath)
+		}
+		if taken && other.ID != f.ID {
+			return versions.Change{}, UserError("Das geht nicht mehr: Der Name „" + f.NewPath + "“ ist inzwischen anders vergeben.")
 		}
 	}
 	return s.commit(ctx, by, message, fmt.Sprintf("Änderung %d zurückgenommen: %s", nr, target.Message), nr, files)
@@ -710,7 +842,7 @@ func (s *Service) undo(f versions.FileChange) (*versions.FileChange, error) {
 		if exists {
 			return nil, nil
 		}
-		return &versions.FileChange{ID: f.ID, NewPath: f.OldPath, NewHash: f.OldHash}, nil
+		return &versions.FileChange{ID: f.ID, Owner: f.Owner, Size: s.size(f.ID, f.OldHash), NewPath: f.OldPath, NewHash: f.OldHash}, nil
 	case f.OldPath == "": // war eine neue Seite
 		if !exists {
 			return nil, nil
@@ -718,11 +850,11 @@ func (s *Service) undo(f versions.FileChange) (*versions.FileChange, error) {
 		if cur.Path != f.NewPath || cur.Hash != f.NewHash {
 			return nil, later(cur.Path)
 		}
-		return &versions.FileChange{ID: f.ID, OldPath: cur.Path, OldHash: cur.Hash}, nil
+		return &versions.FileChange{ID: f.ID, Owner: f.Owner, OldPath: cur.Path, OldHash: cur.Hash}, nil
 	case !exists:
 		return nil, later(f.NewPath)
 	}
-	out := versions.FileChange{ID: f.ID, OldPath: cur.Path, OldHash: cur.Hash, NewPath: cur.Path, NewHash: f.OldHash}
+	out := versions.FileChange{ID: f.ID, Owner: f.Owner, OldPath: cur.Path, OldHash: cur.Hash, NewPath: cur.Path, NewHash: f.OldHash}
 	if f.OldPath != f.NewPath {
 		switch cur.Path {
 		case f.NewPath:
@@ -732,7 +864,15 @@ func (s *Service) undo(f versions.FileChange) (*versions.FileChange, error) {
 			return nil, later(cur.Path)
 		}
 	}
-	if cur.Hash != f.NewHash {
+	switch {
+	case f.OldHash == f.NewHash: // nur umbenannt
+		out.NewHash = cur.Hash
+	case cur.Hash == f.NewHash:
+	case f.Owner != 0: // Anhänge lassen sich nicht zusammenführen
+		if cur.Hash != f.OldHash {
+			return nil, later(cur.Path)
+		}
+	default:
 		var texts [3]string
 		for i, h := range []string{f.NewHash, cur.Hash, f.OldHash} {
 			raw, err := s.Versions.Get(h)
@@ -751,6 +891,9 @@ func (s *Service) undo(f versions.FileChange) (*versions.FileChange, error) {
 		}
 		out.NewHash = hash
 	}
+	if f.Owner != 0 {
+		out.Size = s.size(f.ID, out.NewHash)
+	}
 	if out.NewPath == out.OldPath && out.NewHash == out.OldHash {
 		return nil, nil
 	}
@@ -764,7 +907,9 @@ type Deviation struct {
 	ID   int64 // 0 bei einer neuen Datei
 	Old  string
 	New  string
-	rel  string
+	File bool  // ein Anhang, Path enthält dann auch dessen Namen
+	Size int64 // Größe der neuen Fassung
+	disk diskFile
 }
 
 // Deviations liefert alle Dateien, die außerhalb des Wikis geändert wurden.
@@ -773,20 +918,34 @@ func (s *Service) Deviations() []Deviation { return *s.deviations.Load() }
 func (s *Service) findDeviations() {
 	var out []Deviation
 	seen := map[string]bool{}
-	for _, f := range s.Versions.Files() {
-		key := pages.Key(f.Path)
-		seen[key] = true
-		disk, ok := s.copy.files[key]
-		switch {
-		case !ok:
-			out = append(out, Deviation{Kind: "gelöscht", Path: f.Path, ID: f.ID, Old: f.Hash})
-		case disk.hash != f.Hash:
-			out = append(out, Deviation{Kind: "geändert", Path: f.Path, ID: f.ID, Old: f.Hash, New: disk.hash, rel: disk.rel})
+	for _, list := range [][]versions.File{s.Versions.Files(), s.Versions.AllAttachments()} {
+		for _, f := range list {
+			rel := place(s.Versions, f)
+			if rel == "" {
+				continue
+			}
+			key := pages.Key(rel)
+			seen[key] = true
+			disk, ok := s.copy.files[key]
+			d := Deviation{Kind: "geändert", Path: strings.TrimSuffix(rel, ".md"), ID: f.ID, Old: f.Hash, New: disk.hash, Size: disk.size, disk: disk}
+			if f.Owner != 0 {
+				d.File, d.Path = true, rel
+			}
+			if !ok {
+				d.Kind = "gelöscht"
+				out = append(out, d)
+			} else if disk.hash != f.Hash {
+				out = append(out, d)
+			}
 		}
 	}
 	for key, disk := range s.copy.files {
 		if !seen[key] {
-			out = append(out, Deviation{Kind: "neu", Path: disk.path, New: disk.hash, rel: disk.rel})
+			d := Deviation{Kind: "neu", Path: disk.path, New: disk.hash, Size: disk.size, disk: disk}
+			if disk.name != "" {
+				d.File, d.Path = true, disk.rel
+			}
+			out = append(out, d)
 		}
 	}
 	slices.SortFunc(out, func(a, b Deviation) int { return strings.Compare(a.Path, b.Path) })
@@ -795,10 +954,10 @@ func (s *Service) findDeviations() {
 
 // DiskText liest die abweichende Datei.
 func (s *Service) DiskText(d Deviation) (string, error) {
-	if d.rel == "" {
+	if d.disk.rel == "" || d.File {
 		return "", nil
 	}
-	raw, err := os.ReadFile(s.copy.full(d.rel))
+	raw, err := os.ReadFile(s.copy.full(d.disk.rel))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
@@ -808,7 +967,7 @@ func (s *Service) DiskText(d Deviation) (string, error) {
 // selected sucht die gewählten Abweichungen. Haben sie sich seit der Anzeige
 // verändert, wird nichts getan.
 func (s *Service) selected(choice []string) ([]Deviation, error) {
-	if err := s.copy.scan(); err != nil {
+	if err := s.copy.scan(s.Versions); err != nil {
 		return nil, err
 	}
 	s.findDeviations()
@@ -836,13 +995,51 @@ func (d Deviation) Token() string {
 	return versions.Hash([]byte(d.Path + "\x00" + d.Old + "\x00" + d.New))[:32]
 }
 
-// Adopt übernimmt Abweichungen als neue Version.
+// Adopt übernimmt Abweichungen als neue Version. Anhänge folgen in einer
+// eigenen Änderung, weil ihre Seite vielleicht erst in der ersten entsteht.
 func (s *Service) Adopt(ctx context.Context, by Author, choice []string, message string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list, err := s.selected(choice)
+	all, err := s.selected(choice)
 	if err != nil {
 		return err
+	}
+	fresh := map[string]bool{}
+	for _, d := range all {
+		if !d.File && d.Kind == "neu" {
+			fresh[pages.Key(d.Path)] = true
+		}
+	}
+	for _, d := range all {
+		if _, ok := s.Versions.Find(d.disk.path); d.File && d.Kind == "neu" && !ok && !fresh[pages.Key(d.disk.path)] {
+			return UserError("Zum Anhang „" + d.Path + "“ gibt es keine Seite. Lege zuerst die Seite „" + d.disk.path + "“ an oder verwirf die Datei.")
+		}
+	}
+	for _, attached := range []bool{false, true} {
+		var list []Deviation
+		for _, d := range all {
+			if d.File == attached {
+				list = append(list, d)
+			}
+		}
+		if len(list) == 0 {
+			continue
+		}
+		files, err := s.adoption(list)
+		if err != nil {
+			return err
+		}
+		if _, err := s.commit(ctx, by, message, "Außerhalb des Wikis geändert", 0, files); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) adoption(list []Deviation) ([]versions.FileChange, error) {
+	owner := func(d Deviation) int64 {
+		f, _ := s.Versions.File(d.ID)
+		return f.Owner
 	}
 	// Eine verschwundene und eine neue Datei mit gleichem Inhalt: umbenannt.
 	gone := map[string][]Deviation{}
@@ -860,32 +1057,30 @@ func (s *Service) Adopt(ctx context.Context, by Author, choice []string, message
 		if d.Kind == "gelöscht" {
 			continue
 		}
-		raw, err := os.ReadFile(s.copy.full(d.rel))
+		f, err := s.fromDisk(d.disk)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if versions.Hash(raw) != d.New {
-			return UserError("Die Dateien haben sich inzwischen geändert. Bitte sieh sie dir noch einmal an.")
+		if f.NewHash != d.New {
+			return nil, UserError("Die Dateien haben sich inzwischen geändert. Bitte sieh sie dir noch einmal an.")
 		}
-		if _, err := s.Versions.Put(raw); err != nil {
-			return err
-		}
-		f := versions.FileChange{ID: d.ID, OldHash: d.Old, NewPath: d.Path, NewHash: d.New}
 		if d.Kind == "geändert" {
-			f.OldPath = d.Path
-		} else if from := gone[d.New]; len(from) == 1 && fresh[d.New] == 1 {
-			f.ID, f.OldPath, f.OldHash = from[0].ID, from[0].Path, from[0].Old
+			cur, _ := s.Versions.File(d.ID)
+			f.ID, f.OldPath, f.OldHash, f.NewPath = d.ID, cur.Path, cur.Hash, cur.Path
+		} else if from := gone[d.New]; len(from) == 1 && fresh[d.New] == 1 && owner(from[0]) == f.Owner {
+			cur, _ := s.Versions.File(from[0].ID)
+			f.ID, f.OldPath, f.OldHash = cur.ID, cur.Path, cur.Hash
 			renamed[f.ID] = true
 		}
 		files = append(files, f)
 	}
 	for _, d := range list {
 		if d.Kind == "gelöscht" && !renamed[d.ID] {
-			files = append(files, versions.FileChange{ID: d.ID, OldPath: d.Path, OldHash: d.Old})
+			cur, _ := s.Versions.File(d.ID)
+			files = append(files, removal(cur))
 		}
 	}
-	_, err = s.commit(ctx, by, message, "Außerhalb des Wikis geändert", 0, files)
-	return err
+	return files, nil
 }
 
 // Discard stellt den Stand des Versionsspeichers wieder her. Die
@@ -899,14 +1094,14 @@ func (s *Service) Discard(choice []string) error {
 	}
 	stamp := time.Now().In(s.cfg.Location()).Format("2006-01-02_150405.000")
 	for _, d := range list {
-		if d.rel != "" {
-			if err := s.copy.discard(d.rel, stamp); err != nil {
+		if d.disk.rel != "" {
+			if err := s.copy.discard(d.disk.rel, stamp); err != nil {
 				return err
 			}
-			delete(s.copy.files, pages.Key(d.Path))
+			delete(s.copy.files, pages.Key(d.disk.rel))
 		}
 		if d.ID != 0 {
-			if err := s.copy.settle(s.Versions, d.ID, nil, nil); err != nil {
+			if err := s.copy.settle(s.Versions, d.ID, nil, nil, nil); err != nil {
 				return err
 			}
 		}

@@ -1,5 +1,5 @@
 {{define "oben"}}<!doctype html>
-<html lang="de"{{with .Theme}} data-design="{{.}}"{{end}}{{if .SidebarOff}} data-leiste="zu"{{end}}>
+<html lang="de"{{with .Theme}} data-design="{{.}}"{{end}}{{if .SidebarOff}} data-leiste="zu"{{end}}{{if .ContentsOff}} data-verzeichnis="zu"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +24,7 @@
 {{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Mein Konto{{with .Who.Requests}}, offene Rechteanfragen: {{.}}{{end}}" title="{{.Who.Name}}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"/></svg>{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>
 {{else}}<a class="anmelden" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">Anmelden</a>{{end}}
 <div id="w-menue" class="platz"><nav hidden>
-{{with .Actions}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
+{{with .Actions}}{{with .Files}}<a href="{{.}}">Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
 {{if .Who.ID}}<a href="/-/konto" data-gruppe>Mein Konto</a>{{if .Who.CanWrite}}<a href="/-/entwuerfe">Meine Entwürfe</a>{{end}}{{if .Who.Admin}}<a href="/-/benutzer">Verwaltung</a>{{end}}<a href="/-/abmelden" data-senden>Abmelden</a>{{end}}
 </nav></div>
 </header>

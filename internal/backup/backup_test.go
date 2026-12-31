@@ -63,6 +63,17 @@ func (e *env) save(path, text string) {
 	}
 }
 
+func (e *env) attach(page, content string) {
+	e.t.Helper()
+	hash, size, err := e.wiki.Store(strings.NewReader(content))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := e.wiki.Attach(ctx, wiki.Author{ID: 1, Upload: true}, page, []wiki.Upload{{Name: "a.bin", Hash: hash, Size: size}}, "", true); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) run() Info {
 	e.t.Helper()
 	info, err := e.backup.Run(ctx)
@@ -86,6 +97,7 @@ func TestBackupAndRestore(t *testing.T) {
 	e.save("Seite", "eins\tmit \\ und\nUmlauten äöü")
 	e.save("Seite", "zwei")
 	e.save("Ordner/Weg", "bald gelöscht")
+	e.attach("Seite", "alt")
 	if err := e.users.SaveDraft(ctx, 1, accounts.Draft{PageID: 1, Path: "Seite", Base: 2, Text: "Entwurf\t\\.\n\r\\N"}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +111,7 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	good := e.run()
-	if good.Changes != 3 || good.Users() != 2 {
+	if good.Changes != 4 || good.Users() != 2 {
 		t.Fatal(good)
 	}
 
@@ -109,8 +121,9 @@ func TestBackupAndRestore(t *testing.T) {
 	}
 	e.user("cora")
 	e.save("Seite", "kaputt")
+	e.attach("Seite", "kaputt")
 	f, _ := e.wiki.Versions.Find("Ordner/Weg")
-	if _, err := e.wiki.Delete(ctx, wiki.Author{ID: 1, System: true}, f.ID, "", true); err != nil {
+	if _, err := e.wiki.Delete(ctx, wiki.Author{ID: 1, System: true}, f.ID, "", true, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(e.data, "wiki.yaml"), []byte("name: Neu\n"), 0o600); err != nil {
@@ -132,6 +145,9 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.start()
+	if raw, err := os.ReadFile(filepath.Join(e.data, "seiten", "Seite.dateien", "a.bin")); err != nil || string(raw) != "alt" {
+		t.Error("Anhang nicht zurückgespielt:", string(raw), err)
+	}
 
 	page, err := e.db.Page(ctx, "seite")
 	if err != nil || !strings.Contains(page.HTML, "zwei") {
@@ -145,7 +161,7 @@ func TestBackupAndRestore(t *testing.T) {
 	if d := e.wiki.Deviations(); len(d) != 0 {
 		t.Error(d)
 	}
-	if n, err := e.wiki.Versions.Verify(); err != nil || n != 3 {
+	if n, err := e.wiki.Versions.Verify(); err != nil || n != 4 {
 		t.Error(n, err)
 	}
 	if _, err := e.users.Login(ctx, "bob@example.com", "geheim-bob", "::1", false); err != nil {
@@ -171,7 +187,7 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Error("bisherige Konten nicht aufgehoben")
 	}
 	e.save("Seite", "drei")
-	if info := e.run(); info.Changes != 4 {
+	if info := e.run(); info.Changes != 5 {
 		t.Error(info)
 	}
 }

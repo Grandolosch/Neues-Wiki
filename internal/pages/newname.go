@@ -44,10 +44,34 @@ func Sanitize(input string) (string, error) {
 		return "", errors.New("dieser Name ist für die Systemseiten reserviert")
 	case Key(path) == "favicon.ico":
 		return "", errors.New("dieser Name ist reserviert")
+	case InFiles(path):
+		return "", errors.New("die Endung " + FilesSuffix + " ist für Anhänge reserviert")
 	case len(path) > 800:
 		return "", errors.New("der Name ist zu lang")
 	}
 	return path, nil
+}
+
+// FilesSuffix beendet den Namen der Ordner, in denen neben den
+// Markdown-Dateien die Anhänge liegen.
+const FilesSuffix = ".dateien"
+
+// InFiles meldet, ob ein Pfad in einem Ordner mit Anhängen läge.
+func InFiles(path string) bool {
+	return strings.Contains(strings.ToLower(path)+"/", FilesSuffix+"/")
+}
+
+// SanitizeFile macht aus einer Eingabe den Namen eines Anhangs.
+func SanitizeFile(input string) (string, error) {
+	name, err := Sanitize("x/" + strings.ReplaceAll(input, "/", " "))
+	if err != nil {
+		return "", err
+	}
+	name, ok := strings.CutPrefix(name, "x/")
+	if name = strings.TrimRight(name, ". "); !ok || name == "" {
+		return "", errors.New("bitte einen Dateinamen eingeben")
+	}
+	return name, nil
 }
 
 func reserved(name string) bool {

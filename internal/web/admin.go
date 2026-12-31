@@ -210,6 +210,9 @@ func (s *Server) userEdits(w http.ResponseWriter, r *http.Request) {
 	for i := range items {
 		it := &items[i]
 		it.File = s.item(it.File.FileChange)
+		if it.File.Owner != 0 {
+			continue
+		}
 		if it.Rows, err = s.diff(it.File.OldHash, it.File.NewHash); err != nil {
 			s.fail(w, r, err)
 			return
@@ -245,13 +248,14 @@ func (s *Server) permissions(w http.ResponseWriter, r *http.Request) {
 		on := func(name string) bool { return r.PostFormValue(name) != "" }
 		read, err1 := strconv.Atoi(r.PostFormValue("lesen"))
 		write, err2 := strconv.Atoi(r.PostFormValue("schreiben"))
+		upload, err3 := strconv.Atoi(r.PostFormValue("hochladen"))
 		set = accounts.Settings{
-			Read: accounts.Level(read), Write: accounts.Level(write), Registration: on("registrierung"), Confirm: on("bestaetigen"),
+			Read: accounts.Level(read), Write: accounts.Level(write), Upload: accounts.Level(upload), Registration: on("registrierung"), Confirm: on("bestaetigen"),
 			AutoApprove: on("sofort"), MailNew: on("mail_neu"), MailRequest: on("mail_anfrage"), MailApproved: on("mail_freigabe"),
 			Recipients: strings.FieldsFunc(r.PostFormValue("empfaenger"), func(c rune) bool { return strings.ContainsRune(" ,;\r\n\t", c) }),
 		}
-		err := error(accounts.Problem("Bitte wähle beide Stufen aus."))
-		if err1 == nil && err2 == nil {
+		err := error(accounts.Problem("Bitte wähle alle drei Stufen aus."))
+		if err1 == nil && err2 == nil && err3 == nil {
 			err = s.users.SetSettings(r.Context(), set)
 		}
 		if err == nil {

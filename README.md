@@ -1,6 +1,6 @@
 # Neues Wiki
 
-Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)** und **Etappe 3 (Konten und Sicherung)**.
+Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)** und **Etappe 4 (Editor und Anhänge)**.
 
 ## Starten
 
@@ -29,6 +29,7 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 2. Den neuen Code holen: das Paket über den alten Ordner entpacken oder `git pull`.
 3. Fehlt danach etwas in `daten`, die Kopie zurücklegen. Das kann nur beim Wechsel von Etappe 1 mit `git pull` passieren.
 4. `docker compose up -d --build` ausführen.
+5. Vorhandene Seiten bleiben, wie sie sind. Die neue Hilfeseite „Formatierung“ bekommst du, indem du alles aus `beispiele/seiten/_wiki`, das mit `Formatierung` beginnt, nach `daten/seiten/_wiki` kopierst und im Wiki links unter „Außerhalb geändert“ übernimmst.
 
 ## Der Ordner `daten`
 
@@ -36,13 +37,16 @@ Hier liegen Seiten, Versionen und Einstellungen. Konten, Rechte und Entwürfe st
 
 | Teil | Inhalt |
 | --- | --- |
-| `wiki.yaml` | Einstellungen: Name, Startseite, Seitenarten, Menü, Änderungsnachricht |
-| `seiten` | der aktuelle Stand als lesbare Markdown-Dateien |
+| `wiki.yaml` | Einstellungen: Name, Startseite, Seitenarten, Menü, Änderungsnachricht, größter Anhang |
+| `seiten` | der aktuelle Stand als lesbare Markdown-Dateien. Anhänge liegen daneben im Ordner `Seitenname.dateien` |
 | `versionen` | der Versionsspeicher, maßgeblich für alle Inhalte. Bitte nicht von Hand ändern |
+| `vorschaubilder` | verkleinerte Bilder, entstehen bei Bedarf neu |
 | `papierkorb` | Dateien, die beim Abgleich verworfen wurden |
 | `vorher-…` | der Stand vor dem Zurückspielen einer Sicherung |
 
 Beim ersten Start mit einem leeren Ordner legt das Wiki Beispielseiten an. Liegen schon Dateien in `seiten`, übernimmt es diese als erste Version.
+
+Jeder Anhang liegt zweimal auf der Festplatte, einmal in `seiten` und einmal im Versionsspeicher. Auch gelöschte und ersetzte Fassungen bleiben erhalten.
 
 Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach einigen Sekunden links als „Außerhalb geändert“ und kann es dort als neue Version übernehmen oder verwerfen. Das Wiki überschreibt solche Dateien nie von selbst.
 
@@ -50,12 +54,27 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 
 - Seiten lesen, mit Wiki-Links, roten Links auf fehlende Seiten und Inhaltsverzeichnis
 - Seiten anlegen, bearbeiten mit Vorschau, umbenennen mit Anpassung der Links, löschen
+- Editor mit Werkzeugleiste, farbiger Darstellung, Suchen und Ersetzen, Tabellenhilfen und Auswahl von Seiten und Anhängen
+- Anhänge mit Versionen, Vorschaubildern und Umbenennen. Dateien lassen sich in den Text ziehen, Bilder direkt einfügen
+- Fußnoten, Einzelnachweise, Abkürzungen, farbige Blöcke, Spoiler, Formeln, Diagramme und Code in Farbe
+- Einbettungen: Infokasten, Bild mit Rahmen, Tabelle aus CSV, Video, Listen von Anhängen und Unterseiten
 - Entwürfe, die beim Schreiben von selbst gesichert werden
 - Warnung, wenn zwei Personen oder Fenster dieselbe Seite bearbeiten
 - Versionen ansehen, vergleichen, zurücknehmen, Herkunft jeder Zeile
 - helles und dunkles Design, Handy, Druck
 
-Tastenkürzel: `c` Seite erstellen, `e` bearbeiten, `[` Seitenleiste, Strg + S speichern, Strg + P Vorschau.
+Die Seite „Formatierung“ in einem neuen Wiki zeigt jede Schreibweise mit Ergebnis.
+
+Tastenkürzel: `c` Seite erstellen, `e` bearbeiten, `[` linke und `]` rechte Spalte. Im Editor gelten, am Mac mit ⌘ statt Strg:
+
+| Kürzel | Wirkung |
+| --- | --- |
+| Strg + S, Strg + P | speichern, Vorschau |
+| Strg + F, Strg + G | suchen, nächster Treffer |
+| Strg + B, Strg + I, Strg + Umschalt + S | fett, kursiv, durchgestrichen |
+| Strg + K | Link |
+| Strg + J | Tabelle einfügen oder ordnen |
+| Tab in einer Tabelle | nächste Zelle |
 
 ## Konten und Rechte
 
@@ -63,10 +82,10 @@ Tastenkürzel: `c` Seite erstellen, `e` bearbeiten, `[` Seitenleiste, Strg + S s
 | --- | --- |
 | Besucher | lesen |
 | Registriert | Bearbeitungsrechte anfordern |
-| Freigegeben | Seiten anlegen und bearbeiten, Änderungen zurücknehmen |
+| Freigegeben | Seiten anlegen und bearbeiten, Anhänge hochladen, Änderungen zurücknehmen |
 | Admin | umbenennen, löschen, Systemseiten bearbeiten, Benutzer und Einstellungen verwalten |
 
-Admins finden im Menü oben rechts die Verwaltung. Dort lässt sich auch einstellen, wer lesen darf, ob sich jeder registrieren kann und ob neue Konten sofort freigegeben sind.
+Admins finden im Menü oben rechts die Verwaltung. Dort lässt sich auch einstellen, wer lesen und wer Anhänge hochladen darf, ob sich jeder registrieren kann und ob neue Konten sofort freigegeben sind.
 
 E-Mails verschickt das Wiki erst, wenn unter „Verwaltung“ und „E-Mail“ ein Postausgang eingetragen ist. Ohne ihn funktioniert alles bis auf „Passwort vergessen“, das Bestätigen von Adressen und die Benachrichtigungen.
 
@@ -74,7 +93,7 @@ Das Wiki ist voreingestellt nur auf dem eigenen Rechner erreichbar. Im Netz geh�
 
 ## Sicherung
 
-Jede Nacht um 3 Uhr sichert das Wiki Versionen, Einstellungen, Konten und Entwürfe in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
+Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Konten und Entwürfe in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
 
 Der Ordner liegt auf derselben Festplatte wie das Wiki. **Kopiere ihn deshalb regelmäßig auf einen anderen Datenträger** oder trage dessen Pfad in `.env` als `WIKI_SICHERUNGEN` ein. Kopiere immer den ganzen Ordner, denn alle Sicherungen teilen sich `inhalte`. Er enthält Adressen, Prüfwerte der Passwörter und das Passwort des Postausgangs und gehört nicht in fremde Hände.
 
@@ -111,7 +130,7 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 Mit Go und Node auf dem Rechner:
 
 ```
-cd frontend && npm ci && npm run build && cd ..
+cd frontend && npm ci && npm run build && npm test && cd ..
 docker run -d --name testdb -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:18-alpine
 WIKI_TESTDATENBANK=postgres://postgres:test@127.0.0.1:55432/postgres go test ./...
 ```
@@ -124,11 +143,13 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 
 | Messwert | Ziel | Ergebnis |
 | --- | --- | --- |
-| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 1,4 ms, angemeldet 1,7 ms |
+| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 0,9 ms |
 | Text sichtbar, erster Besuch | unter 400 ms | 44 ms |
-| Text sichtbar, viermal langsamerer Prozessor | – | 128 ms |
-| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 72 KB |
+| Text sichtbar, viermal langsamerer Prozessor | – | 136 ms |
+| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 71 KB |
+| zusätzlich beim ersten Öffnen des Editors | – | 204 KB |
+| zusätzlich auf Seiten mit Formeln / Diagrammen | – | 76 KB / 175 KB und mehr |
 | Seite speichern | – | 28 ms |
 | Sichern und prüfen, erstes Mal / danach | – | 6 s / 1 s |
 
-Beim allerersten Einlesen brauchen 10.000 Seiten rund 20 Sekunden, jeder weitere Start unter einer Sekunde.
+Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start unter einer Sekunde.

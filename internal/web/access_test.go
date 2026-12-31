@@ -40,8 +40,8 @@ func TestEveryRouteChecksItsRight(t *testing.T) {
 		if path == assetPrefix || path == "/-/abmelden" {
 			continue
 		}
-		path = strings.NewReplacer("{path...}", "Ada", "{nr}", "1", "{id}", "1").Replace(path)
-		first := map[need]int{open: 0, toRead: 0, signedIn: 1, toWrite: 2, adminOnly: 3}[rt.need]
+		path = strings.NewReplacer("{path...}", "Ada", "{nr}", "1", "{id}", "1", "{name}", "x").Replace(path)
+		first := map[need]int{open: 0, toRead: 0, signedIn: 1, toWrite: 2, toUpload: 2, adminOnly: 3}[rt.need]
 		for level, who := range roles {
 			s.who = who
 			if w := s.do(method, path, ""); denied(w) != (level < first) {
@@ -109,7 +109,7 @@ func TestRightsTable(t *testing.T) {
 		}},
 		{"Rechte setzen", 3, func() bool { return s.do("POST", "/-/api/benutzer/2", `{"field":"freigegeben","on":true}`).Code == 200 }},
 		{"Einstellungen ändern", 3, func() bool {
-			s.do("POST", "/-/berechtigungen", form("lesen", "0", "schreiben", "2", "registrierung", "ja", "sofort", "ja"))
+			s.do("POST", "/-/berechtigungen", form("lesen", "0", "schreiben", "2", "hochladen", "2", "registrierung", "ja", "sofort", "ja"))
 			return s.users.Settings().AutoApprove
 		}},
 	}
@@ -328,7 +328,7 @@ func TestAdminPages(t *testing.T) {
 	want(s.do("POST", "/-/api/benutzer/2", `{"field":"gruppe","group":1}`), `"group":1`)
 	want(s.do("POST", "/-/api/benutzer/2", `{"field":"gruppe","group":9}`), "gibt es nicht mehr")
 	want(s.do("GET", "/-/benutzer?sortierung=datum", ""), "Archiv", "Ohne Gruppe")
-	want(s.do("POST", "/-/berechtigungen", form("lesen", "0", "schreiben", "2", "bestaetigen", "ja")), "erst bestätigen")
+	want(s.do("POST", "/-/berechtigungen", form("lesen", "0", "schreiben", "2", "hochladen", "2", "bestaetigen", "ja")), "erst bestätigen")
 	want(s.do("POST", "/-/mail", form("server", "smtp.example.com", "anschluss", "0", "sicherheit", "tls", "absender", "a@example.com")), "ungültig")
 	s.do("POST", "/-/mail", form("server", "smtp.example.com", "anschluss", "587", "sicherheit", "starttls", "absender", "a@example.com", "benutzer", "a", "passwort", "streng-geheim"))
 	if w := s.do("GET", "/-/mail", ""); strings.Contains(w.Body.String(), "streng-geheim") || !strings.Contains(w.Body.String(), "Testmail an mich") {

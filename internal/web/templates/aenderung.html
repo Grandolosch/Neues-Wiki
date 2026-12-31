@@ -3,7 +3,7 @@
 <header class="titel"><h1>{{.Title}}</h1>
 <p class="zahl">{{$c.Message}}<br>{{template "wann" $c}}{{with $c.Reverts}}<br>Nimmt <a href="/-/aenderung/{{.}}">Änderung {{.}}</a> zurück{{end}}</p></header>
 {{range .Data.Files}}<section class="datei"><h2>{{template "betroffen" .}}</h2>
-{{if .Rows}}{{template "vergleich" .Rows}}{{else if eq .Action "umbenannt"}}<p>Der Text ist unverändert.</p>{{else}}<p>Der Text ist leer.</p>{{end}}</section>{{end}}
+{{if or .Old .New}}{{if .Old}}<div class="koepfe"><p>Vorher</p><p>Nachher</p></div>{{end}}<div class="fassungen">{{if .Old}}<div>{{template "fassung" .Old}}<a href="/-/fassung/{{.ID}}/{{.OldNr}}/{{.Old.Name}}">{{.Old.Name}}</a> <span class="wann">{{groesse .Old.Size}}</span></div>{{end}}<div>{{if .New}}{{template "fassung" .New}}<a href="/-/fassung/{{.ID}}/{{$c.Nr}}/{{.New.Name}}">{{.New.Name}}</a> <span class="wann">{{groesse .New.Size}}</span>{{else}}<p>Gelöscht</p>{{end}}</div></div>{{else if .Rows}}{{template "vergleich" .Rows}}{{else if eq .Action "umbenannt"}}<p>Der Text ist unverändert.</p>{{else}}<p>Der Text ist leer.</p>{{end}}</section>{{end}}
 {{template "blaettern" .}}
 {{if .Who.CanWrite}}<form method="post" class="formular zuruecknehmen">
 <h2>Zurücknehmen</h2>

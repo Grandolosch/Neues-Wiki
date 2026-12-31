@@ -6,6 +6,7 @@
 <label class="feld">Wer darf lesen?<select name="lesen"><option value="0"{{if eq $s.Read 0}} selected{{end}}>Alle</option><option value="1"{{if eq $s.Read 1}} selected{{end}}>Registrierte</option><option value="2"{{if eq $s.Read 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Read 3}} selected{{end}}>Nur Admins</option></select></label>
 <p class="hilfe">Seiten aus der Fußzeile, etwa Impressum und Datenschutz, bleiben für alle lesbar.</p>
 <label class="feld">Wer darf Seiten anlegen und bearbeiten?<select name="schreiben"><option value="2"{{if le $s.Write 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Write 3}} selected{{end}}>Nur Admins</option></select></label>
+<label class="feld">Wer darf Anhänge hochladen, ersetzen, umbenennen und löschen?<select name="hochladen"><option value="2"{{if le $s.Upload 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Upload 3}} selected{{end}}>Nur Admins</option></select></label>
 <h2>Registrierung</h2>
 <p class="haken"><label><input type="checkbox" name="registrierung" value="ja"{{if $s.Registration}} checked{{end}}> Neue Konten dürfen sich selbst registrieren</label>
 <label><input type="checkbox" name="sofort" value="ja"{{if $s.AutoApprove}} checked{{end}}> Neue Konten sind sofort freigegeben</label>

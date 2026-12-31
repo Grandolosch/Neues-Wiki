@@ -1,0 +1,17 @@
+{{template "oben" .}}
+<article class="weit">{{$d := .Data}}{{$path := .Path}}
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="{{seite .Path}}">{{if $d.Live}}Zur Seite{{else}}Die Seite gibt es noch nicht{{end}}</a></p></header>
+{{if $d.MayUpload}}<form method="post" enctype="multipart/form-data" class="formular ablage" data-hochladen>
+<label class="feld">Dateien auswählen oder hierher ziehen<input type="file" name="datei" multiple required></label>
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
+<p><label><input type="checkbox" name="ersetzen" value="ja" checked> Dateien mit gleichem Namen als neue Fassung ablegen</label></p>
+<p class="knoepfe"><button class="knopf">Hochladen</button><span class="hilfe" role="status">Höchstens {{$d.MaxMB}} MB je Datei</span></p>
+</form>{{end}}
+{{if $d.Files}}<ul class="anhaenge">{{range $d.Files}}<li>
+<a class="anhangsbild" href="/-/anhang/{{.ID}}" tabindex="-1" aria-hidden="true">{{symbol .File}}</a>
+<div><p><a href="/-/anhang/{{.ID}}">{{.Name}}</a></p>
+<p class="wann">{{groesse .Size}}{{if .Width}}, {{.Width}} × {{.Height}}{{end}}<br>{{zeit .Time}}, {{.Author}}{{with .Comment}}<br>{{.}}{{end}}</p>
+<p class="verweise">{{range .Refs}}<button type="button" class="klein-knopf" data-kopieren="{{.Text}}" hidden>{{.Label}} kopieren</button>{{end}}</p></div>
+</li>{{end}}</ul>{{else}}<p>Hier hängt noch keine Datei.</p>{{end}}
+</article>
+{{template "unten" .}}

@@ -6,6 +6,8 @@
 <p>Die Seite verschwindet aus dem Wiki. Ihre Versionen bleiben erhalten, das Löschen lässt sich zurücknehmen.</p>
 {{with .Data.Children}}<label><input type="checkbox" name="unterseiten" value="ja" checked> Auch {{len .}} {{if eq (len .) 1}}Seite{{else}}Seiten{{end}} in Unterordnern löschen</label>
 <ul>{{range $i, $f := .}}{{if lt $i 20}}<li><a href="{{seite $f.Path}}">{{$f.Path}}</a></li>{{end}}{{end}}</ul>{{if gt (len .) 20}}<p>und weitere</p>{{end}}{{end}}
+{{with .Data}}{{if or .Files .More}}<p><label><input type="checkbox" name="anhaenge" value="ja" checked> Auch die Anhänge löschen</label></p>
+<p class="hilfe">Angehängt {{if eq .Files 1}}ist eine Datei{{else}}sind {{.Files}} Dateien{{end}}{{if .More}}, dazu {{.More}} an Seiten in Unterordnern{{end}}. Ohne Häkchen bleiben sie erhalten und gehören zur Seite, sobald sie wieder angelegt wird.</p>{{end}}{{end}}
 {{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
 <p class="knoepfe"><button class="knopf gefahr">Löschen</button><a href="{{seite .Path}}">Abbrechen</a></p>
 </form>

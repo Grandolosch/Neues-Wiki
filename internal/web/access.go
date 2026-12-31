@@ -24,6 +24,7 @@ const (
 	toRead
 	signedIn
 	toWrite
+	toUpload
 	adminOnly
 )
 
@@ -79,6 +80,16 @@ func (s *Server) routes() []route {
 		{"GET /-/entwuerfe", toWrite, s.drafts},
 		{"POST /-/entwuerfe", toWrite, s.drafts},
 
+		{"GET /-/datei/{id}/{name}", open, s.file}, // prüft selbst, wie die Seiten
+		{"GET /-/fassung/{id}/{nr}/{name}", toRead, s.oldFile},
+		{"GET /-/anhaenge/{path...}", toRead, s.files},
+		{"GET /-/anhang/{id}", toRead, s.attachment},
+		{"GET /-/api/anhaenge/{path...}", toWrite, s.fileList},
+		{"GET /-/api/seiten", toWrite, s.pageList},
+		{"POST /-/anhaenge/{path...}", toUpload, s.upload},
+		{"POST /-/api/anhaenge/{path...}", toUpload, s.upload},
+		{"POST /-/anhang/{id}", toUpload, s.attachment},
+
 		{"GET /-/umbenennen/{path...}", adminOnly, s.rename},
 		{"POST /-/umbenennen/{path...}", adminOnly, s.rename},
 		{"GET /-/loeschen/{path...}", adminOnly, s.delete},
@@ -116,7 +127,7 @@ func (s *Server) Handler() http.Handler {
 				s.deny(w, r, rt.need)
 				return
 			}
-			if r.Method == http.MethodPost && !strings.HasPrefix(r.URL.Path, "/-/api/") {
+			if r.Method == http.MethodPost && rt.need != toUpload && !strings.HasPrefix(r.URL.Path, "/-/api/") {
 				r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 			}
 			rt.handle(w, r)
@@ -185,6 +196,8 @@ func (s *Server) allowed(r *http.Request, n need) bool {
 		return level >= accounts.Registered
 	case toWrite:
 		return level >= s.users.Settings().WriteLevel()
+	case toUpload:
+		return level >= s.users.Settings().UploadLevel()
 	}
 	return level >= accounts.Admin
 }
@@ -207,7 +220,7 @@ func (s *Server) alwaysReadable(path string) bool {
 
 func (s *Server) author(r *http.Request) wiki.Author {
 	a := session(r)
-	return wiki.Author{ID: a.ID, Name: a.Name, System: a.Level() >= accounts.Admin}
+	return wiki.Author{ID: a.ID, Name: a.Name, System: a.Level() >= accounts.Admin, Upload: s.allowed(r, toUpload)}
 }
 
 // deny erklärt, welches Recht fehlt. Genügt dafür eine Anmeldung, geht es
@@ -241,6 +254,8 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, n need) {
 		level = accounts.Registered
 	case toWrite:
 		level = set.WriteLevel()
+	case toUpload:
+		level = set.UploadLevel()
 	}
 	switch level {
 	case accounts.Registered:

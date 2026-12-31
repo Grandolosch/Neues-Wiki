@@ -27,6 +27,11 @@ aenderungsnachricht: freiwillig
 # Text, wenn niemand etwas einträgt. Möglich sind {aktion} und {seite}.
 standardnachricht: "{aktion}"
 
+# Größter erlaubter Anhang in MB.
+groesster_anhang_mb: 100
+# Mit true heißen Links [[Text|Seite]] statt [[Seite|Text]].
+links_text_zuerst: false
+
 # Eigene Einträge in der Seitenleiste: Seitenname oder Webadresse.
 menue:
   - titel: Formatierung
