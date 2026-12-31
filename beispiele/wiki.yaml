@@ -7,10 +7,12 @@ externe_links_neuer_tab: true
 
 # Die Seitenart ergibt sich aus dem Ordner unterhalb von daten/seiten.
 # Eine Art liegt auf der obersten Ebene (ordner: "").
+# sortierung: nachname ordnet „Tycho Brahe“ unter B ein, titel (Vorgabe) unter T.
 seitenarten:
   - name: Person
     mehrzahl: Personen
     ordner: ""
+    sortierung: nachname
   - name: Quelle
     mehrzahl: Quellen
     ordner: Quellen

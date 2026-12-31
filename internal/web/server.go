@@ -32,8 +32,6 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-const pageSize = 500
-
 const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-speculation-rules'; style-src 'self'; " +
 	"img-src 'self' https: data:; media-src 'self' https:; font-src 'self'; connect-src 'self'; " +
 	"frame-src https://www.youtube-nocookie.com; manifest-src 'self'; " +
@@ -41,19 +39,20 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-spe
 
 // Server beantwortet alle Anfragen des Wikis.
 type Server struct {
-	cfg    config.Config
-	wiki   *wiki.Service
-	users  *accounts.Service
-	mailer *mail.Mailer
-	backup *backup.Service
-	secure bool            // nur über HTTPS erreichbar
-	proxy  bool            // vor dem Wiki steht ein eigener Webserver
-	hosts  map[string]bool // unter diesen Namen antwortet das Wiki
-	loc    *time.Location
-	store  *store.Store
-	assets assets
-	tmpl   *template.Template
-	shell  string // Prüfsumme über Gerüst und Einstellungen
+	cfg       config.Config
+	wiki      *wiki.Service
+	users     *accounts.Service
+	mailer    *mail.Mailer
+	backup    *backup.Service
+	secure    bool            // nur über HTTPS erreichbar
+	proxy     bool            // vor dem Wiki steht ein eigener Webserver
+	hosts     map[string]bool // unter diesen Namen antwortet das Wiki
+	loc       *time.Location
+	store     *store.Store
+	assets    assets
+	tmpl      *template.Template
+	searching chan struct{} // begrenzt gleichzeitige Volltextsuchen
+	shell     string        // Prüfsumme über Gerüst und Einstellungen
 }
 
 // Options ist alles, was der Server braucht.
@@ -89,6 +88,7 @@ func New(o Options) (*Server, error) {
 		"groesse": markup.Size,
 		"symbol":  func(f markup.File) template.HTML { return template.HTML(f.Icon()) },                 //nolint:gosec // in markup entschärft
 		"bild":    func(f markup.File) template.HTML { return template.HTML(f.ImageTag("", "", 0, 0)) }, //nolint:gosec // in markup entschärft
+		"name":    pages.Base,
 		"plus":    func(a, b int) int { return a + b },
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
@@ -118,7 +118,8 @@ func New(o Options) (*Server, error) {
 	return &Server{
 		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, mailer: o.Mailer, backup: o.Backup,
 		secure: address.Scheme == "https", proxy: o.Proxy, hosts: allowed, loc: loc, assets: a, tmpl: tmpl,
-		shell: hex.EncodeToString(h.Sum(nil)[:6]),
+		searching: make(chan struct{}, 2),
+		shell:     hex.EncodeToString(h.Sum(nil)[:6]),
 	}, nil
 }
 
@@ -165,6 +166,10 @@ type view struct {
 	Headings    []tocItem
 	Actions     actions
 	Path        string
+	Backlinks   string // Verlinkungen auf diese Seite
+	Props       []propView
+	Linked      []linkGroup // verlinkte Seiten in der Seitenleiste
+	Search      string      // steht im Suchfeld
 	Who         viewer
 	Login       string    // Ziel nach dem Anmelden
 	AdminNav    []navItem // Reiter der Verwaltung
@@ -172,7 +177,6 @@ type view struct {
 	Problem     string
 	NoIndex     bool
 	Data        any // Inhalt der einzelnen Vorlagen
-	Entries     []store.Entry
 	Total       int
 	Prev, Next  string
 }
@@ -274,6 +278,7 @@ func (s *Server) newView(r *http.Request, title string) *view {
 		add(&v.AdminNav, "Benutzer", "/-/benutzer")
 		add(&v.AdminNav, "Rechteanfragen", "/-/anfragen")
 		add(&v.AdminNav, "Berechtigungen", "/-/berechtigungen")
+		add(&v.AdminNav, "Eigenschaften", "/-/eigenschaften")
 		add(&v.AdminNav, "E-Mail", "/-/mail")
 		add(&v.AdminNav, "Sicherungen", "/-/sicherungen")
 		add(&v.AdminNav, "Außerhalb geändert", "/-/abweichungen")
@@ -339,7 +344,19 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if f, ok := s.wiki.Versions.File(p.ID); ok {
 		last, _ = s.wiki.Versions.Change(f.Nr)
 	}
-	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%s%s"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.Who.key(), noticeKey(r))
+	// Eigenschaften und verlinkte Seiten kommen aus dem Überblick und können
+	// sich ändern, ohne dass die Seite selbst gespeichert wird.
+	if s.allowed(r, toRead) {
+		v.Linked = s.linked(p.Path, session(r).Display.Merge, maxLinked)
+		if !pages.IsSystem(p.Path) {
+			v.Backlinks = "/-/verweise" + pages.URL(p.Path)
+		}
+	}
+	if known := s.wiki.Catalog().Page(p.ID); known != nil {
+		v.Props = s.propViews(r, known.Kind, known.Props)
+	}
+	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v", v.Linked, v.Props))
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%s%s-%x"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.Who.key(), noticeKey(r), around[:6])
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")
@@ -383,60 +400,12 @@ func etagMatches(header, etag string) bool {
 	return false
 }
 
-// missing zeigt für einen Ordner dessen Inhalt und sonst den Hinweis auf
-// eine fehlende Seite.
-func (s *Server) missing(w http.ResponseWriter, r *http.Request, path string) {
-	v := s.newView(r, pages.Base(path))
-	page := pageNumber(r)
-	entries, total, err := s.store.List(r.Context(), pages.Key(path), nil, pageSize, (page-1)*pageSize)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if total == 0 {
-		s.notFound(w, r, path)
-		return
-	}
-	v.paginate(entries, total, page)
-	s.render(w, r, http.StatusOK, "liste.html", v)
-}
-
-func (s *Server) listKind(w http.ResponseWriter, r *http.Request) {
-	nr, err := strconv.Atoi(r.PathValue("nr"))
-	if err != nil || nr < 1 || nr > len(s.cfg.Kinds) {
-		s.notFound(w, r, "")
-		return
-	}
-	kind := s.cfg.Kinds[nr-1]
-	// Seiten anderer Arten können in Unterordnern dieser Art liegen.
-	exclude := []string{pages.SystemFolder}
-	for _, k := range s.cfg.Kinds {
-		if len(k.Folder) > len(kind.Folder) {
-			exclude = append(exclude, pages.Key(k.Folder))
-		}
-	}
-	page := pageNumber(r)
-	entries, total, err := s.store.List(r.Context(), pages.Key(kind.Folder), exclude, pageSize, (page-1)*pageSize)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	v := s.newView(r, kind.Plural)
-	v.paginate(entries, total, page)
-	s.render(w, r, http.StatusOK, "liste.html", v)
-}
-
 func pageNumber(r *http.Request) int {
 	n, err := strconv.Atoi(r.URL.Query().Get("blatt"))
 	if err != nil || n < 1 || n > 1_000_000 {
 		return 1
 	}
 	return n
-}
-
-func (v *view) paginate(entries []store.Entry, total, page int) {
-	v.Entries = entries
-	v.paginateBy(total, page, pageSize)
 }
 
 func (v *view) paginateBy(total, page, size int) {
@@ -451,10 +420,12 @@ func (v *view) paginateBy(total, page, size int) {
 
 // missingPage erklärt, warum es eine Seite nicht gibt.
 type missingPage struct {
-	CreateURL string
-	FilesURL  string           // Anhänge, die ohne die Seite noch da sind
-	Gone      *versions.Change // letzte Änderung an der früheren Seite
-	NewPath   string           // leer, wenn sie gelöscht wurde
+	CreateURL  string
+	Backlinks  string // Seiten, die schon darauf verweisen
+	References int
+	FilesURL   string           // Anhänge, die ohne die Seite noch da sind
+	Gone       *versions.Change // letzte Änderung an der früheren Seite
+	NewPath    string           // leer, wenn sie gelöscht wurde
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
@@ -471,6 +442,10 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request, path string) {
 		}
 		if s.allowed(r, toRead) && len(s.wiki.Attachments(path)) > 0 {
 			m.FilesURL = "/-/anhaenge" + pages.URL(path)
+		}
+		if s.allowed(r, toRead) {
+			m.References = len(s.wiki.Catalog().References(path))
+			m.Backlinks = "/-/verweise" + pages.URL(path)
 		}
 		if id, ok := s.wiki.Versions.FindDeleted(path); ok {
 			if h := s.wiki.Versions.History(id); len(h) > 0 {

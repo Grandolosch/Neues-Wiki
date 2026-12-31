@@ -96,5 +96,10 @@ export function enhanceTable(box: HTMLElement) {
       })
     })
   }
+  // Ein Sprung zu einer Fundstelle führt auf das richtige Blatt.
+  const target = location.hash.startsWith('#verweis-') ? document.getElementById(location.hash.slice(1)) : null
+  const found = all.findIndex((r) => r.row.contains(target))
+  if (size && target && found >= 0) page = Math.floor(found / size)
   show()
+  if (found >= 0) target?.scrollIntoView({ block: 'center' })
 }

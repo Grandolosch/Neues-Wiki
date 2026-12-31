@@ -14,6 +14,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
+	"github.com/Grandolosch/Neues-Wiki/internal/properties"
 	"github.com/Grandolosch/Neues-Wiki/internal/textdiff"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
@@ -99,17 +100,49 @@ type editorData struct {
 	LabelFirst  bool       `json:"labelFirst"` // [[Text|Seite]]
 	MaxMB       int64      `json:"maxMB"`
 	Nonce       string     `json:"nonce"` // erlaubt dem Schreibfeld eigene Formatangaben
+	Head        headData   `json:"head"`
+	Categories  []string   `json:"categories"`  // bietet das Formular bei dieser Seitenart an
+	AddCategory bool       `json:"addCategory"` // darf neue Kategorien anlegen
+}
+
+// headData sind die Eigenschaften am Anfang eines Textes. Lassen sie sich
+// nicht als Formular zeigen, bleiben sie im Text stehen.
+type headData struct {
+	Props   []properties.Property `json:"props"`
+	Head    string                `json:"head"` // wie im Text, mit den Zeilen ---
+	Problem string                `json:"problem"`
+}
+
+func readHead(text string) headData {
+	head, _ := properties.Split(text)
+	list, err := properties.Read(head)
+	switch {
+	case err != nil:
+		return headData{Problem: "Das Formular ist ausgeblendet, denn die Angaben am Anfang des Textes stimmen nicht: " + err.Error() + "."}
+	case !properties.Plain(head):
+		return headData{Problem: "Das Formular ist ausgeblendet, weil die Angaben am Anfang des Textes Anmerkungen enthalten. Ändere sie direkt im Text."}
+	}
+	for i := range list {
+		if list[i].Values == nil {
+			list[i].Values = []string{}
+		}
+	}
+	if list == nil {
+		list = []properties.Property{}
+	}
+	return headData{Props: list, Head: head}
 }
 
 // draftData ist ein Entwurf, der beim Öffnen zur Wahl steht.
 type draftData struct {
-	ID     int64  `json:"id"`
-	Base   int    `json:"base"`
-	Text   string `json:"text"`
-	Cursor int    `json:"cursor"`
-	Time   string `json:"time"`
-	Stale  bool   `json:"stale"` // die Seite hat sich seitdem geändert
-	Diff   string `json:"diff"`
+	ID     int64    `json:"id"`
+	Base   int      `json:"base"`
+	Text   string   `json:"text"`
+	Cursor int      `json:"cursor"`
+	Time   string   `json:"time"`
+	Stale  bool     `json:"stale"` // die Seite hat sich seitdem geändert
+	Diff   string   `json:"diff"`
+	Head   headData `json:"head"`
 }
 
 // draft sucht den eigenen Entwurf zu einer Seite. exists sagt, ob es sie
@@ -137,7 +170,7 @@ func (s *Server) draft(r *http.Request, path string, id int64, nr int, exists bo
 	diff, err := s.diffHTML(saved, d.Text)
 	return &draftData{
 		ID: d.PageID, Base: d.Base, Text: d.Text, Cursor: d.Cursor, Time: d.Changed.In(s.loc).Format("02.01.2006, 15:04"),
-		Stale: exists != (d.PageID != 0) || exists && d.Base != nr, Diff: diff,
+		Stale: exists != (d.PageID != 0) || exists && d.Base != nr, Diff: diff, Head: readHead(d.Text),
 	}, err
 }
 
@@ -187,6 +220,16 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		title = "„" + pages.Base(clean) + "“ anlegen"
 	}
 	d.CancelURL = pages.URL(d.Path)
+	d.Head = readHead(d.Text)
+	d.AddCategory = s.allowed(r, adminOnly)
+	d.Categories = []string{}
+	if kind, ok := s.cfg.KindOf(d.Path); ok {
+		for _, c := range s.wiki.Categories() {
+			if c.For(kind.Folder) {
+				d.Categories = append(d.Categories, c.Name)
+			}
+		}
+	}
 	var err error
 	if d.Draft, err = s.draft(r, d.Path, f.ID, f.Nr, exists, d.Saved); err != nil {
 		s.fail(w, r, err)
@@ -231,11 +274,24 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": text})
 		return
 	}
+	// Fehlerhafte Angaben meldet schon die Vorschau, nicht erst das Speichern.
+	head, _ := properties.Split(in.Text)
+	list, err := properties.Read(head)
+	if err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Die Eigenschaften am Anfang der Seite stimmen nicht: " + err.Error() + "."})
+		return
+	}
+	var props bytes.Buffer
+	if err := s.tmpl.ExecuteTemplate(&props, "angaben", s.propViews(r, -1, list)); err != nil {
+		text, status := problem(r, err)
+		writeJSON(w, status, map[string]string{"error": text})
+		return
+	}
 	headings := out.Headings
 	if headings == nil {
 		headings = []markup.Heading{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"html": out.HTML, "headings": headings})
+	writeJSON(w, http.StatusOK, map[string]any{"html": out.HTML, "props": props.String(), "headings": headings})
 }
 
 func (s *Server) save(w http.ResponseWriter, r *http.Request) {

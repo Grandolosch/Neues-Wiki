@@ -12,6 +12,15 @@
 <p class="hilfe">Ein neuer Name gilt für künftige Änderungen. Bisherige Versionen behalten den alten.</p>
 <p><button class="knopf" name="tun" value="name">Namen ändern</button></p>
 </form></section>{{end}}
+<section class="abschnitt" id="anzeige"><h2>Anzeige</h2>
+<form method="post" class="formular" data-warnen>
+{{with .Data.Filters}}<p>Eigenschaften, nach denen du im Verzeichnis filtern willst:</p>
+<p class="haken">{{range .}}<input type="hidden" name="bekannt" value="{{.Name}}"><label><input type="checkbox" name="filter" value="{{.Name}}"{{if .On}} checked{{end}}> {{.Name}}</label>
+{{end}}</p>{{end}}
+<p class="haken"><label><input type="checkbox" name="fehlende" value="ja"{{if .Data.Display.Missing}} checked{{end}}> Im Verzeichnis einen Schalter für noch nicht angelegte Seiten anbieten</label>
+<label><input type="checkbox" name="zusammen" value="ja"{{if .Data.Display.Merge}} checked{{end}}> In der Seitenleiste ein- und ausgehende Links zusammenfassen</label></p>
+<p><button class="knopf" name="tun" value="anzeige">Anzeige speichern</button></p>
+</form></section>
 <section class="abschnitt"><h2>Passwort</h2>
 <form method="post" class="formular">
 <input type="hidden" name="benutzer" value="{{.Data.Email}}" autocomplete="username">

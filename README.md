@@ -1,6 +1,6 @@
 # Neues Wiki
 
-Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)** und **Etappe 4 (Editor und Anhänge)**.
+Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)** und **Etappe 5 (Finden)**.
 
 ## Starten
 
@@ -30,6 +30,7 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 3. Fehlt danach etwas in `daten`, die Kopie zurücklegen. Das kann nur beim Wechsel von Etappe 1 mit `git pull` passieren.
 4. `docker compose up -d --build` ausführen.
 5. Vorhandene Seiten bleiben, wie sie sind. Die neue Hilfeseite „Formatierung“ bekommst du, indem du alles aus `beispiele/seiten/_wiki`, das mit `Formatierung` beginnt, nach `daten/seiten/_wiki` kopierst und im Wiki links unter „Außerhalb geändert“ übernimmst.
+6. Beim Wechsel von Etappe 1 bis 4: Damit Personen unter ihrem Nachnamen stehen, in `daten/wiki.yaml` unter der Seitenart Person die Zeile `    sortierung: nachname` ergänzen und `docker compose restart wiki` ausführen. Kategorien, die in deinen Seiten schon stehen, übernimmt das Wiki von selbst.
 
 ## Der Ordner `daten`
 
@@ -58,6 +59,10 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 - Anhänge mit Versionen, Vorschaubildern und Umbenennen. Dateien lassen sich in den Text ziehen, Bilder direkt einfügen
 - Fußnoten, Einzelnachweise, Abkürzungen, farbige Blöcke, Spoiler, Formeln, Diagramme und Code in Farbe
 - Einbettungen: Infokasten, Bild mit Rahmen, Tabelle aus CSV, Video, Listen von Anhängen und Unterseiten
+- Schnellsuche mit Vorschlägen, die kleine Tippfehler verzeiht, und Volltextsuche auch mit Suchmustern
+- Eigenschaften wie Beruf oder Schauplatz, mit Formular im Editor
+- Verzeichnis A–Z mit Filtern nach Buchstaben und Eigenschaften
+- alle Verlinkungen auf eine Seite mit Sprung zur Fundstelle, dazu verlinkte Seiten links in der Leiste
 - Entwürfe, die beim Schreiben von selbst gesichert werden
 - Warnung, wenn zwei Personen oder Fenster dieselbe Seite bearbeiten
 - Versionen ansehen, vergleichen, zurücknehmen, Herkunft jeder Zeile
@@ -65,7 +70,7 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 
 Die Seite „Formatierung“ in einem neuen Wiki zeigt jede Schreibweise mit Ergebnis.
 
-Tastenkürzel: `c` Seite erstellen, `e` bearbeiten, `[` linke und `]` rechte Spalte. Im Editor gelten, am Mac mit ⌘ statt Strg:
+Tastenkürzel: `/` suchen, `c` Seite erstellen, `e` bearbeiten, `[` linke und `]` rechte Spalte. Im Editor gelten, am Mac mit ⌘ statt Strg:
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -75,6 +80,21 @@ Tastenkürzel: `c` Seite erstellen, `e` bearbeiten, `[` linke und `]` rechte Spa
 | Strg + K | Link |
 | Strg + J | Tabelle einfügen oder ordnen |
 | Tab in einer Tabelle | nächste Zelle |
+
+## Eigenschaften und Verzeichnis
+
+Eigenschaften stehen als Angaben am Anfang der Markdown-Datei und lassen sich im Editor über ein Formular ändern:
+
+```
+---
+Profession: Astronom
+Schauplatz: [Hven, Prag]
+---
+```
+
+Welche Kategorien es gibt, bei welchen Seitenarten das Formular sie zeigt und welche im Verzeichnis als Filter dienen, legen Admins unter „Verwaltung“ und „Eigenschaften“ fest. Nur sie können neue Kategorien anlegen, auch direkt im Editor.
+
+Im Verzeichnis springt ein Linksklick auf einen Buchstaben dorthin, ein Rechtsklick zeigt nur ihn. Alt + Klick auf einen Namen öffnet dessen Verlinkungen. Unter „Mein Konto“ wählt jeder, welche Filter erscheinen, ob das Verzeichnis auch noch nicht angelegte Seiten anbietet und wie die Seitenleiste verlinkte Seiten zusammenfasst.
 
 ## Konten und Rechte
 
@@ -116,6 +136,8 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 | `internal/markup` | Markdown in sicheres HTML umwandeln |
 | `internal/versions` | der Versionsspeicher |
 | `internal/textdiff` | Texte vergleichen und zusammenführen |
+| `internal/properties` | Angaben am Anfang einer Seite lesen |
+| `internal/catalog` | Überblick im Arbeitsspeicher für Suche, Verzeichnis und Verlinkungen |
 | `internal/wiki` | speichern, umbenennen, löschen, zurücknehmen, Dateien abgleichen |
 | `internal/store` | Tabellen und Seiten in PostgreSQL |
 | `internal/accounts` | Konten, Rechte, Anmeldung, Entwürfe |
@@ -139,17 +161,20 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 
 ## Ladezeit messen
 
-`wiki testdaten -ziel ORDNER` legt 10.000 Seiten an, `wiki messen -adresse URL` ruft 2.000 davon ab. Mit `-cookie` misst es als angemeldetes Konto. Gemessen am 31.12.2026 mit 10.000 Seiten:
+`wiki testdaten -ziel ORDNER` legt 10.000 Seiten an, `wiki messen -adresse URL` ruft 2.000 davon ab und misst danach Suche und Verzeichnis. Mit `-cookie` misst es als angemeldetes Konto. Gemessen am 31.12.2026 mit 10.000 Seiten:
 
 | Messwert | Ziel | Ergebnis |
 | --- | --- | --- |
-| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 0,9 ms |
-| Text sichtbar, erster Besuch | unter 400 ms | 44 ms |
-| Text sichtbar, viermal langsamerer Prozessor | – | 136 ms |
-| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 71 KB |
-| zusätzlich beim ersten Öffnen des Editors | – | 204 KB |
-| zusätzlich auf Seiten mit Formeln / Diagrammen | – | 76 KB / 175 KB und mehr |
-| Seite speichern | – | 28 ms |
+| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 1,4 ms |
+| Vorschlag der Schnellsuche sichtbar | unter 100 ms | 15 bis 30 ms |
+| Volltextsuche, Antwort des Servers bei 95 % der Aufrufe | – | 63 ms |
+| Verzeichnis filtern, sichtbar | – | 30 bis 60 ms |
+| Text sichtbar, erster Besuch | unter 400 ms | 52 ms |
+| Text sichtbar, viermal langsamerer Prozessor | – | 196 ms |
+| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 74 KB |
+| zusätzlich beim ersten Öffnen des Editors | – | 209 KB |
+| zusätzlich auf Seiten mit Formeln / Diagrammen | – | 77 KB / 175 KB und mehr |
+| Seite speichern | – | 43 bis 50 ms |
 | Sichern und prüfen, erstes Mal / danach | – | 6 s / 1 s |
 
-Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start unter einer Sekunde.
+Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start etwa 1,5 Sekunden. Das Wiki hält alle Texte im Arbeitsspeicher und braucht dafür bei 10.000 Seiten 300 bis 450 MB.

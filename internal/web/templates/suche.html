@@ -1,0 +1,31 @@
+{{template "oben" .}}
+<article>{{$d := .Data}}
+<header class="titel"><h1>Suche</h1></header>
+<form class="suchformular" action="/-/suche" role="search" aria-label="Volltextsuche">
+<div class="zeile-eins"><input type="search" name="q" value="{{$d.Query.Text}}" maxlength="500" aria-label="Suchbegriff" autocomplete="off"{{if not $d.Asked}} autofocus{{end}}><button class="knopf">Suchen</button></div>
+<p class="haken quer"><label><input type="checkbox" name="gross" value="1"{{if $d.Query.Case}} checked{{end}}> Groß- und Kleinschreibung beachten</label>
+<label><input type="checkbox" name="muster" value="1"{{if $d.Query.Pattern}} checked{{end}}> Suchmuster</label></p>
+<details class="hilfe"{{if and $d.Query.Pattern (not $d.Asked)}} open{{end}}><summary>So kannst du suchen</summary>
+<p>Mehrere Wörter müssen alle auf der Seite vorkommen. Wörter in Anführungszeichen gelten als feste Folge, zum Beispiel <code>"Tycho Brahe" Prag</code>.</p>
+<p>Mit „Suchmuster“ beschreibst du, wie ein Treffer aussehen soll (regulärer Ausdruck):</p>
+<table><tbody>
+<tr><td><code>.</code></td><td>ein beliebiges Zeichen</td></tr>
+<tr><td><code>\d</code> <code>\w</code> <code>\s</code></td><td>eine Ziffer, ein Buchstabe von a bis z oder eine Ziffer, ein Leerzeichen</td></tr>
+<tr><td><code>\pL</code></td><td>ein Buchstabe, auch ä, é oder ß</td></tr>
+<tr><td><code>*</code> <code>+</code> <code>?</code></td><td>das Zeichen davor beliebig oft, mindestens einmal, höchstens einmal</td></tr>
+<tr><td><code>{4}</code></td><td>das Zeichen davor genau viermal: <code>16\d{2}</code> findet 1600 bis 1699</td></tr>
+<tr><td><code>[aeiou]</code></td><td>eines dieser Zeichen</td></tr>
+<tr><td><code>Prag|Graz</code></td><td>eines von beiden</td></tr>
+<tr><td><code>^</code> <code>$</code></td><td>Anfang und Ende einer Zeile</td></tr>
+<tr><td><code>\.</code></td><td>der Punkt selbst, genauso bei allen anderen Sonderzeichen</td></tr>
+</tbody></table></details>
+</form>
+{{if $d.Names}}<section class="abschnitt"><h2>Seiten mit diesem Namen</h2><ul class="liste">{{range $d.Names}}<li><a href="{{.URL}}">{{.Title}}</a> <small>{{.Kind}}</small></li>{{end}}</ul></section>{{end}}
+{{if $d.Asked}}<section class="abschnitt"><h2>Im Text</h2>
+{{if $d.Partial}}<p class="meldung problem">Die Suche dauerte zu lange und wurde nach 2 Sekunden beendet. Das Ergebnis ist unvollständig.</p>{{end}}
+{{if .Total}}<p class="zahl">{{$d.Places}} Treffer auf {{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</p>
+<ol class="treffer">{{range $d.Matches}}<li><h3><a href="{{seite .Page.Path}}">{{.Page.Title}}</a> <small>{{.Kind}}, {{.Count}} Treffer</small></h3>
+{{range .Excerpts}}<p><span class="zeile">Zeile {{.Line}}</span> {{if not .Start}}…{{end}}{{range .Parts}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{if not .End}}…{{end}}</p>{{end}}</li>
+{{end}}</ol>{{template "blaettern" .}}{{else}}<p>Nichts gefunden.</p>{{end}}</section>{{end}}
+</article>
+{{template "unten" .}}

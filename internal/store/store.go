@@ -4,11 +4,11 @@ package store
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -37,9 +37,6 @@ type Page struct {
 	Path, Title, HTML, Description, ETag string
 	Headings                             []markup.Heading
 }
-
-// Entry ist eine Zeile in einem Verzeichnis.
-type Entry struct{ Path, Title string }
 
 // State ist der eingelesene Stand einer Seite.
 type State struct {
@@ -149,34 +146,6 @@ func (s *Store) Page(ctx context.Context, key string) (Page, error) {
 	return p, err
 }
 
-// List liefert alle Seiten unterhalb eines Ordners, auch aus Unterordnern.
-// Ordner in exclude werden ausgelassen.
-func (s *Store) List(ctx context.Context, folder string, exclude []string, limit, offset int) (entries []Entry, total int, err error) {
-	where := `key LIKE $1 AND NOT key LIKE ANY($2)`
-	not := make([]string, len(exclude))
-	for i, e := range exclude {
-		not[i] = prefixPattern(e)
-	}
-	args := []any{prefixPattern(folder), not}
-	if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM pages WHERE `+where, args...).Scan(&total); err != nil || total == 0 {
-		return nil, total, err
-	}
-	rows, err := s.pool.Query(ctx, `SELECT path, title FROM pages WHERE `+where+
-		` ORDER BY title COLLATE "de-x-icu", id LIMIT $3 OFFSET $4`, append(args, limit, offset)...)
-	if err != nil {
-		return nil, 0, err
-	}
-	entries, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Entry])
-	return entries, total, err
-}
-
-func prefixPattern(folder string) string {
-	if folder == "" {
-		return "%"
-	}
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(folder) + "/%"
-}
-
 // States liefert den eingelesenen Stand aller Seiten.
 func (s *Store) States(ctx context.Context) (map[int64]State, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, path, hash, render_id FROM pages`)
@@ -192,6 +161,77 @@ func (s *Store) States(ctx context.Context) (map[int64]State, error) {
 		m[st.ID] = st
 	}
 	return m, nil
+}
+
+// Content ist, was die Suche und die Verzeichnisse von einer Seite brauchen.
+type Content struct {
+	ID       int64
+	Path     string
+	Source   string
+	Headings []markup.Heading
+	Links    []markup.Link
+}
+
+// Contents liest alle Seiten.
+func (s *Store) Contents(ctx context.Context) ([]Content, error) {
+	var out []Content
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT id, path, source, headings FROM pages ORDER BY id`)
+		if err != nil {
+			return err
+		}
+		at := map[int64]int{}
+		var c Content
+		if _, err := pgx.ForEachRow(rows, []any{&c.ID, &c.Path, &c.Source, &c.Headings}, func() error {
+			at[c.ID] = len(out)
+			out = append(out, c)
+			c.Headings = nil // sonst teilen sich die Seiten den Speicher
+			return nil
+		}); err != nil {
+			return err
+		}
+		if rows, err = tx.Query(ctx, `SELECT from_page, target_key, resolved, places, lines FROM links ORDER BY from_page, target_key`); err != nil {
+			return err
+		}
+		var id int64
+		var l markup.Link
+		var places, lines []int32
+		_, err = pgx.ForEachRow(rows, []any{&id, &l.Target, &l.Resolved, &places, &lines}, func() error {
+			l.Places = make([]markup.Place, len(places))
+			for i := range places {
+				l.Places[i] = markup.Place{Nr: int(places[i]), Line: int(lines[i])}
+			}
+			p := &out[at[id]]
+			p.Links = append(p.Links, l)
+			return nil
+		})
+		return err
+	})
+	return out, err
+}
+
+// Setting liest eine Einstellung. Fehlt sie, bleibt into unverändert.
+func (s *Store) Setting(ctx context.Context, name string, into any) (found bool, err error) {
+	var raw []byte
+	err = s.pool.QueryRow(ctx, `SELECT value FROM settings WHERE name = $1`, name).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, json.Unmarshal(raw, into)
+}
+
+// SetSetting speichert eine Einstellung.
+func (s *Store) SetSetting(ctx context.Context, name string, value any) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO settings (name, value) VALUES ($1, $2)
+		ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, raw)
+	return err
 }
 
 // Affected nennt die Seiten mit einem Link auf einen der Namen oder mit einem
@@ -248,7 +288,11 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64, he
 			}
 			for _, l := range r.Result.Links {
 				key := pages.Key(l.Target)
-				linkRows = append(linkRows, []any{r.ID, key, pages.Base(key), pages.Key(l.Resolved)})
+				places, lines := make([]int32, len(l.Places)), make([]int32, len(l.Places))
+				for i, p := range l.Places {
+					places[i], lines[i] = int32(p.Nr), int32(p.Line) //nolint:gosec // Texte sind höchstens 5 MB lang
+				}
+				linkRows = append(linkRows, []any{r.ID, key, pages.Base(key), l.Resolved, places, lines})
 			}
 		}
 		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"pages"}, []string{"id", "key", "path", "title", "hash", "source", "html",
@@ -258,7 +302,7 @@ func (s *Store) Apply(ctx context.Context, changed []Record, removed []int64, he
 		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"page_uses"}, []string{"from_page", "what"}, pgx.CopyFromRows(useRows)); err != nil {
 			return err
 		}
-		_, err := tx.CopyFrom(ctx, pgx.Identifier{"links"}, []string{"from_page", "target_key", "target_base", "resolved"}, pgx.CopyFromRows(linkRows))
+		_, err := tx.CopyFrom(ctx, pgx.Identifier{"links"}, []string{"from_page", "target_key", "target_base", "resolved", "places", "lines"}, pgx.CopyFromRows(linkRows))
 		return err
 	})
 }

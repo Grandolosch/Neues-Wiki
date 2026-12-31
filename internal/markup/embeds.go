@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
@@ -567,25 +566,6 @@ func (st *state) attachmentList(o embedOptions) string {
 	return b.String()
 }
 
-// Initial ist der Buchstabe, unter dem ein Name einsortiert wird.
-func Initial(name string) string {
-	for _, r := range name {
-		switch r = unicode.ToUpper(r); r {
-		case 'Ä':
-			r = 'A'
-		case 'Ö':
-			r = 'O'
-		case 'Ü':
-			r = 'U'
-		}
-		if unicode.IsLetter(r) {
-			return string(r)
-		}
-		break
-	}
-	return "#"
-}
-
 func (st *state) pageIndex(o embedOptions) string {
 	withHeadings := o.on("überschriften", false)
 	list := st.env.Children(o.text("ordner"), withHeadings)
@@ -599,7 +579,7 @@ func (st *state) pageIndex(o embedOptions) string {
 	letters := strings.EqualFold(o.text("art"), "buchstaben")
 	current := ""
 	for i, c := range list {
-		if letter := Initial(pages.Base(c.Path)); letters && (i == 0 || letter != current) {
+		if letter := pages.Initial(pages.SortKey(pages.Base(c.Path), false)); letters && (i == 0 || letter != current) {
 			if i > 0 {
 				b.WriteString("</ul>")
 			}

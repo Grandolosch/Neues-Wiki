@@ -1,6 +1,7 @@
 {{template "oben" .}}
 <article>
-{{if .Title}}<header class="titel">{{with .Kind}}<p class="art">{{.}}</p>{{end}}<h1>{{.Title}}</h1></header>{{end}}
+{{if .Title}}<header class="titel">{{with .Kind}}<p class="art">{{.}}</p>{{end}}<h1>{{.Title}}{{with .Backlinks}}&nbsp;<a class="rueckverweise" href="{{.}}" aria-label="Verlinkungen auf diese Seite" title="Verlinkungen auf diese Seite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.6-2.6a3.2 3.2 0 0 0-4.6-4.6L10 5.4M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.6 2.6a3.2 3.2 0 0 0 4.6 4.6l1.1-1.1"/></svg></a>{{end}}</h1></header>{{end}}
+{{template "angaben" .Props}}
 {{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
 <div class="text">{{.Content}}</div>
 {{if .Data.Nr}}<footer class="stand">Zuletzt geändert: {{template "wann" .Data}}</footer>{{end}}

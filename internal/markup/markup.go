@@ -20,11 +20,12 @@ import (
 	"github.com/yuin/goldmark/util"
 
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
+	"github.com/Grandolosch/Neues-Wiki/internal/properties"
 )
 
 // Version steigt, sobald sich das erzeugte HTML ändert. Dann werden beim
 // nächsten Start alle Seiten neu umgewandelt.
-const Version = 2
+const Version = 3
 
 const descriptionLength = 160
 
@@ -39,7 +40,18 @@ type Heading struct {
 type Link struct {
 	Target   string // wie geschrieben, bereinigt
 	Resolved string // gemeinte Seite oder, wenn sie fehlt, wie Target
+	Places   []Place
 }
+
+// Place ist eine Stelle, an der ein Link steht. Im HTML ist sie das
+// Sprungziel PlacePrefix mit der Nummer.
+type Place struct {
+	Nr   int // zählt alle Links der Seite, ab 1
+	Line int // Zeile im Text, ab 1
+}
+
+// PlacePrefix beginnt das Sprungziel eines Links.
+const PlacePrefix = "verweis-"
 
 // Result ist eine fertig umgewandelte Seite.
 type Result struct {
@@ -108,6 +120,7 @@ func newPolicy(externalNewTab bool) *bluemonday.Policy {
 	p.AddTargetBlankToFullyQualifiedLinks(externalNewTab)
 	p.AllowAttrs("id").Matching(regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)).OnElements("h1", "h2", "h3", "h4", "h5", "h6")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^fehlt$`)).OnElements("a")
+	p.AllowAttrs("id").Matching(regexp.MustCompile(`^` + PlacePrefix + `\d+$`)).OnElements("a")
 	p.AllowAttrs("align").Matching(regexp.MustCompile(`^(left|right|center)$`)).OnElements("th", "td")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").OnElements("input")
@@ -160,17 +173,27 @@ func (r *Renderer) Render(source []byte, env Env) (Result, error) {
 	list, _ := pc.Get(abbrKey).(map[string]string)
 
 	out := Result{Headings: headings(doc, body)}
-	seen := map[string]bool{}
+	seen := map[string]int{}
+	count := 0
+	lines := lineCounter{src: source, skipped: len(source) - len(body)}
 	err := ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch n := n.(type) {
 		case *wikiLink:
-			if n.target != "" && !seen[pages.Key(n.target)] {
-				seen[pages.Key(n.target)] = true
-				path, _ := env.Resolve(n.target)
-				out.Links = append(out.Links, Link{Target: n.target, Resolved: path})
+			if n.target != "" {
+				key := pages.Key(n.target)
+				at, ok := seen[key]
+				if !ok {
+					at = len(out.Links)
+					seen[key] = at
+					path, _ := env.Resolve(n.target)
+					out.Links = append(out.Links, Link{Target: n.target, Resolved: path})
+				}
+				count++
+				n.nr = count
+				out.Links[at].Places = append(out.Links[at].Places, Place{Nr: count, Line: lines.at(n.start)})
 			}
 		case *ast.Paragraph:
 			if out.Description == "" && n.Parent().Kind() == ast.KindDocument {
@@ -192,20 +215,28 @@ func (r *Renderer) Render(source []byte, env Env) (Result, error) {
 	return out, nil
 }
 
+// lineCounter zählt Zeilen. Gefragt wird meist der Reihe nach, dann liest er
+// den Text nur einmal.
+type lineCounter struct {
+	src            []byte
+	skipped        int // Länge des Kopfs, den der Text nicht enthält
+	offset, passed int
+}
+
+func (l *lineCounter) at(pos int) int {
+	pos = min(pos+l.skipped, len(l.src))
+	if pos < l.offset {
+		l.offset, l.passed = 0, 0
+	}
+	l.passed += bytes.Count(l.src[l.offset:pos], []byte("\n"))
+	l.offset = pos
+	return l.passed + 1
+}
+
 // StripFrontMatter entfernt den Kopf mit den Eigenschaften.
 func StripFrontMatter(src []byte) []byte {
-	src = bytes.TrimPrefix(src, []byte("\xef\xbb\xbf"))
-	line, rest, ok := bytes.Cut(src, []byte("\n"))
-	if !ok || string(bytes.TrimRight(line, " \r")) != "---" {
-		return src
-	}
-	for len(rest) > 0 {
-		line, rest, _ = bytes.Cut(rest, []byte("\n"))
-		if string(bytes.TrimRight(line, " \r")) == "---" {
-			return rest
-		}
-	}
-	return src // kein Ende gefunden: lieber alles zeigen als Text verschlucken
+	head, _ := properties.Split(string(src))
+	return bytes.TrimPrefix(src[len(head):], []byte("\xef\xbb\xbf"))
 }
 
 // Slug macht aus einer Überschrift ihr Sprungziel. Umlaute bleiben erhalten.

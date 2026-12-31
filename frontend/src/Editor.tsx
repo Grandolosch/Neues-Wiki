@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { post, message } from './editor/api'
 import { Field, type Status, type Writer } from './editor/Field'
 import { Helper, type Panel } from './editor/Helper'
+import { headOf, rowsOf, type Property } from './editor/head'
+import { PropertyForm } from './editor/PropertyForm'
 import { Toolbar } from './editor/Toolbar'
 import { UploadDialog } from './editor/UploadDialog'
 import { remember } from './cookie'
@@ -23,6 +25,16 @@ interface PageData {
   labelFirst: boolean
   maxMB: number
   nonce: string
+  head: Head
+  categories: string[]
+  addCategory: boolean
+}
+
+/** Mit problem bleiben die Eigenschaften im Text stehen. */
+interface Head {
+  props: Property[] | null
+  head: string
+  problem: string
 }
 
 interface Draft {
@@ -33,6 +45,7 @@ interface Draft {
   time: string
   stale: boolean
   diff: string
+  head: Head
 }
 
 /** So lange nach einer Änderung wird ein Entwurf gesichert. */
@@ -40,6 +53,7 @@ const draftDelay = 6000
 
 interface Preview {
   html: string
+  props: string
   headings: { level: number; id: string; text: string }[]
 }
 
@@ -68,7 +82,7 @@ function Start({ page }: { page: PageData }) {
   const [error, setError] = useState('')
   if (!draft) return <Editor page={page} />
   if (chosen) {
-    return <Editor page={{ ...page, id: draft.id, base: draft.base, text: draft.text, oldVersion: 0 }} cursor={draft.cursor} fromDraft />
+    return <Editor page={{ ...page, id: draft.id, base: draft.base, text: draft.text, head: draft.head, oldVersion: 0 }} cursor={draft.cursor} fromDraft />
   }
   async function drop() {
     try {
@@ -114,7 +128,12 @@ function Start({ page }: { page: PageData }) {
 const wide = matchMedia('(min-width: 1100px)')
 
 function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; cursor?: number; fromDraft?: boolean }) {
-  const [text, setText] = useState(page.text)
+  const original = { head: page.head.head, props: page.head.props ?? [] }
+  const [body, setBody] = useState(page.text.slice(original.head.length))
+  const [rows, setRows] = useState(() => rowsOf(original.props, page.categories))
+  const head = headOf(original, rows)
+  const text = head + body
+  const showForm = !page.head.problem && (rows.length > 0 || page.addCategory) && !/^_wiki\//i.test(page.path)
   const [note, setNote] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
@@ -147,6 +166,8 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
   const stored = useRef<string | null>(fromDraft ? page.text : null) // zuletzt gesicherter Text
   const latest = useRef(text)
   latest.current = text
+  const headLength = useRef(0)
+  headLength.current = head.length
   const timer = useRef(0)
   const sending = useRef<Promise<void>>(Promise.resolve())
 
@@ -157,7 +178,7 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     if (leaving.current || now === stored.current) return
     const drop = now === page.saved
     if (drop && stored.current === null) return
-    const start = writer.current?.cursor() ?? 0
+    const start = headLength.current + (writer.current?.cursor() ?? 0)
     sending.current = sending.current
       .then(() => post('/-/api/entwurf', { id: page.id, base: page.base, path: page.path, text: drop ? '' : now, cursor: start, drop }))
       .then(({ data }) => {
@@ -309,10 +330,13 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
             </details>
           )}
           {/* Der Server hat gefährliche Bestandteile schon entfernt. */}
+          <div dangerouslySetInnerHTML={{ __html: preview.props }} />
           <div className="text" dangerouslySetInnerHTML={{ __html: preview.html }} />
         </div>
       )}
       <div hidden={!!preview}>
+        {page.head.problem && <p className="meldung">{page.head.problem}</p>}
+        {showForm && <PropertyForm rows={rows} canAdd={page.addCategory} onChange={setRows} />}
         <div className="werkzeuge">
           <Toolbar writer={writer} status={status} panel={panel} onPanel={choosePanel} />
           <div ref={tools} className="suche" />
@@ -320,11 +344,11 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
         <div className="schreibbereich">
           <Field
             ref={writer}
-            text={page.text}
-            cursor={cursor}
+            text={body}
+            cursor={Math.max(0, cursor - original.head.length)}
             nonce={page.nonce}
             tools={tools}
-            onText={setText}
+            onText={setBody}
             onStatus={setStatus}
             onFiles={page.upload ? setIncoming : undefined}
           />

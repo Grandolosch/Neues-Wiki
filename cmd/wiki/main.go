@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -126,6 +127,10 @@ func serve(ctx context.Context) error {
 	background.Go(func() { saver.Watch(ctx) })
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50) // alle Texte liegen im Speicher, da lohnt häufigeres Aufräumen
+	}
+	debug.FreeOSMemory() // das Einlesen beim Start braucht kurz viel mehr
 	slog.Info("Wiki läuft", "adresse", srv.Addr)
 
 	select {

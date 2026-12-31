@@ -18,7 +18,8 @@
 <header class="kopf">
 <div id="w-leiste-knopf" class="platz"></div>
 <a class="wikiname" href="/">{{.Config.Name}}</a>
-<span class="rechts"></span>
+{{if .Who.CanRead}}<form class="suchfeld" id="w-suche" role="search" action="/-/suche"><input type="search" name="q" value="{{.Search}}" placeholder="Suchen" aria-label="Suchen" title="Suchen (/)" maxlength="500" autocomplete="off"></form>
+<a class="symbol lupe" href="/-/suche" aria-label="Suchen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.4 12.4 17 17"/></svg></a>{{else}}<span class="rechts"></span>{{end}}
 {{if .Who.CanAsk}}<form method="post" action="/-/konto" class="anfordern"><button class="knopf zweit" name="tun" value="rechte">Rechte anfordern</button></form>{{end}}
 {{with .Actions.Edit}}<a class="symbol" href="{{.}}" data-taste="e" aria-label="Bearbeiten" title="Bearbeiten (e)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.4L13.4 4a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1L7.4 15.2z"/></svg></a>{{end}}
 {{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Mein Konto{{with .Who.Requests}}, offene Rechteanfragen: {{.}}{{end}}" title="{{.Who.Name}}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"/></svg>{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>
@@ -34,6 +35,7 @@
 {{if .Requests}}<p class="abweichung"><a href="/-/anfragen">Rechteanfragen: {{.Requests}}</a></p>{{end}}
 {{if .NoBackup}}<p class="abweichung"><a href="/-/sicherungen">Sicherung gescheitert</a></p>{{end}}{{end}}
 {{with .Menu}}<hr>{{template "nav" .}}{{end}}
+{{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten"><h2>Verlinkte Seiten</h2>{{template "verlinkt" .Linked}}</section>{{end}}
 {{with .Footer}}<div class="fuss">{{template "nav" .}}</div>{{end}}
 </nav>
 <main id="w-inhalt" tabindex="-1">
@@ -55,6 +57,15 @@
 {{define "wann"}}<time datetime="{{iso .Time}}">{{zeit .Time}}</time>, {{.Author}}{{end}}
 
 {{define "nav"}}<ul>{{range .}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>{{end}}</ul>{{end}}
+
+{{/* Punkt ist eine Liste von Gruppen */}}
+{{define "verlinkt"}}{{range .}}<details open><summary>{{.Title}} <span class="zahl">{{.Total}}</span></summary>
+<ul>{{range .List}}<li><a href="{{.URL}}"{{if .Missing}} class="fehlt" title="Seite noch nicht vorhanden"{{end}}>{{with .Mark}}<span class="richtung" aria-hidden="true">{{.}}</span>{{end}}{{.Title}}{{with .Hint}}<span class="nur-vorlesen"> ({{.}})</span>{{end}}</a></li>{{end}}</ul>
+{{with .More}}<p><a href="{{.}}">Alle anzeigen</a></p>{{end}}</details>
+{{end}}{{end}}
+
+{{/* Punkt ist eine Liste von Kategorien mit ihren Werten */}}
+{{define "angaben"}}{{if .}}<details class="eigenschaften" open><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="wert">{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
 
 {{define "toc"}}<ol>{{range .}}<li class="tiefe{{.Depth}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol>{{end}}
 

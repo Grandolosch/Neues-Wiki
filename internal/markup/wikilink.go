@@ -23,6 +23,7 @@ type wikiLink struct {
 	label   string
 	start   int // Stelle des Seitennamens im Text
 	stop    int
+	nr      int // Nummer der Stelle auf der Seite, siehe Place
 }
 
 func (n *wikiLink) Kind() ast.NodeKind { return kindWikiLink }
@@ -112,6 +113,9 @@ func renderWikiLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (a
 	_, _ = w.WriteString(`<a href="`)
 	_, _ = w.Write(util.EscapeHTML([]byte(href)))
 	_, _ = w.WriteString(`"`)
+	if n.nr > 0 {
+		_, _ = w.WriteString(` id="` + PlacePrefix + itoa(n.nr) + `"`)
+	}
 	if !exists {
 		_, _ = w.WriteString(` class="fehlt" title="Seite noch nicht vorhanden"`)
 	}

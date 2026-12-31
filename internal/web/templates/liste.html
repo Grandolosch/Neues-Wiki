@@ -1,8 +1,7 @@
 {{template "oben" .}}
 <article>
 <header class="titel"><h1>{{.Title}}</h1><p class="zahl">{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</p></header>
-{{if .Entries}}<ul class="liste">{{range .Entries}}<li><a href="{{seite .Path}}">{{.Title}}</a></li>{{end}}</ul>
-{{else}}<p>Hier gibt es noch keine Seiten.</p>{{end}}
+<ul class="liste">{{range .Data}}<li><a href="{{seite .Path}}">{{name .Path}}</a></li>{{end}}</ul>
 {{template "blaettern" .}}
 </article>
 {{template "unten" .}}

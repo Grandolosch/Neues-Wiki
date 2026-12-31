@@ -52,12 +52,26 @@ type User struct {
 	GroupID     int64 // 0 ohne Gruppe
 	Created     time.Time
 	HasPassword bool
+	Display     Display
 }
 
-const userColumns = `u.id, u.name, u.email, u.confirmed, u.must_confirm, u.approved, u.admin, coalesce(u.group_id, 0), u.created, u.password <> ''`
+// Display sind die persönlichen Anzeigeoptionen.
+type Display struct {
+	Hidden  []string `json:"hidden,omitempty"`  // ausgeblendete Eigenschaftsfilter
+	Missing bool     `json:"missing,omitempty"` // Schalter für noch nicht angelegte Seiten im Verzeichnis
+	Merge   bool     `json:"merge,omitempty"`   // ein- und ausgehende Links zusammenfassen
+}
+
+// SetDisplay speichert die Anzeigeoptionen.
+func (s *Service) SetDisplay(ctx context.Context, id int64, d Display) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET display = $2 WHERE id = $1`, id, d)
+	return err
+}
+
+const userColumns = `u.id, u.name, u.email, u.confirmed, u.must_confirm, u.approved, u.admin, coalesce(u.group_id, 0), u.created, u.password <> '', u.display`
 
 func (u *User) fields() []any {
-	return []any{&u.ID, &u.Name, &u.Email, &u.Confirmed, &u.MustConfirm, &u.Approved, &u.Admin, &u.GroupID, &u.Created, &u.HasPassword}
+	return []any{&u.ID, &u.Name, &u.Email, &u.Confirmed, &u.MustConfirm, &u.Approved, &u.Admin, &u.GroupID, &u.Created, &u.HasPassword, &u.Display}
 }
 
 // Level ist die Stufe des Kontos.

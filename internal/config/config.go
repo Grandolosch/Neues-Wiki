@@ -21,7 +21,11 @@ type Kind struct {
 	Name   string `yaml:"name"`
 	Plural string `yaml:"mehrzahl"`
 	Folder string `yaml:"ordner"`
+	Sort   string `yaml:"sortierung"` // "titel" oder "nachname"
 }
+
+// Surname meldet, ob Seiten dieser Art nach dem Nachnamen geordnet sind.
+func (k Kind) Surname() bool { return k.Sort == "nachname" }
 
 // MenuItem ist ein eigener Eintrag in der Seitenleiste.
 type MenuItem struct {
@@ -116,6 +120,13 @@ func (c *Config) check() error {
 		}
 		if k.Plural == "" {
 			k.Plural = k.Name
+		}
+		switch k.Sort {
+		case "":
+			k.Sort = "titel"
+		case "titel", "nachname":
+		default:
+			return fmt.Errorf("wiki.yaml: sortierung muss titel oder nachname sein, nicht %q", k.Sort)
 		}
 		if pages.IsSystem(k.Folder) {
 			return fmt.Errorf("wiki.yaml: der Ordner %q ist für Systemseiten reserviert", k.Folder)

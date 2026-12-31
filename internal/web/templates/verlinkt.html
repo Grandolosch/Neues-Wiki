@@ -1,0 +1,7 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<p><a href="{{seite .Path}}">Zurück zur Seite</a></p>
+<div class="verlinkt voll">{{template "verlinkt" .Data}}</div>
+</article>
+{{template "unten" .}}

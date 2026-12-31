@@ -1,6 +1,8 @@
 package markup
 
 import (
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -47,6 +49,26 @@ func renderWith(t *testing.T, opt Options, src string) Result {
 	return out
 }
 
+var placeID = regexp.MustCompile(` id="verweis-\d+"`)
+
+func withoutPlaces(html string) string { return placeID.ReplaceAllString(html, "") }
+
+func TestPlaces(t *testing.T) {
+	got := render(t, "---\nOrt: Rom\n---\n[[Ada Lovelace]] und [[Niemand]]\n\n`[[Niemand]]` [[#hier]]\n\n- x\n- [[ada lovelace|sie]][^1]\n\n[^1]: [[Niemand]]\n")
+	want := []Link{
+		{"Ada Lovelace", "Ada Lovelace", []Place{{1, 4}, {3, 9}}},
+		{"Niemand", "Niemand", []Place{{2, 4}, {4, 11}}},
+	}
+	if !reflect.DeepEqual(got.Links, want) {
+		t.Errorf("%+v", got.Links)
+	}
+	for _, id := range []string{`id="verweis-1">Ada`, `id="verweis-3">sie`} {
+		if !strings.Contains(got.HTML, id) {
+			t.Errorf("%s fehlt in %s", id, got.HTML)
+		}
+	}
+}
+
 func TestRender(t *testing.T) {
 	cases := []struct{ name, src, want string }{
 		{"Link", "[[Ada Lovelace]]", `<a href="/Ada%20Lovelace">Ada Lovelace</a>`},
@@ -70,7 +92,7 @@ func TestRender(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := render(t, c.src).HTML; !strings.Contains(got, c.want) {
+			if got := withoutPlaces(render(t, c.src).HTML); !strings.Contains(got, c.want) {
 				t.Errorf("erwartet %q in\n%s", c.want, got)
 			}
 		})
@@ -176,7 +198,7 @@ func TestFormatting(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := render(t, c.src).HTML; !strings.Contains(got, c.want) {
+			if got := withoutPlaces(render(t, c.src).HTML); !strings.Contains(got, c.want) {
 				t.Errorf("erwartet\n%s\nin\n%s", c.want, got)
 			}
 		})
@@ -185,6 +207,7 @@ func TestFormatting(t *testing.T) {
 
 func TestLabelFirst(t *testing.T) {
 	got := renderWith(t, Options{LabelFirst: true}, "[[sie|Ada Lovelace#Jugend]] [[Ada Lovelace]]\n\n|a|\n|-|\n|[[x\\|Ada Lovelace]]|").HTML
+	got = withoutPlaces(got)
 	for _, want := range []string{`<a href="/Ada%20Lovelace#jugend">sie</a>`, `<a href="/Ada%20Lovelace">Ada Lovelace</a>`, `<a href="/Ada%20Lovelace">x</a>`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s fehlt in %s", want, got)

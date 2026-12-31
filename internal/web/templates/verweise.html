@@ -1,0 +1,10 @@
+{{template "oben" .}}
+<article>{{$d := .Data}}
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl">{{$d.Pages}} {{if eq $d.Pages 1}}Seite{{else}}Seiten{{end}}, {{$d.Places}} {{if eq $d.Places 1}}Fundstelle{{else}}Fundstellen{{end}}</p></header>
+<p>{{if $d.Exists}}<a href="{{$d.URL}}">Seite öffnen</a>{{else}}Diese Seite ist noch nicht vorhanden.{{with $d.CreateURL}} <a class="knopf" href="{{.}}">Seite anlegen</a>{{end}}{{end}}</p>
+{{if $d.List}}<ol class="treffer">{{range $d.List}}<li><h2><a href="{{seite .Page.Path}}">{{.Page.Title}}</a> <small>{{.Kind}}{{if gt (len .Places) 1}}, {{len .Places}} Fundstellen{{end}}</small></h2>
+<ul>{{range .Places}}<li><p><span class="zeile">Zeile {{.Line}}</span> {{.Text}}</p><p><a href="{{.URL}}">Zur Fundstelle</a></p></li>{{end}}</ul></li>
+{{end}}</ol>{{else}}<p>Noch verweist keine Seite hierher.</p>{{end}}
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}

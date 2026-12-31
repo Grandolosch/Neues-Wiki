@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Grandolosch/Neues-Wiki/internal/catalog"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
@@ -66,6 +67,8 @@ type Service struct {
 	stale      bool       // die Datenbank hinkt hinterher
 	resolver   atomic.Pointer[pages.Resolver]
 	deviations atomic.Pointer[[]Deviation]
+	catalog    atomic.Pointer[catalog.Catalog]
+	categories atomic.Pointer[[]Category]
 	step       func(string)
 }
 
@@ -121,6 +124,9 @@ func (s *Service) start(ctx context.Context) error {
 	s.refreshResolver()
 	if err := s.syncIndex(ctx); err != nil {
 		return fmt.Errorf("datenbank aufbauen: %w", err)
+	}
+	if err := s.loadCategories(ctx); err != nil {
+		return fmt.Errorf("kategorien lesen: %w", err)
 	}
 	return s.check(ctx)
 }
@@ -491,7 +497,10 @@ func (s *Service) applyIndex(ctx context.Context, job indexJob) error {
 	if err != nil {
 		return err
 	}
-	return s.db.Apply(ctx, records, job.removed, job.head)
+	if err := s.db.Apply(ctx, records, job.removed, job.head); err != nil {
+		return err
+	}
+	return s.refreshCatalog(ctx, records, job.removed)
 }
 
 // Conflict beschreibt, was dem Speichern im Weg steht.
@@ -531,6 +540,10 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	fresh, err := s.checkHead(by, r.ID, text)
+	if err != nil {
+		return Saved{}, nil, err
+	}
 	hash := versions.Hash([]byte(text))
 	change := versions.FileChange{ID: r.ID, NewHash: hash}
 	action := "Seite bearbeitet"
@@ -588,6 +601,15 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 	}
 	if _, err := s.commit(ctx, by, r.Message, action, 0, []versions.FileChange{change}); err != nil {
 		return Saved{}, nil, err
+	}
+	folder := ""
+	if k, ok := s.cfg.KindOf(change.NewPath); ok {
+		folder = k.Folder
+	}
+	for _, name := range fresh {
+		if err := s.addCategory(context.WithoutCancel(ctx), Category{Name: name, Kinds: []string{folder}, Filter: true}); err != nil {
+			slog.Error("Kategorie nicht angelegt", "name", name, "fehler", err)
+		}
 	}
 	return Saved{Path: change.NewPath}, nil, nil
 }

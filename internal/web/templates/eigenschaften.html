@@ -1,0 +1,27 @@
+{{template "oben" .}}
+<article class="weit">{{$kinds := .Config.Kinds}}
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
+<p>Eigenschaften sind Angaben am Anfang einer Seite, zum Beispiel Profession oder Schauplatz. Hier legst du fest, welche Kategorien es gibt.</p>
+{{if .Data.List}}<form method="post" data-warnen>
+<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Kategorie</th><th>Im Formular bei</th><th>Verzeichnis</th><th>Verwendet</th><th></th></tr></thead><tbody>
+{{range .Data.List}}{{$c := .}}<tr><td><input type="hidden" name="bekannt" value="{{.Name}}"><strong>{{.Name}}</strong></td>
+<td class="haken">{{range $kinds}}<label><input type="checkbox" name="art:{{$c.Name}}" value="{{.Folder}}"{{if $c.For .Folder}} checked{{end}}> {{.Plural}}</label> {{end}}</td>
+<td><label><input type="checkbox" name="filter:{{.Name}}" value="ja"{{if .Filter}} checked{{end}}> Als Filter</label></td>
+<td>{{.Pages}} {{if eq .Pages 1}}Seite{{else}}Seiten{{end}}, {{.Values}} {{if eq .Values 1}}Wert{{else}}Werte{{end}}</td>
+<td><button class="klein-knopf" name="tun" value="loeschen:{{.Name}}">Löschen</button></td></tr>
+{{end}}</tbody></table></div>
+<p><button class="knopf" name="tun" value="speichern">Speichern</button></p>
+<p class="hilfe">Beim Löschen verschwindet nur die Kategorie aus Formular und Filter. Die Angaben in den Seiten bleiben stehen.</p>
+</form>{{else}}<p>Noch gibt es keine Kategorien.</p>{{end}}
+{{if .Data.Unknown}}<section class="abschnitt"><h2>In Seiten gefunden, aber nicht festgelegt</h2>
+<form method="post"><ul>{{range .Data.Unknown}}<li>{{.Name}} ({{.Pages}} {{if eq .Pages 1}}Seite{{else}}Seiten{{end}}) <button class="klein-knopf" name="tun" value="aufnehmen:{{.Name}}">Aufnehmen</button></li>{{end}}</ul></form></section>{{end}}
+<section class="abschnitt"><h2>Neue Kategorie</h2>
+<form method="post" class="formular">
+<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="60"></label>
+<p class="haken">{{range $i, $k := $kinds}}<label><input type="checkbox" name="art" value="{{.Folder}}"{{if eq .Folder ""}} checked{{end}}> Im Formular bei {{.Plural}} anbieten</label>
+{{end}}<label><input type="checkbox" name="filter" value="ja" checked> Im Verzeichnis als Filter anbieten</label></p>
+<p><button class="knopf" name="tun" value="anlegen">Anlegen</button></p>
+</form></section>
+</article>
+{{template "unten" .}}

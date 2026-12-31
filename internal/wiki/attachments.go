@@ -366,14 +366,10 @@ func (e *pageEnv) Children(folder string, headings bool) []markup.Child {
 		}
 	}
 	slices.SortStableFunc(out, func(a, b markup.Child) int {
-		return strings.Compare(sortKey(pages.Base(a.Path)), sortKey(pages.Base(b.Path)))
+		return strings.Compare(pages.Fold(pages.Base(a.Path)), pages.Fold(pages.Base(b.Path)))
 	})
 	return out
 }
-
-var umlauts = strings.NewReplacer("ä", "a", "ö", "o", "ü", "u", "ß", "ss")
-
-func sortKey(name string) string { return umlauts.Replace(pages.Key(name)) }
 
 func (e *pageEnv) Content(f markup.File, limit int64) ([]byte, error) {
 	if f.Size > limit {
@@ -404,46 +400,4 @@ func (e *pageEnv) addLinks(r *markup.Result) {
 	for _, l := range e.links {
 		r.Links = append(r.Links, l)
 	}
-}
-
-// FindPages sucht Seiten nach Teilen ihres Namens. Zuerst kommen Namen, die
-// so beginnen.
-func (s *Service) FindPages(query string, limit int) []string {
-	words := strings.Fields(sortKey(query))
-	type hit struct {
-		path, key string
-		rank      int
-	}
-	var hits []hit
-	for _, f := range s.Versions.Files() {
-		h := hit{path: f.Path, key: sortKey(f.Path)}
-		name := pages.Base(h.key)
-		match := true
-		for i, w := range words {
-			switch {
-			case !strings.Contains(h.key, w):
-				match = false
-			case i == 0 && !strings.HasPrefix(name, w):
-				h.rank = 1
-				if !strings.Contains(name, w) {
-					h.rank = 2
-				}
-			}
-		}
-		if !match || pages.IsSystem(f.Path) && len(words) == 0 {
-			continue
-		}
-		hits = append(hits, h)
-	}
-	slices.SortFunc(hits, func(a, b hit) int {
-		if a.rank != b.rank {
-			return a.rank - b.rank
-		}
-		return strings.Compare(a.key, b.key)
-	})
-	out := make([]string, 0, min(limit, len(hits)))
-	for _, h := range hits[:min(limit, len(hits))] {
-		out = append(out, h.path)
-	}
-	return out
 }

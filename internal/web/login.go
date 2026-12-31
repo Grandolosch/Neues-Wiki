@@ -166,6 +166,8 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 		case "passwort":
 			notice = "passwort"
 			err = s.users.SetPassword(r.Context(), a, r.PostFormValue("bisher"), r.PostFormValue("passwort"), r.PostFormValue("wiederholung"), s.clientAddr(r))
+		case "anzeige":
+			err = s.users.SetDisplay(r.Context(), a.ID, s.display(r))
 		case "rechte":
 			notice = "angefragt"
 			err = s.users.RequestAccess(r.Context(), a.User)
@@ -197,6 +199,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 	}
 	s.form(w, r, status, "Mein Konto", trouble, "konto.html", map[string]any{
 		"Name": name, "Email": a.Email, "State": state, "Reason": reason, "Reset": a.Reset, "HasPassword": a.HasPassword,
+		"Display": a.Display, "Filters": s.filterChoices(a.Display),
 	})
 }
 

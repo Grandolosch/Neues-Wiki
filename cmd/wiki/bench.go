@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,12 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 )
 
+var (
+	firstNames = strings.Fields("Anna Berta Carl Dora Emil Frieda Georg Hanna Ida Jakob Käthe Ludwig")
+	surnames   = strings.Fields("Adler Bäcker Conrad Dietrich Ebert Fischer Graf Hübner Iversen Jäger Krämer Lorenz Möller Neumann Otto Pauli Quandt Richter Schäfer Thoma Ullrich Vogt Weber Zeller")
+	jobs       = strings.Fields("Astronom Bäcker Drucker Händler Kaufmann Maler Schreiber Uhrmacher")
+)
+
 func testName(i int) string {
 	switch {
 	case i%10 == 8:
@@ -24,10 +31,10 @@ func testName(i int) string {
 	case i%10 == 9:
 		return fmt.Sprintf("Fälle/Testfall %05d", i)
 	}
-	return fmt.Sprintf("Testperson %05d", i)
+	return fmt.Sprintf("%s %s %05d", firstNames[i%len(firstNames)], surnames[i/7%len(surnames)], i)
 }
 
-// testData legt Seiten mit Überschriften, Tabelle und zufälligen Links an.
+// testData legt Seiten mit Eigenschaften, Überschriften, Tabelle und zufälligen Links an.
 // Jeder Lauf erzeugt dieselben Seiten.
 func testData(args []string) error {
 	fs := flag.NewFlagSet("testdaten", flag.ExitOnError)
@@ -44,6 +51,13 @@ func testData(args []string) error {
 	const words = "Der Brief nennt mehrere Orte und eine Reise nach Süden, deren Verlauf nur aus späteren Abschriften bekannt ist. "
 	for i := range *count {
 		var b strings.Builder
+		if i%10 < 8 {
+			fmt.Fprintf(&b, "---\nBeteiligung: %s\nSchauplatz: [Ort %d, Stadt %d]\n", []string{"Verfasser", "Empfänger", "Zeuge"}[rnd.IntN(3)], rnd.IntN(300), rnd.IntN(40))
+			if rnd.IntN(4) > 0 {
+				fmt.Fprintf(&b, "Profession: %s\n", jobs[rnd.IntN(len(jobs))])
+			}
+			b.WriteString("---\n")
+		}
 		for s := range 4 + rnd.IntN(4) {
 			fmt.Fprintf(&b, "## Abschnitt %d\n\n", s+1)
 			for range 3 {
@@ -78,15 +92,40 @@ func measure(ctx context.Context, args []string) error {
 		return errors.New("anzahl und abrufe müssen größer als 0 sein")
 	}
 	rnd := rand.New(rand.NewPCG(3, 4))
-	times := make([]time.Duration, 0, *n)
+	person := func() string { return testName(rnd.IntN(*count) / 10 * 10) }
+	for _, job := range []struct {
+		name string
+		n    int
+		path func() string
+	}{
+		{"Seite öffnen", *n, func() string { return pages.URL(testName(rnd.IntN(*count))) }},
+		{"Schnellsuche", max(*n/10, 1), func() string {
+			name := []rune(person())
+			return "/-/api/vorschlaege?suche=" + url.QueryEscape(string(name[:min(len(name), 2+rnd.IntN(9))]))
+		}},
+		{"Volltextsuche", max(*n/100, 1), func() string { return "/-/suche?q=" + url.QueryEscape("reise "+strings.Fields(person())[1]) }},
+		{"Verzeichnis", max(*n/100, 1), func() string { return "/-/alle/1" }},
+		{"Verzeichnis mit Filter", max(*n/100, 1), func() string {
+			return "/-/alle/1?" + url.Values{"e": {"Profession:" + jobs[rnd.IntN(len(jobs))], fmt.Sprintf("Schauplatz:Stadt %d", rnd.IntN(40))}}.Encode()
+		}},
+	} {
+		if err := measureOne(ctx, job.name, *base, *cookie, job.n, job.path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func measureOne(ctx context.Context, name, base, cookie string, n int, path func() string) error {
+	times := make([]time.Duration, 0, n)
 	var size int64
-	for range *n {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, *base+pages.URL(testName(rnd.IntN(*count))), nil)
+	for range n {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path(), nil)
 		if err != nil {
 			return err
 		}
-		if *cookie != "" {
-			req.Header.Set("Cookie", *cookie)
+		if cookie != "" {
+			req.Header.Set("Cookie", cookie)
 		}
 		begin := time.Now()
 		res, err := http.DefaultClient.Do(req)
@@ -106,7 +145,7 @@ func measure(ctx context.Context, args []string) error {
 	}
 	slices.Sort(times)
 	at := func(p float64) time.Duration { return times[int(p*float64(len(times)-1))].Round(10 * time.Microsecond) }
-	fmt.Printf("%d Abrufe, im Schnitt %d KB\nüblich (50 %%): %v\nlangsam (95 %%): %v\nsehr langsam (99 %%): %v\n",
-		*n, size/int64(*n)/1024, at(.5), at(.95), at(.99))
+	fmt.Printf("%s: %d Abrufe, im Schnitt %d KB, üblich (50 %%) %v, langsam (95 %%) %v, sehr langsam (99 %%) %v\n",
+		name, n, size/int64(n)/1024, at(.5), at(.95), at(.99))
 	return nil
 }

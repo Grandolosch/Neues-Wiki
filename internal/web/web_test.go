@@ -143,7 +143,7 @@ func TestReading(t *testing.T) {
 		t.Errorf("unveränderte Seite: %d", c)
 	}
 	s.save("Quellen/Brief", "Da")
-	want("/Ada", 200, `<a href="/Quellen/Brief">Brief</a>`)
+	want("/Ada", 200, `<a href="/Quellen/Brief" id="verweis-1">Brief</a>`)
 	if c := get("/Ada", "If-None-Match", etag).Code; c != 200 {
 		t.Errorf("geänderte Seite: %d", c)
 	}
