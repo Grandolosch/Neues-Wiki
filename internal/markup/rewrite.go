@@ -47,6 +47,12 @@ func (r *Renderer) Rewrite(source []byte, links, files Replace) []byte {
 					edits = append(edits, edit{o.start, o.stop, quote(next)})
 				}
 			}
+		case *fileEmbed:
+			if files != nil {
+				if next, ok := files(n.ref); ok {
+					edits = append(edits, edit{n.start, n.stop, next})
+				}
+			}
 		case *ast.Link:
 			edits = append(edits, destination(n, n.Destination, body, files)...)
 		case *ast.Image:

@@ -26,6 +26,16 @@ Jede Änderung bleibt als Version erhalten. Über das Menü einer Seite siehst d
 
 Bilder und Dateien gehören immer zu einer Seite. Ziehe sie im Editor in den Text oder öffne im Menü „Anhänge“.
 
+## Mit Obsidian arbeiten
+
+Unter „Mein Konto“ und [Obsidian](/-/obsidian) bekommst du eine Erweiterung, mit der du die Seiten als Notizen auf deinem Gerät bearbeitest. Sie gleicht in beide Richtungen ab, alle paar Minuten von selbst oder über das Symbol mit den zwei Pfeilen.
+
+- Haben du und jemand im Wiki dieselbe Seite an **verschiedenen Stellen** geändert, führt das Wiki beides zusammen.
+- Bei **derselben Stelle** gilt der Text im Wiki. Deine Fassung liegt dann im Ordner `_Konflikte`.
+- Was im Wiki gelöscht wurde, kommt in Obsidian in den Ordner `.trash`. Hast du es gerade bearbeitet, bleibt es und wird im Wiki wieder angelegt.
+- Notizen umbenennen und löschen dürfen nur Admins. Bei allen anderen stellt der Abgleich sie wieder her.
+- Bilder liegen neben ihrer Notiz im Ordner `Name.dateien`. Eingefügte Bilder räumt die Erweiterung selbst dorthin.
+
 ## Kommentare und Tickets
 
 Unter jeder Seite kannst du Fragen stellen und auf andere antworten. Neue Antworten zeigt die Zahl am Kontosymbol. Vertrauliches gehört in ein **Support-Ticket**, das nur du und die Admins lesen.

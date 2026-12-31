@@ -545,10 +545,15 @@ type Saved struct {
 	Unchanged bool
 }
 
+// normal bringt einen eingegangenen Text in die Form, in der er gespeichert wird.
+func normal(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", ""), "\r\n", "\n")
+}
+
 // Save speichert eine neue oder geänderte Seite. Hat inzwischen jemand
 // anderes gespeichert, kommt ein Conflict zurück und nichts wird geändert.
 func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *Conflict, error) {
-	text := strings.ReplaceAll(strings.ReplaceAll(strings.ToValidUTF8(r.Text, "\uFFFD"), "\x00", ""), "\r\n", "\n")
+	text := normal(r.Text)
 	if len(text) > MaxFileSize {
 		return Saved{}, nil, UserError("Der Text ist zu lang, erlaubt sind 5 MB.")
 	}
@@ -773,12 +778,12 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 			return to, true
 		}
 		next := s.setup().renderer.Rewrite(raw, rename, func(ref string) (string, bool) {
-			page, name := markup.Ref(ref)
+			page, join, name := markup.Ref(ref)
 			if page == "" {
 				return "", false
 			}
 			page, ok := rename(page)
-			return page + "/" + name, ok
+			return page + join + name, ok
 		})
 		if bytes.Equal(raw, next) {
 			continue

@@ -33,7 +33,6 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 6. Beim Wechsel von Etappe 1 bis 4: Damit Personen unter ihrem Nachnamen stehen, in `daten/wiki.yaml` unter der Seitenart Person die Zeile `    sortierung: nachname` ergänzen und `docker compose restart wiki` ausführen. Kategorien, die in deinen Seiten schon stehen, übernimmt das Wiki von selbst.
 7. Beim Wechsel von Etappe 1 bis 5 vergibt das Wiki beim ersten Start von selbst Farben für alle vorhandenen Werte. Kategorien wie „Schauplatz“, „Herkunftsort“ oder „Wohnort“ gelten dabei als Orte. Prüfe das unter „Einstellungen“ und „Eigenschaften“ in der Spalte „Verwendung“.
 8. Beim Wechsel auf Etappe 8 ist nichts von Hand zu tun. Das Wiki bereitet beim ersten Start alle Seiten einmal neu auf. `wiki.yaml` gilt weiter, bis jemand eine Einstellung im Wiki ändert.
-
 9. Seit dem 31.12.2026 zählt für die Einordnung im Verzeichnis auch bei Namen mit Komma das letzte Wort: „N.N., Vogt zu Anholt“ steht unter A. Funktionsadressen des Vorgängersystems wie `/-/index` oder `/Name/history` führen zur passenden Ansicht.
 
 ## Umzug auf einen Server
@@ -108,6 +107,7 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 - Alle Seiten als ZIP herunterladen, auf Wunsch mit Kommentaren
 - Statistik über Aufrufe, Besucher und Ladezeiten, ohne festzuhalten, wer etwas gelesen hat
 - Änderungen als RSS und Atom, Seitenübersicht für Suchmaschinen, die zunächst ausgesperrt sind
+- Abgleich mit Obsidian in beide Richtungen, auch mit Bildern und auf mehreren Geräten
 - Hilfeseiten für Benutzer und Admins
 
 Die Seite „Formatierung“ in einem neuen Wiki zeigt jede Schreibweise mit Ergebnis.
@@ -157,6 +157,16 @@ Unter jeder Seite außer Systemseiten können Angemeldete kommentieren und antwo
 Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen sie unter „Einstellungen“ und „Kommentare“, wo Admins sie einer anderen Seite zuordnen können.
 
 Über „Support-Tickets“ erreichen Benutzer die Admins vertraulich. Admins können antworten, interne Notizen schreiben und ein Ticket als erledigt archivieren. Eine neue Nachricht holt es aus dem Archiv zurück. Ein Gespräch von sich aus beginnen Admins in der Benutzerverwaltung über „Nachricht schreiben“.
+
+## Abgleich mit Obsidian
+
+Die Erweiterung und eine Anleitung liegen im Wiki unter „Mein Konto“ und „Obsidian“ (`/-/obsidian`). Dort legt man für jedes Gerät einen Schlüssel an, der die Rechte des eigenen Kontos hat und sich einzeln entfernen lässt. Ein neues Passwort entwertet alle Schlüssel, ebenso das Zurückspielen einer Sicherung.
+
+Vor dem ersten Abgleich zeigt Obsidian, was geschehen würde. Danach merkt sich jedes Gerät den gemeinsamen Stand und überträgt nur Unterschiede. Änderungen an verschiedenen Stellen einer Seite führt das Wiki zusammen. Bei derselben Stelle gilt das Wiki, die andere Fassung liegt in Obsidian unter `_Konflikte`. Würden mehr als zehn Dateien verschwinden, fragt die Erweiterung vorher. Im Wiki steht jeder Abgleich als „Abgleich mit Obsidian“ im Verlauf und lässt sich zurücknehmen.
+
+Wer schon einen Tresor mit Notizen hat, kann ihn so auch ins Wiki bringen. Benötigt wird Obsidian ab Fassung 1.8.7. Handys erreichen das Wiki erst, wenn es auf einem Server läuft.
+
+Nicht übernommen werden Notizen, deren Eigenschaften am Anfang fehlerhaft sind, und Bilder, die mehrere Notizen benutzen und außerhalb eines Ordners `Name.dateien` liegen. Die Erweiterung nennt sie mit dem Grund.
 
 ## Konten und Rechte
 
@@ -213,6 +223,7 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 | `internal/web` | Adressen und Seitenvorlagen |
 | `beispiele` | Seiten und Einstellungen für ein neues Wiki |
 | `frontend` | bewegliche Teile der Oberfläche in React |
+| `frontend/obsidian` | Erweiterung für Obsidian: `plan.ts` entscheidet, `sync.ts` führt aus, `main.ts` verbindet mit Obsidian |
 
 ## Entwickeln und testen
 

@@ -25,7 +25,7 @@ import (
 
 // Version steigt, sobald sich das erzeugte HTML ändert. Dann werden beim
 // nächsten Start alle Seiten neu umgewandelt.
-const Version = 3
+const Version = 4
 
 const descriptionLength = 160
 
@@ -88,11 +88,14 @@ func New(opt Options) *Renderer {
 				util.Prioritized(blockParser{}, 50),
 				util.Prioritized(embedParser{}, 50),
 				util.Prioritized(mathBlockParser{}, 50),
+				util.Prioritized(remarksParser{}, 50),
 				util.Prioritized(abbrParser{}, 50), // vor Listen und Trennlinien
 			),
 			parser.WithInlineParsers(
 				util.Prioritized(citationParser{}, 150),
 				util.Prioritized(wikiLinkParser{opt.LabelFirst}, 199), // vor den normalen Links (200)
+				util.Prioritized(fileEmbedParser{wikiLinkParser{opt.LabelFirst}}, 198),
+				util.Prioritized(remarkParser{}, 190),
 				util.Prioritized(mathParser{}, 180),
 				util.Prioritized(markParser{}, 500),
 			),
@@ -108,6 +111,7 @@ func New(opt Options) *Renderer {
 				util.Prioritized(notesRenderer{}, 100),
 				util.Prioritized(codeRenderer{}, 100),
 				util.Prioritized(filesRenderer{}, 100),
+				util.Prioritized(obsidianRenderer{}, 100),
 			),
 		),
 	)
@@ -182,7 +186,7 @@ func (r *Renderer) Render(source []byte, env Env) (Result, error) {
 		}
 		switch n := n.(type) {
 		case *wikiLink:
-			if n.target != "" {
+			if n.target != "" && !st.isFile(n) {
 				key := pages.Key(n.target)
 				at, ok := seen[key]
 				if !ok {

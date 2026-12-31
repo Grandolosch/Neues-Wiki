@@ -17,12 +17,18 @@ import (
 // für scharfe Bildschirme. Das Original ist einen Klick entfernt.
 const widest = 1400
 
-// Ref zerlegt einen Verweis in Seite und Dateiname.
-func Ref(ref string) (page, name string) {
-	if i := strings.LastIndexByte(ref, '/'); i >= 0 {
-		return ref[:i], ref[i+1:]
+// Ref zerlegt einen Verweis in Seite und Dateiname. join steht dazwischen:
+// Neben Seite/bild.png gilt auch der Weg im Ordner, Seite.dateien/bild.png.
+func Ref(ref string) (page, join, name string) {
+	i := strings.LastIndexByte(ref, '/')
+	if i < 0 {
+		return "", "", ref
 	}
-	return "", ref
+	page, join, name = ref[:i], "/", ref[i+1:]
+	if cut := len(page) - len(pages.FilesSuffix); cut > 0 && strings.EqualFold(page[cut:], pages.FilesSuffix) {
+		page, join = page[:cut], pages.FilesSuffix+"/"
+	}
+	return page, join, name
 }
 
 // localRef liest das Ziel eines Links oder Bilds als Verweis auf einen
@@ -43,7 +49,7 @@ func localRef(dest []byte) (string, bool) {
 
 // file sucht den Anhang zu einem Verweis.
 func (st *state) file(ref string) (File, bool) {
-	page, name := Ref(pages.Clean(ref))
+	page, _, name := Ref(pages.Clean(ref))
 	return st.env.File(page, name)
 }
 

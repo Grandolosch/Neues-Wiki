@@ -23,7 +23,8 @@ type wikiLink struct {
 	label   string
 	start   int // Stelle des Seitennamens im Text
 	stop    int
-	nr      int // Nummer der Stelle auf der Seite, siehe Place
+	nr      int    // Nummer der Stelle auf der Seite, siehe Place
+	file    string // Adresse, wenn statt einer Seite ein Anhang gemeint ist
 }
 
 func (n *wikiLink) Kind() ast.NodeKind { return kindWikiLink }
@@ -87,6 +88,20 @@ func (p wikiLinkParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) a
 	return n
 }
 
+// isFile meldet, ob ein Link wie [[Urkunde.pdf]] einen Anhang meint.
+func (st *state) isFile(n *wikiLink) bool {
+	if !looksLikeFile(n.target) {
+		return false
+	}
+	if _, exists := st.env.Resolve(n.target); exists {
+		return false
+	}
+	if f, ok := st.file(n.target); ok {
+		n.file = f.URL()
+	}
+	return n.file != ""
+}
+
 type wikiLinkRenderer struct{}
 
 func (wikiLinkRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
@@ -98,6 +113,10 @@ func renderWikiLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (a
 		return ast.WalkContinue, nil
 	}
 	n := node.(*wikiLink)
+	if n.file != "" {
+		_, _ = w.WriteString(`<a href="` + esc(n.file) + `">` + esc(n.label) + `</a>`)
+		return ast.WalkSkipChildren, nil
+	}
 	var path string
 	exists := true
 	if n.target != "" {

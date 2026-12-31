@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p obsidian",
     "test": "node --test test/*.test.ts",
-    "build": "tsc --noEmit && vite build"
+    "build": "npm run check && vite build && vite build -c obsidian/vite.config.js"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -25,7 +25,14 @@
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "obsidian": "1.16.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "obsidian": {
+      "@codemirror/view": "$@codemirror/view",
+      "@codemirror/state": "$@codemirror/state"
+    }
   }
 }

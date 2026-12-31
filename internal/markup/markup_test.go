@@ -184,6 +184,18 @@ func TestFormatting(t *testing.T) {
 		{"Datei mit %20", "[Urkunde](zwei%20worte.pdf)", `<a href="/-/datei/5/zwei%20worte.pdf?v=bb">Urkunde</a>`},
 		{"Datei fehlt", "[x](nix.pdf)", `<a class="fehlt" title="Datei noch nicht vorhanden">x</a>`},
 		{"Link mit Vorschaubild", "[![V|80](bild.png)](bild.png)", `<a href="/-/datei/5/bild.png?v=0123456789abcdef"><img `},
+		{"Obsidian Bild", "![[klein.png]]", `<img src="/-/datei/5/klein.png?v=aa" width="100" height="50" alt=""`},
+		{"Obsidian Bild mit Maß", "a ![[klein.png|40]] b", `width="40" height="20" alt=""`},
+		{"Obsidian Bild mit Text", "![[klein.png|Karte]]", `height="50" alt="Karte"`},
+		{"Obsidian Bild in Tabelle", "|a|\n|-|\n|![[klein.png\\|40]]|", `width="40"`},
+		{"Obsidian Weg im Ordner", "![[Ada Lovelace.dateien/klein.png]] ![](<Ada Lovelace.dateien/klein.png>)", `alt="" loading="lazy"> <img src="/-/datei/5/klein.png?v=aa"`},
+		{"Obsidian Bild fehlt", "![[nix.png]]", `>nix.png</span>`},
+		{"Obsidian Seite eingebettet", "![[Ada Lovelace]]", `<p><a href="/Ada%20Lovelace">Ada Lovelace</a></p>`},
+		{"Obsidian Link auf Datei", "[[zwei worte.pdf|Urkunde]]", `<a href="/-/datei/5/zwei%20worte.pdf?v=bb">Urkunde</a>`},
+		{"Bemerkung im Satz", "a %%geheim%% b 5 %% c", "<p>a  b 5 %% c</p>"},
+		{"Bemerkung über Zeilen", "a %%geheim\nnoch%% b", "<p>a  b</p>"},
+		{"Bemerkung über Absätze", "vor\n%%\ngeheim\n\n- x\n%%\nnach", "<p>vor</p>\n<p>nach</p>"},
+		{"Bemerkung ohne Ende", "%% offen\n\nnach", "<p>%% offen</p>\n<p>nach</p>"},
 		{"Unbekannte Einbettung", "{{Quatsch a=1}}", "<p>{{Quatsch a=1}}</p>"},
 		{"InfoBox", "{{InfoBox titel=\"Kepler\" breite=300}}\nGeboren: 1571 in [[Ada Lovelace|A]]\nBeruf: *Astronom*\n\nFreier Text.\n{{/InfoBox}}\ndanach",
 			`<aside class="infobox rechts b-300"><p class="beschriftung">Kepler</p><table class="angaben"><tbody><tr><th scope="row">Geboren</th><td>1571 in <a href="/Ada%20Lovelace">A</a></td></tr><tr><th scope="row">Beruf</th><td><em>Astronom</em></td></tr></tbody></table><p>Freier Text.</p>` + "\n</aside>\n<p>danach</p>"},
@@ -242,9 +254,9 @@ func TestOwnBlocksStaySafe(t *testing.T) {
 }
 
 func TestRewriteFiles(t *testing.T) {
-	src := "![a](alt.png) ![b [c](x)|30](<alt.png> \"T\") [d](alt.png) `![](alt.png)` ![e](S/alt.png)\n\n{{ImageFrame datei=\"alt.png\" breite=3}}\n\n{{Video datei=alt.png}}\n"
+	src := "![a](alt.png) ![b [c](x)|30](<alt.png> \"T\") [d](alt.png) `![](alt.png)` ![e](S/alt.png) ![[alt.png|30]] ![[x.png]]\n\n{{ImageFrame datei=\"alt.png\" breite=3}}\n\n{{Video datei=alt.png}}\n"
 	got := string(New(Options{}).Rewrite([]byte(src), nil, func(s string) (string, bool) { return "neu (1).png", s == "alt.png" }))
-	want := "![a](<neu (1).png>) ![b [c](x)|30](<neu (1).png> \"T\") [d](<neu (1).png>) `![](alt.png)` ![e](S/alt.png)\n\n{{ImageFrame datei=\"neu (1).png\" breite=3}}\n\n{{Video datei=\"neu (1).png\"}}\n"
+	want := "![a](<neu (1).png>) ![b [c](x)|30](<neu (1).png> \"T\") [d](<neu (1).png>) `![](alt.png)` ![e](S/alt.png) ![[neu (1).png|30]] ![[x.png]]\n\n{{ImageFrame datei=\"neu (1).png\" breite=3}}\n\n{{Video datei=\"neu (1).png\"}}\n"
 	if got != want {
 		t.Errorf("bekommen:\n%s\nerwartet:\n%s", got, want)
 	}

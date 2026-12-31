@@ -378,13 +378,16 @@ func (s *Service) SetPassword(ctx context.Context, a *Session, current, password
 	})
 }
 
-// replacePassword entwertet auch alle Anmeldungen außer keep und alle
-// verschickten Links.
+// replacePassword entwertet auch alle Anmeldungen außer keep, die Schlüssel
+// der Geräte und alle verschickten Links.
 func replacePassword(ctx context.Context, tx pgx.Tx, user int64, hash string, keep []byte) error {
 	if _, err := tx.Exec(ctx, `UPDATE users SET password = $2 WHERE id = $1`, user, hash); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND hash <> $2`, user, append([]byte{}, keep...)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE user_id = $1`, user); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM tokens WHERE user_id = $1 AND purpose = 'passwort'`, user)

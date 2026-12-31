@@ -26,7 +26,7 @@ var tables = []string{"settings", "user_groups", "users", "access_requests", "dr
 // skipped fehlen in der Sicherung mit Absicht: Seiten, Links und Ähnliches entstehen neu
 // aus den Versionen, Anmeldungen sollen eine
 // Rückkehr nicht überleben, und Messwerte sind das Aufheben nicht wert.
-var skipped = []string{"migrations", "pages", "links", "page_uses", "index_state", "net_layout", "sessions", "tokens", "stat_traffic", "stat_loads"}
+var skipped = []string{"migrations", "pages", "links", "page_uses", "index_state", "net_layout", "sessions", "tokens", "devices", "stat_traffic", "stat_loads"}
 
 type table struct {
 	Name     string   `json:"tabelle"`

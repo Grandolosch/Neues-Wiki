@@ -630,6 +630,20 @@ func (s *Store) Head() int {
 	return len(s.changes)
 }
 
+// Sum ist die Prüfsumme einer Änderung. Sie hängt auch von allen früheren ab
+// und bezeichnet deshalb genau einen Stand. Ohne diese Änderung ist sie leer.
+func (s *Store) Sum(nr int) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	switch {
+	case nr > 0 && nr < len(s.changes):
+		return s.changes[nr].Prev
+	case nr > 0 && nr == len(s.changes):
+		return s.last
+	}
+	return ""
+}
+
 // Change liefert eine Änderung.
 func (s *Store) Change(nr int) (Change, bool) {
 	s.mu.RLock()

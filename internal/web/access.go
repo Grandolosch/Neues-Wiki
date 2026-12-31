@@ -101,6 +101,15 @@ func (s *Server) routes() []route {
 		{"GET /-/tickets/{id}", signedIn, s.ticket},
 		{"POST /-/tickets/{id}", signedIn, s.ticket},
 
+		{"GET /-/obsidian", signedIn, s.devices},
+		{"POST /-/obsidian", signedIn, s.devices},
+		{"GET /-/obsidian/erweiterung.zip", signedIn, s.plugin},
+		{"GET " + syncPrefix, toRead, s.syncState},
+		{"POST " + syncPrefix, toWrite, s.syncChanges},
+		{"POST " + syncPrefix + "/texte", toRead, s.syncTexts},
+		{"GET " + syncPrefix + "/datei/{id}", toRead, s.syncFile},
+		{"POST " + syncPrefix + "/datei", toUpload, s.syncUpload},
+
 		{"GET /-/kommentare/{path...}", toRead, s.pageComments},
 		{"GET /-/kommentar/{id}", toRead, s.showComment},
 		{"POST /-/kommentar/{id}", toComment, s.comment},
@@ -220,6 +229,19 @@ func (s *Server) setCookie(w http.ResponseWriter, secret string, stay bool, unti
 // identify stellt fest, wer angemeldet ist.
 func (s *Server) identify(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if secret := bearer(r); secret != "" {
+			a, err := s.users.LookupDevice(r.Context(), secret)
+			if err != nil {
+				s.fail(w, r, err)
+				return
+			}
+			if a == nil {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Dieser Schlüssel gilt nicht mehr. Erstelle im Wiki unter „Mein Konto“ und „Obsidian“ einen neuen."})
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, a)))
+			return
+		}
 		c, err := r.Cookie(s.cookieName())
 		if err == nil && !strings.HasPrefix(r.URL.Path, assetPrefix) {
 			a, err := s.users.Lookup(r.Context(), c.Value)

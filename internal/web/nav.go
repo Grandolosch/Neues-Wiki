@@ -100,6 +100,9 @@ func (s *Server) navigate(r *http.Request, v *view) {
 		if v.Who.CanWrite {
 			count("Meine Entwürfe", "/-/entwuerfe", 0)
 		}
+		if v.Who.CanRead {
+			count("Obsidian", "/-/obsidian", 0)
+		}
 		if !v.Who.Admin {
 			count("Support-Tickets", "/-/tickets", v.Who.Tickets)
 		}

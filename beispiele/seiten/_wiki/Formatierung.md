@@ -252,7 +252,7 @@ Längere Nebensachen stören so den Lesefluss nicht.
 
 ## Bilder und Anhänge
 
-Bilder und Dateien gehören zu einer Seite. Über „Anhänge“ im Menü oder im Editor lädst du sie hoch. Hinter dem senkrechten Strich steht die höchste Breite in Pixeln, mit `300x200` auch die höchste Höhe. Ein Klick öffnet das ganze Bild.
+Bilder und Dateien gehören zu einer Seite. Über „Anhänge“ im Menü oder im Editor lädst du sie hoch. Hinter dem senkrechten Strich steht die höchste Breite in Pixeln, mit `300x200` auch die höchste Höhe. Ein Klick öffnet das ganze Bild. Auch die Schreibweise von Obsidian gilt: `![[Marsbahn.png|300]]` zeigt dasselbe Bild. Was zwischen zwei `%%` steht, erscheint nicht auf der Seite, wohl aber im Quelltext.
 
 ```
 ![Bahn des Mars|300](Marsbahn.png)

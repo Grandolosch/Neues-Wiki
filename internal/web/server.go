@@ -268,7 +268,7 @@ var notices = map[string]string{
 	"willkommen":          "Dein Konto ist angelegt, und du bist angemeldet.",
 	"bestaetigt":          "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
 	"geaendert":           "Geändert.",
-	"passwort":            "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
+	"passwort":            "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet, auch die Schlüssel für Obsidian gelten nicht mehr.",
 	"neuespasswort":       "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
 	"angefragt":           "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
 	"beantwortet":         "Die Anfrage ist beantwortet.",

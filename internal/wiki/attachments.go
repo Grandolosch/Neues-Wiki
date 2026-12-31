@@ -254,12 +254,12 @@ func (s *Service) adjustFiles(ctx context.Context, by Author, file versions.File
 		}
 		env := s.env(f.Path)
 		next := s.setup().renderer.Rewrite(raw, nil, func(ref string) (string, bool) {
-			page, old := markup.Ref(pages.Clean(ref))
+			page, join, old := markup.Ref(pages.Clean(ref))
 			if hit, ok := env.File(page, old); !ok || hit.ID != file.ID {
 				return "", false
 			}
 			if page != "" {
-				return page + "/" + name, true
+				return page + join + name, true
 			}
 			return name, true
 		})

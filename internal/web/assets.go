@@ -18,6 +18,7 @@ const assetPrefix = "/-/dateien/"
 
 type assets struct {
 	CSS, JS string
+	Plugin  string // Fassung der Erweiterung für Obsidian
 	files   fs.FS
 }
 
@@ -47,7 +48,12 @@ func loadAssets() (assets, error) {
 			}
 		}
 	}
-	return a, nil
+	var plugin struct{ Version string }
+	if raw, err = fs.ReadFile(dist, "obsidian/manifest.json"); err == nil {
+		err = json.Unmarshal(raw, &plugin)
+	}
+	a.Plugin = plugin.Version
+	return a, err
 }
 
 // handler liefert die Dateien aus. In assets/ enthält jeder Name eine
