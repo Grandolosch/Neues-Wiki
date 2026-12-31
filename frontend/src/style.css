@@ -1,6 +1,7 @@
 @import './sizes.css';
 @import './farben.css';
 @import './netz.css';
+@import './austausch.css';
 /* Alle Farben, Schriften und Maße stehen hier oben an einer Stelle. */
 :root {
   color-scheme: light dark;
@@ -579,7 +580,7 @@ input[type='number'] { padding: .3rem .5rem; border: 1px solid color-mix(in srgb
 
 @media print {
   :root { color-scheme: light; --flaeche: #fff; }
-  .kopf, .leiste, .verzeichnis, .rueckverweise, .blaettern, .sprung, .meldung, .stand, .tabellenfuss, .datentabelle input, .zurueck { display: none !important; }
+  .kopf, .leiste, .verzeichnis, .rueckverweise, .blaettern, .sprung, .meldung, .stand, .tabellenfuss, .datentabelle input, .zurueck, .kommentare { display: none !important; }
   main, main:has(.breit) { display: block; margin: 0 !important; padding: 0; }
   body { font-size: 11pt; }
   a { color: inherit; }

@@ -11,7 +11,7 @@ const narrow = matchMedia('(max-width: 899px)')
 interface Props {
   sidebarSlot: HTMLElement
   /** submit: braucht ein Formular statt eines Links. first: beginnt einen neuen Abschnitt. */
-  links: { url: string; label: string; submit: boolean; first: boolean }[]
+  links: { url: string; label: string; submit: boolean; first: boolean; count: string }[]
 }
 
 export function Header({ sidebarSlot, links }: Props) {
@@ -167,6 +167,7 @@ function Menu({ links }: Pick<Props, 'links'>) {
           ) : (
             <a key={l.url} href={l.url} className={l.first ? 'neuer-abschnitt' : undefined}>
               {l.label}
+              {l.count && <b> {l.count}</b>}
             </a>
           ),
         )}

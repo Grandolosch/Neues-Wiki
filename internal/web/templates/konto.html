@@ -1,6 +1,7 @@
 {{template "oben" .}}
-<article>
+<article class="mittel">
 <header class="titel"><h1>{{.Title}}</h1></header>
+{{template "persoenlich" .}}
 <section class="abschnitt"><h2>Zugriff</h2>
 <p>{{.Data.Email}}<br>Status: <strong>{{.Data.State}}</strong></p>
 {{with .Data.Reason}}<p>Begründung: {{.}}</p>{{end}}

@@ -21,7 +21,7 @@ import (
 
 // tables sind alle Tabellen, deren Inhalt es nur in der Datenbank gibt. Die
 // Reihenfolge beachtet, welche auf welche verweist.
-var tables = []string{"settings", "user_groups", "users", "access_requests", "drafts"}
+var tables = []string{"settings", "user_groups", "users", "access_requests", "drafts", "comments", "notices", "tickets", "ticket_messages", "ticket_reads"}
 
 // skipped fehlen in der Sicherung mit Absicht: Seiten, Links und Ähnliches entstehen neu
 // aus den Versionen, und Anmeldungen sollen eine Rückkehr nicht überleben.

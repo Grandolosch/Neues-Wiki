@@ -34,6 +34,9 @@ type Session struct {
 	Reset   bool // Passwort darf ohne das alte gesetzt werden
 	Renewed bool // Laufzeit wurde gerade verlängert
 	Open    int  // offene Rechteanfragen: für Admins alle, sonst die eigene
+	Replies int  // ungelesene Antworten auf eigene Kommentare
+	OnPages int  // ungelesene Kommentare auf selbst bearbeiteten Seiten
+	Tickets int  // ungelesene Nachrichten in Support-Tickets
 	hash    []byte
 }
 
@@ -64,9 +67,14 @@ func (s *Service) Lookup(ctx context.Context, secret string) (*Session, error) {
 	}
 	a := &Session{hash: secretHash(secret)}
 	err := s.pool.QueryRow(ctx, `SELECT `+userColumns+`, s.stay, s.expires, coalesce(s.reset_until > now(), false),
-			CASE WHEN u.approved AND NOT u.admin THEN 0 ELSE (SELECT count(*) FROM access_requests WHERE state = 'offen' AND (u.admin OR user_id = u.id)) END
+			CASE WHEN u.approved AND NOT u.admin THEN 0 ELSE (SELECT count(*) FROM access_requests WHERE state = 'offen' AND (u.admin OR user_id = u.id)) END,
+			(SELECT count(*) FROM notices WHERE user_id = u.id AND NOT seen AND reply), (SELECT count(*) FROM notices WHERE user_id = u.id AND NOT seen AND NOT reply),
+			(SELECT count(*) FROM tickets t JOIN ticket_messages m ON m.ticket_id = t.id LEFT JOIN ticket_reads r ON r.ticket_id = t.id AND r.user_id = u.id
+				WHERE t.user_id = u.id AND m.kind <> 'notiz' AND m.id > coalesce(r.last, 0) AND m.user_id IS DISTINCT FROM u.id)
+			+ CASE WHEN u.admin THEN (SELECT count(*) FROM tickets t JOIN ticket_messages m ON m.ticket_id = t.id LEFT JOIN ticket_reads r ON r.ticket_id = t.id AND r.user_id = u.id
+				WHERE t.state = 'offen' AND t.user_id <> u.id AND m.id > coalesce(r.last, 0) AND m.user_id IS DISTINCT FROM u.id) ELSE 0 END
 		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = $1 AND s.expires > now()`, a.hash).
-		Scan(append(a.fields(), &a.Stay, &a.Expires, &a.Reset, &a.Open)...)
+		Scan(append(a.fields(), &a.Stay, &a.Expires, &a.Reset, &a.Open, &a.Replies, &a.OnPages, &a.Tickets)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

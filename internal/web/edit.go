@@ -49,11 +49,16 @@ func (s *Server) redirect(w http.ResponseWriter, r *http.Request, target, notice
 }
 
 func withNotice(target, notice string) string {
+	target, place, _ := strings.Cut(target, "#")
 	sep := "?"
 	if strings.Contains(target, "?") {
 		sep = "&"
 	}
-	return target + sep + "hinweis=" + notice
+	target += sep + "hinweis=" + notice
+	if place != "" {
+		target += "#" + place
+	}
+	return target
 }
 
 type createForm struct {

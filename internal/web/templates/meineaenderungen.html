@@ -1,0 +1,13 @@
+{{template "oben" .}}
+<article class="mittel">
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "persoenlich" .}}
+{{with .Data.Comments}}<section class="abschnitt"><h2>Kommentare auf Seiten, die du bearbeitet hast</h2>{{range .}}{{template "aufseite" .}}{{end}}</section>{{end}}
+<section class="abschnitt"><h2>Zuletzt bearbeitete Seiten</h2>
+{{if .Data.Pages}}<ol class="verlauf">{{range .Data.Pages}}<li>
+<p>{{if .URL}}<a href="{{.URL}}">{{.Path}}</a>{{else}}{{.Path}} <span class="hilfe">(Seite gibt es nicht mehr)</span>{{end}}</p>
+<p class="wann"><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a>, {{zeit .Time}}{{with .File}}, Anhang {{.}}{{end}}</p></li>{{end}}</ol>
+{{if ge (len .Data.Pages) .Data.Max}}<p class="hilfe">Hier stehen die letzten {{.Data.Max}} Seiten.</p>{{end}}
+{{else}}<p>Du hast noch keine Seite bearbeitet.</p>{{end}}</section>
+</article>
+{{template "unten" .}}

@@ -1,0 +1,10 @@
+{{template "oben" .}}
+<article class="mittel">
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "persoenlich" .}}
+{{range .Data.Stray}}{{template "aufseite" .}}{{end}}
+{{range .Data.Threads}}<div class="gespraech"><p class="ort">{{template "seitenname" .}}</p>{{template "gruppe" .}}</div>
+{{else}}{{if not .Data.Stray}}<p>Du hast noch nichts kommentiert. Sobald jemand auf einen Kommentar von dir antwortet, siehst du das hier und als Zahl oben am Kontosymbol.</p>{{end}}{{end}}
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}

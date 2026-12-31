@@ -1,0 +1,42 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="{{seite .Path}}">Zur Seite</a></p></header>
+{{range .Data}}{{template "gruppe" .}}{{else}}<p>Hier gibt es noch keine Kommentare.</p>{{end}}
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}
+
+{{/* Abschnitt unter einem Text */}}
+{{define "kommentare"}}<section class="kommentare" id="kommentare" aria-labelledby="w-kommentare"><h2 id="w-kommentare">Kommentare{{with .Count}} <span class="zahl">{{.}}</span>{{end}}</h2>
+{{if .MayWrite}}<form method="post" action="/-/kommentar/neu" class="antwort" data-warnen><input type="hidden" name="seite" value="{{.PageID}}">
+<textarea class="mehrzeilig" name="text" rows="3" required maxlength="{{.Max}}" aria-label="Neuer Kommentar" placeholder="Kommentar schreiben"></textarea>
+<p class="knoepfe"><button class="knopf">Kommentieren</button><span class="hilfe">Alle Leser sehen deinen Kommentar mit deinem Namen. Links auf Seiten: [[Seitenname]]</span></p></form>
+{{else if .Login}}<p><a href="{{.Login}}">Melde dich an</a>, um zu kommentieren.</p>{{end}}
+{{range .Threads}}{{template "gruppe" .}}{{end}}
+{{with .All}}<p><a href="{{.}}">Alle Kommentare anzeigen</a></p>{{end}}</section>{{end}}
+
+{{/* Punkt ist eine Gruppe: ein Kommentar mit seinen Antworten */}}
+{{define "gruppe"}}<div class="gruppe">{{template "kommentar" .}}{{with .Replies}}<div class="antworten">{{range .}}{{template "kommentar" .}}{{end}}</div>{{end}}</div>{{end}}
+
+{{define "kommentar"}}<article class="kommentar{{if .New}} neu{{end}}" id="k-{{.ID}}">{{if .Deleted}}<p class="hilfe">Dieser Kommentar ist gelöscht.</p>{{else}}
+<p class="wann"><strong>{{.Author}}</strong>{{if .Imported}} (übernommen, ohne Konto){{end}}, {{if .Link}}<a href="{{.Link}}" title="Adresse dieses Kommentars">{{end}}<time datetime="{{iso .Created}}">{{zeit .Created}}</time>{{if .Link}}</a>{{end}}{{if .Edited}} (bearbeitet){{end}}{{if .New}} <b class="marke-neu">neu</b>{{end}}</p>
+<div class="beitrag">{{.HTML}}</div>
+{{if or .MayAnswer .MayChange}}<div class="taten">
+{{if .MayAnswer}}<details><summary>Antworten</summary><form method="post" action="/-/kommentar/{{.ID}}" class="antwort" data-warnen>
+<textarea class="mehrzeilig" name="text" rows="3" required maxlength="5000" aria-label="Antwort an {{.Author}}"></textarea><p><button class="knopf" name="tun" value="antworten">Antworten</button></p></form></details>{{end}}
+{{if .MayChange}}<details><summary>Ändern</summary><form method="post" action="/-/kommentar/{{.ID}}" class="antwort" data-warnen>
+<textarea class="mehrzeilig" name="text" rows="4" required maxlength="5000" aria-label="Kommentar ändern">{{.Text}}</textarea><p><button class="knopf" name="tun" value="aendern">Speichern</button></p></form></details>
+<details><summary>Löschen</summary><form method="post" action="/-/kommentar/{{.ID}}" class="antwort">{{if .Page}}<input type="hidden" name="zurueck" value="/-/kommentare">{{end}}
+<p class="hilfe">Der Text ist dann endgültig weg. An seiner Stelle steht ein Hinweis.</p>
+<p><label><input type="checkbox" name="sicher" value="ja" required> Ja, {{if .Own}}meinen Kommentar{{else}}den Kommentar von {{.Author}}{{end}} löschen</label></p><p><button class="knopf gefahr" name="tun" value="loeschen">Löschen</button></p></form></details>{{end}}
+</div>{{end}}{{end}}</article>{{end}}
+
+{{/* Kommentar in einer Liste über mehrere Seiten */}}
+{{define "aufseite"}}<div class="gruppe"><p class="ort">{{template "seitenname" .}}</p>{{template "kommentar" .}}</div>{{end}}
+
+{{define "seitenname"}}{{if .Link}}<a href="{{.Link}}">{{.Page}}</a>{{else}}{{.Page}} <span class="hilfe">(Seite gibt es nicht mehr)</span>{{end}}{{end}}
+
+{{/* Reiter des persönlichen Bereichs, Punkt ist die ganze Ansicht */}}
+{{define "persoenlich"}}<nav class="reiter" aria-label="Persönlicher Bereich">{{template "reiter" .MyNav}}</nav>{{end}}
+
+{{define "reiter"}}{{range .}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}{{with .Count}} <b>{{.}}</b>{{end}}</a>{{end}}{{end}}

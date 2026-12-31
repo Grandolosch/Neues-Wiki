@@ -119,7 +119,7 @@ func (s *Server) legend(w http.ResponseWriter, r *http.Request) {
 	}
 	admin := s.allowed(r, adminOnly)
 	for _, g := range groups {
-		d.Tabs = append(d.Tabs, navItem{g.Title, legendURL("", g.ID, ""), g.ID == d.Group.ID})
+		d.Tabs = append(d.Tabs, navItem{Title: g.Title, URL: legendURL("", g.ID, ""), Current: g.ID == d.Group.ID})
 	}
 	d.Places = d.Group.ID == legend.Places
 	l := s.wiki.Legend()

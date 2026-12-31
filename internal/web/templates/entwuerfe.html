@@ -1,6 +1,7 @@
 {{template "oben" .}}
-<article>
+<article class="mittel">
 <header class="titel"><h1>{{.Title}}</h1></header>
+{{template "persoenlich" .}}
 {{range .Data}}<section class="datei"><h2><a href="/-/bearbeiten{{seite .Path}}">{{.Path}}</a></h2>
 <p class="wann">Gesichert am {{zeit .Changed}}</p>
 <details class="volltext"><summary>Text ansehen</summary><pre>{{.Text}}</pre></details>

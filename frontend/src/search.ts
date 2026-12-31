@@ -44,3 +44,15 @@ export function revealTarget() {
   addEventListener('hashchange', reveal)
   reveal()
 }
+
+/** Vorschläge für ein Feld, in das ein Seitenname gehört. */
+export function suggestPage(input: HTMLInputElement) {
+  offerSuggestions<string>(input, {
+    min: 2,
+    load: (query, signal) => loadJSON('/-/api/seiten?suche=' + encodeURIComponent(query), signal),
+    label: (page) => [page],
+    choose: (page) => {
+      input.value = page
+    },
+  })
+}

@@ -1,6 +1,6 @@
 {{template "oben" .}}
 <article>{{$u := .Data.User}}
-<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/benutzer">Alle Benutzer</a>{{if $u.ID}} · <a href="/-/benutzer/{{$u.ID}}/bearbeitungen">Letzte Bearbeitungen</a>{{end}}</p></header>
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/benutzer">Alle Benutzer</a>{{if $u.ID}} · <a href="/-/benutzer/{{$u.ID}}/bearbeitungen">Letzte Bearbeitungen</a>{{if not .Data.Self}} · <a href="/-/tickets/neu?konto={{$u.ID}}">Nachricht schreiben</a>{{end}}{{end}}</p></header>
 <form method="post" action="/-/benutzer/{{if $u.ID}}{{$u.ID}}{{else}}neu{{end}}" class="formular" data-warnen>
 <label class="feld">Name<input type="text" name="name" value="{{$u.Name}}" required maxlength="80" autocomplete="off"></label>
 <label class="feld">E-Mail-Adresse<input type="email" name="email" value="{{$u.Email}}" required maxlength="254" autocomplete="off"></label>
@@ -14,7 +14,7 @@
 </form>
 {{if and $u.ID (not .Data.Self)}}<form method="post" action="/-/benutzer/{{$u.ID}}/loeschen" class="formular zuruecknehmen">
 <h2>Konto löschen</h2>
-<p>Das lässt sich nicht zurücknehmen. Bearbeitungen des Kontos bleiben mit seinem Namen erhalten, Entwürfe gehen verloren.</p>
+<p>Das lässt sich nicht zurücknehmen. Bearbeitungen des Kontos und Kommentare bleiben mit seinem Namen erhalten. Entwürfe und Support-Tickets gehen verloren.</p>
 <p><label><input type="checkbox" name="sicher" value="ja" required> Ja, dieses Konto löschen</label></p>
 <p><button class="knopf gefahr">Konto löschen</button></p>
 </form>{{end}}

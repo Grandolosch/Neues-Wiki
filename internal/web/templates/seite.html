@@ -5,6 +5,7 @@
 {{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
 <div class="text">{{.Content}}</div>
 {{if .Data.Nr}}<footer class="stand">Zuletzt geändert: {{template "wann" .Data}}</footer>{{end}}
+{{with .Comments}}{{template "kommentare" .}}{{end}}
 </article>
 {{with .Headings}}<aside class="verzeichnis breit" aria-labelledby="w-toc"><h2 id="w-toc">Auf dieser Seite</h2>{{template "toc" .}}</aside>{{end}}
 {{with .Net}}<aside class="netzspalte" id="w-netz" data-netz-seite="{{$.Path}}" aria-label="Netz dieser Seite"></aside>{{end}}

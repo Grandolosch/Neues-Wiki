@@ -1143,3 +1143,8 @@ func (s *Service) Discard(choice []string) error {
 	s.findDeviations()
 	return nil
 }
+
+// Resolve findet die Seite zu einem Wiki-Link.
+func (s *Service) Resolve(target string) (path string, exists bool) {
+	return s.resolver.Load().Resolve(target)
+}

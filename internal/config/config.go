@@ -23,6 +23,8 @@ type Kind struct {
 	Plural string `yaml:"mehrzahl"`
 	Folder string `yaml:"ordner"`
 	Sort   string `yaml:"sortierung"` // "titel" oder "nachname"
+
+	NoComments bool `yaml:"ohne_kommentare"`
 }
 
 // Surname meldet, ob Seiten dieser Art nach dem Nachnamen geordnet sind.

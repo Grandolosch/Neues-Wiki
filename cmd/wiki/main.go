@@ -30,6 +30,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
+	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
 	"github.com/Grandolosch/Neues-Wiki/internal/web"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
@@ -102,12 +103,16 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(err, service.Close())
 	}
+	talks, err := talk.Open(ctx, db.Pool())
+	if err != nil {
+		return errors.Join(err, service.Close())
+	}
 	saver, err := backup.New(env("WIKI_SICHERUNGEN", "sicherungen"), dataDir, env("WIKI_SICHERN_UM", "03:00"), cfg.Location(), db.Pool(), service.Versions)
 	if err != nil {
 		return errors.Join(err, service.Close())
 	}
 	site, err := web.New(web.Options{
-		Config: cfg, Store: db, Wiki: service, Users: users, Mailer: mailer, Backup: saver,
+		Config: cfg, Store: db, Wiki: service, Users: users, Talk: talks, Mailer: mailer, Backup: saver,
 		Hosts: strings.Split(env("WIKI_NAMEN", "localhost,127.0.0.1,::1"), ","), Address: address(), Proxy: os.Getenv("WIKI_HINTER_PROXY") == "ja",
 	})
 	if err != nil {

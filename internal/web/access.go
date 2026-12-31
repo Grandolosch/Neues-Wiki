@@ -23,6 +23,7 @@ const (
 	open need = iota // immer erreichbar
 	toRead
 	signedIn
+	toComment // angemeldet und mit Leserecht
 	toWrite
 	toUpload
 	adminOnly
@@ -80,6 +81,17 @@ func (s *Server) routes() []route {
 
 		{"GET /-/konto", signedIn, s.account},
 		{"POST /-/konto", signedIn, s.account},
+		{"GET /-/meine-kommentare", toComment, s.myComments},
+		{"GET /-/meine-aenderungen", toComment, s.myChanges},
+		{"GET /-/tickets", signedIn, s.tickets},
+		{"GET /-/tickets/neu", signedIn, s.newTicket},
+		{"POST /-/tickets/neu", signedIn, s.newTicket},
+		{"GET /-/tickets/{id}", signedIn, s.ticket},
+		{"POST /-/tickets/{id}", signedIn, s.ticket},
+
+		{"GET /-/kommentare/{path...}", toRead, s.pageComments},
+		{"GET /-/kommentar/{id}", toRead, s.showComment},
+		{"POST /-/kommentar/{id}", toComment, s.comment},
 
 		{"GET /-/neu", toWrite, s.create},
 		{"GET /-/bearbeiten/{path...}", toWrite, s.edit},
@@ -125,6 +137,8 @@ func (s *Server) routes() []route {
 		{"POST /-/legende/wert", adminOnly, s.legendValue},
 		{"GET /-/legende/region", adminOnly, s.legendRegion},
 		{"POST /-/legende/region", adminOnly, s.legendRegion},
+		{"GET /-/kommentare", adminOnly, s.allComments},
+		{"POST /-/kommentare", adminOnly, s.allComments},
 		{"GET /-/mail", adminOnly, s.mailSettings},
 		{"POST /-/mail", adminOnly, s.mailSettings},
 		{"GET /-/sicherungen", adminOnly, s.backups},
@@ -212,6 +226,8 @@ func (s *Server) allowed(r *http.Request, n need) bool {
 		return level >= s.users.Settings().Read
 	case signedIn:
 		return level >= accounts.Registered
+	case toComment:
+		return level >= max(accounts.Registered, s.users.Settings().Read)
 	case toWrite:
 		return level >= s.users.Settings().WriteLevel()
 	case toUpload:
@@ -254,7 +270,7 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, n need) {
 		return
 	}
 	set := s.users.Settings()
-	enough := n == signedIn || n == toRead && set.Read == accounts.Registered
+	enough := n == signedIn || (n == toRead || n == toComment) && set.Read <= accounts.Registered
 	target := "/-/anmelden"
 	if r.Method == http.MethodGet {
 		target += "?weiter=" + url.QueryEscape(r.URL.RequestURI())
@@ -270,6 +286,8 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, n need) {
 		level = set.Read
 	case signedIn:
 		level = accounts.Registered
+	case toComment:
+		level = max(accounts.Registered, set.Read)
 	case toWrite:
 		level = set.WriteLevel()
 	case toUpload:
@@ -327,7 +345,11 @@ type viewer struct {
 	CanWrite   bool
 	CanAsk     bool // darf Bearbeitungsrechte anfordern
 	Admin      bool
+	CanComment bool
 	Requests   int // offene Rechteanfragen
+	Replies    int // ungelesene Antworten auf eigene Kommentare
+	OnPages    int // ungelesene Kommentare auf selbst bearbeiteten Seiten
+	Tickets    int // ungelesene Nachrichten in Support-Tickets
 	Deviations int
 	NoBackup   bool // die letzte Sicherung ist gescheitert
 	NoAccounts bool // das erste Konto fehlt noch
@@ -339,6 +361,10 @@ func (s *Server) viewer(r *http.Request) viewer {
 	v := viewer{
 		ID: a.ID, Name: a.Name, CanRead: s.allowed(r, toRead), CanWrite: s.allowed(r, toWrite),
 		CanAsk: a.Level() == accounts.Registered && a.Open == 0, NoAccounts: !s.users.Started(),
+		CanComment: s.allowed(r, toComment), Tickets: a.Tickets,
+	}
+	if v.CanComment {
+		v.Replies, v.OnPages = a.Replies, a.OnPages
 	}
 	v.CanJoin = v.NoAccounts || s.users.Settings().Registration
 	if a.Level() == accounts.Admin {
@@ -349,7 +375,7 @@ func (s *Server) viewer(r *http.Request) viewer {
 }
 
 // Count steht als Zahl am Kontosymbol.
-func (v viewer) Count() int { return v.Requests }
+func (v viewer) Count() int { return v.Requests + v.Replies + v.OnPages + v.Tickets }
 
 func (v viewer) key() string {
 	sum := sha256.Sum256(fmt.Appendf(nil, "%+v", v))

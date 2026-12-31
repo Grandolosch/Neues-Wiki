@@ -4,7 +4,7 @@ import { enableCopying, enableUploads } from './files'
 import { addPasswordToggles, guardForms } from './forms'
 import { Header } from './Header'
 import { enablePanel } from './net/panel'
-import { enableSearch, revealTarget } from './search'
+import { enableSearch, revealTarget, suggestPage } from './search'
 import { listenForShortcuts } from './shortcuts'
 import { followHeadings, toggleContents } from './toc'
 import './style.css'
@@ -12,7 +12,7 @@ import './style.css'
 const menu = document.getElementById('w-menue')
 const sidebarSlot = document.getElementById('w-leiste-knopf')
 if (menu && sidebarSlot) {
-  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '', submit: 'senden' in a.dataset, first: 'gruppe' in a.dataset }))
+  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '', submit: 'senden' in a.dataset, first: 'gruppe' in a.dataset, count: a.dataset.zahl ?? '' }))
   createRoot(menu).render(<Header sidebarSlot={sidebarSlot} links={links} />)
 }
 followHeadings()
@@ -52,6 +52,8 @@ const map = document.getElementById('w-karte')
 if (map) void import('./net/map').then((m) => m.showMap(map))
 
 if (document.querySelector('.legende')) void import('./legend').then((m) => m.enhanceLegend())
+
+for (const input of document.querySelectorAll<HTMLInputElement>('input[data-seite]')) suggestPage(input)
 
 const users = document.getElementById('w-benutzer')
 if (users) {

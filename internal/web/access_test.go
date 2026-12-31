@@ -41,7 +41,7 @@ func TestEveryRouteChecksItsRight(t *testing.T) {
 			continue
 		}
 		path = strings.NewReplacer("{path...}", "Ada", "{nr}", "1", "{id}", "1", "{name}", "x").Replace(path)
-		first := map[need]int{open: 0, toRead: 0, signedIn: 1, toWrite: 2, toUpload: 2, adminOnly: 3}[rt.need]
+		first := map[need]int{open: 0, toRead: 0, signedIn: 1, toComment: 1, toWrite: 2, toUpload: 2, adminOnly: 3}[rt.need]
 		for level, who := range roles {
 			s.who = who
 			if w := s.do(method, path, ""); denied(w) != (level < first) {
@@ -82,6 +82,26 @@ func TestRightsTable(t *testing.T) {
 		}},
 		{"Versionen ansehen", 0, func() bool { return s.do("GET", "/-/version/"+id+"/1", "").Code == 200 }},
 		{"Persönliche Einstellungen", 1, func() bool { return s.do("GET", "/-/konto", "").Code == 200 }},
+		{"Kommentieren", 1, func() bool {
+			before := s.srv.talk.State(page).Count
+			s.do("POST", "/-/kommentar/neu", form("seite", id, "text", "von "+s.who))
+			return s.srv.talk.State(page).Count > before
+		}},
+		{"Fremde Kommentare bearbeiten", 3, func() bool {
+			c, err := s.srv.talk.Write(context.Background(), accounts.User{ID: 2, Name: "frei"}, page, 0, "fremd für "+s.who, nil)
+			if s.who == "frei" {
+				c, err = s.srv.talk.Write(context.Background(), accounts.User{ID: 1, Name: "admin"}, page, 0, "vom Admin", nil)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s.do("POST", "/-/kommentar/"+itoa(c), form("tun", "aendern", "text", "geändert "+s.who)).Code == 303 &&
+				s.do("POST", "/-/kommentar/"+itoa(c), form("tun", "loeschen", "sicher", "ja")).Code == 303
+		}},
+		{"Kommentare des ganzen Wikis verwalten", 3, func() bool { return s.do("GET", "/-/kommentare", "").Code == 200 }},
+		{"Support-Tickets schreiben", 1, func() bool {
+			return s.do("POST", "/-/tickets/neu", form("betreff", "Von "+s.who, "text", "x")).Code == 303
+		}},
 		{"Seiten anlegen", 2, changes(func() *httptest.ResponseRecorder {
 			return s.do("POST", "/-/api/speichern", `{"path":"Neu `+s.who+`","text":"x"}`)
 		})},

@@ -26,6 +26,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
+	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
@@ -43,6 +44,7 @@ type Server struct {
 	cfg       config.Config
 	wiki      *wiki.Service
 	users     *accounts.Service
+	talk      *talk.Service
 	mailer    *mail.Mailer
 	backup    *backup.Service
 	secure    bool            // nur über HTTPS erreichbar
@@ -64,6 +66,7 @@ type Options struct {
 	Store   *store.Store
 	Wiki    *wiki.Service
 	Users   *accounts.Service
+	Talk    *talk.Service
 	Mailer  *mail.Mailer
 	Backup  *backup.Service
 	Hosts   []string // Rechnernamen, unter denen das Wiki antwortet
@@ -119,7 +122,7 @@ func New(o Options) (*Server, error) {
 		allowed[strings.ToLower(strings.TrimSpace(h))] = true
 	}
 	return &Server{
-		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, mailer: o.Mailer, backup: o.Backup,
+		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, talk: o.Talk, mailer: o.Mailer, backup: o.Backup,
 		secure: address.Scheme == "https", proxy: o.Proxy, hosts: allowed, loc: loc, assets: a, tmpl: tmpl,
 		searching: make(chan struct{}, 2),
 		geo:       geo.New(cfg.PlaceSearch),
@@ -151,6 +154,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 type navItem struct {
 	Title, URL string
 	Current    bool
+	Count      int // ungelesen oder offen
 }
 
 // view enthält alles, was die Vorlagen anzeigen.
@@ -179,6 +183,8 @@ type view struct {
 	Who         viewer
 	Login       string    // Ziel nach dem Anmelden
 	AdminNav    []navItem // Reiter der Verwaltung
+	MyNav       []navItem // Reiter des persönlichen Bereichs
+	Comments    *commentsView
 	Notice      string
 	Problem     string
 	NoIndex     bool
@@ -211,30 +217,36 @@ func (s *Server) pageActions(r *http.Request, path string) actions {
 // notices sind kurze Meldungen nach einer Weiterleitung. In der Adresse steht
 // nur ihr Kürzel, damit niemand über einen Link eigene Texte einschleust.
 var notices = map[string]string{
-	"gespeichert":       "Gespeichert.",
-	"unveraendert":      "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
-	"vorhanden":         "Diese Seite gibt es schon.",
-	"umbenannt":         "Umbenannt.",
-	"geloescht":         "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
-	"angemeldet":        "Angemeldet.",
-	"abgemeldet":        "Abgemeldet.",
-	"willkommen":        "Dein Konto ist angelegt, und du bist angemeldet.",
-	"bestaetigt":        "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
-	"geaendert":         "Geändert.",
-	"passwort":          "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
-	"neuespasswort":     "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
-	"angefragt":         "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
-	"beantwortet":       "Die Anfrage ist beantwortet.",
-	"angelegt":          "Angelegt.",
-	"entfernt":          "Gelöscht.",
-	"testmail":          "Die Testmail ist verschickt. Sieh in deinem Postfach nach.",
-	"sicherung":         "Die Sicherung läuft. Lade die Seite gleich neu.",
-	"zurueck":           "Zurückgenommen.",
-	"hochgeladen":       "Hochgeladen.",
-	"ersetzt":           "Ersetzt. Die bisherige Fassung bleibt erhalten.",
-	"wiederhergestellt": "Diese Fassung ist wieder die aktuelle.",
-	"uebernommen":       "Als neue Version übernommen.",
-	"verworfen":         "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
+	"gespeichert":         "Gespeichert.",
+	"unveraendert":        "Du hast nichts geändert, deshalb ist keine neue Version entstanden.",
+	"vorhanden":           "Diese Seite gibt es schon.",
+	"umbenannt":           "Umbenannt.",
+	"geloescht":           "Gelöscht. Du kannst das mit „Zurücknehmen“ rückgängig machen.",
+	"angemeldet":          "Angemeldet.",
+	"abgemeldet":          "Abgemeldet.",
+	"willkommen":          "Dein Konto ist angelegt, und du bist angemeldet.",
+	"bestaetigt":          "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
+	"geaendert":           "Geändert.",
+	"passwort":            "Dein Passwort ist geändert. Alle anderen Geräte sind abgemeldet.",
+	"neuespasswort":       "Du bist angemeldet. Bitte setze jetzt ein neues Passwort.",
+	"angefragt":           "Deine Anfrage ist gestellt. Die Antwort erscheint hier.",
+	"beantwortet":         "Die Anfrage ist beantwortet.",
+	"angelegt":            "Angelegt.",
+	"entfernt":            "Gelöscht.",
+	"testmail":            "Die Testmail ist verschickt. Sieh in deinem Postfach nach.",
+	"sicherung":           "Die Sicherung läuft. Lade die Seite gleich neu.",
+	"zurueck":             "Zurückgenommen.",
+	"kommentiert":         "Dein Kommentar ist gespeichert.",
+	"kommentar-geloescht": "Der Kommentar ist gelöscht.",
+	"zugeordnet":          "Die Kommentare gehören jetzt zu dieser Seite.",
+	"gesendet":            "Gesendet.",
+	"notiert":             "Notiert. Nur Admins sehen das.",
+	"ticket-archiv":       "Das Ticket liegt jetzt im Archiv.",
+	"hochgeladen":         "Hochgeladen.",
+	"ersetzt":             "Ersetzt. Die bisherige Fassung bleibt erhalten.",
+	"wiederhergestellt":   "Diese Fassung ist wieder die aktuelle.",
+	"uebernommen":         "Als neue Version übernommen.",
+	"verworfen":           "Verworfen. Die Dateien liegen im Ordner daten/papierkorb.",
 }
 
 type tocItem struct {
@@ -272,7 +284,7 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	}
 	here := r.URL.EscapedPath()
 	add := func(list *[]navItem, title, target string) {
-		*list = append(*list, navItem{title, target, target == here})
+		*list = append(*list, navItem{Title: title, URL: target, Current: target == here})
 	}
 	for _, p := range s.cfg.FooterPages {
 		add(&v.Footer, pages.Base(pages.Clean(p)), pages.URL(pages.Clean(p)))
@@ -283,11 +295,30 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	if v.Who.Admin {
 		add(&v.AdminNav, "Benutzer", "/-/benutzer")
 		add(&v.AdminNav, "Rechteanfragen", "/-/anfragen")
+		v.AdminNav[1].Count = v.Who.Requests
+		add(&v.AdminNav, "Kommentare", "/-/kommentare")
+		add(&v.AdminNav, "Support-Tickets", "/-/tickets")
+		v.AdminNav[len(v.AdminNav)-1].Count = v.Who.Tickets
 		add(&v.AdminNav, "Berechtigungen", "/-/berechtigungen")
 		add(&v.AdminNav, "Eigenschaften", "/-/eigenschaften")
 		add(&v.AdminNav, "E-Mail", "/-/mail")
 		add(&v.AdminNav, "Sicherungen", "/-/sicherungen")
 		add(&v.AdminNav, "Außerhalb geändert", "/-/abweichungen")
+	}
+	if v.Who.ID != 0 {
+		count := func(title, target string, n int) {
+			add(&v.MyNav, title, target)
+			v.MyNav[len(v.MyNav)-1].Count = n
+		}
+		count("Mein Konto", "/-/konto", 0)
+		if v.Who.CanComment {
+			count("Meine Kommentare", "/-/meine-kommentare", v.Who.Replies)
+			count("Mein Änderungsverlauf", "/-/meine-aenderungen", v.Who.OnPages)
+		}
+		if v.Who.CanWrite {
+			count("Meine Entwürfe", "/-/entwuerfe", 0)
+		}
+		count("Support-Tickets", "/-/tickets", v.Who.Tickets)
 	}
 	add(&v.Nav, "Startseite", "/")
 	if !v.Who.CanRead {
@@ -364,7 +395,12 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if known := s.wiki.Catalog().Page(p.ID); known != nil {
 		v.Props = s.propViews(r, known.Kind, known.Props)
 	}
-	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v", v.Linked, v.Props))
+	talking := s.allowed(r, toRead) && s.commentable(p.Path)
+	var talked int64
+	if talking {
+		talked = s.talk.State(p.ID).Rev
+	}
+	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v|%d", v.Linked, v.Props, talked))
 	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%d%s%s-%x"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.NetWidth, v.Who.key(), noticeKey(r), around[:6])
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
@@ -375,6 +411,12 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	if k, ok := s.cfg.KindOf(p.Path); ok {
 		v.Kind = k.Name
+	}
+	if talking {
+		if v.Comments, err = s.comments(r, p.ID, p.Path); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	v.Path = p.Path
 	v.Description = p.Description

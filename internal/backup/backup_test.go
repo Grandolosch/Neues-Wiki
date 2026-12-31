@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
+	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
@@ -110,6 +112,17 @@ func TestBackupAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	talks, err := talk.Open(ctx, e.db.Pool())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ada, bob := accounts.User{ID: 1, Name: "ada", Admin: true}, accounts.User{ID: 2, Name: "bob"}
+	first, err1 := talks.Write(ctx, bob, 1, 0, "Kommentar", []int64{1})
+	_, err2 := talks.Write(ctx, ada, 1, first, "Antwort\nmit Zeile", nil)
+	ticket, err3 := talks.Create(ctx, bob, 2, "Hilfe", "vertraulich")
+	if err := errors.Join(err1, err2, err3); err != nil {
+		t.Fatal(err)
+	}
 	good := e.run()
 	if good.Changes != 4 || good.Users() != 2 {
 		t.Fatal(good)
@@ -178,6 +191,21 @@ func TestBackupAndRestore(t *testing.T) {
 	}
 	if id, err := e.users.SaveUser(ctx, accounts.User{Name: "Neu", Email: "neu@example.com"}, ""); err != nil || id != 3 {
 		t.Error("falsche nächste Nummer:", id, err)
+	}
+	if talks, err = talk.Open(ctx, e.db.Pool()); err != nil || talks.State(1).Count != 2 {
+		t.Error("Kommentare fehlen:", err)
+	}
+	if list, _, err := talks.Threads(ctx, 1, 10, 0); err != nil || len(list) != 1 || len(list[0].Replies) != 1 || list[0].Replies[0].Text != "Antwort\nmit Zeile" {
+		t.Error(list, err)
+	}
+	if list, _, err := talks.Mine(ctx, 2, 10, 0); err != nil || len(list) != 1 || !list[0].Replies[0].New {
+		t.Error("Benachrichtigung fehlt:", list, err)
+	}
+	if _, list, err := talks.Ticket(ctx, bob, ticket); err != nil || len(list) != 1 || list[0].Text != "vertraulich" {
+		t.Error(list, err)
+	}
+	if next, err := talks.Create(ctx, bob, 2, "Zweites", "x"); err != nil || next != ticket+1 {
+		t.Error("falsche nächste Ticketnummer:", next, err)
 	}
 	// Der verworfene Stand ist noch da, und das Wiki lässt sich weiter sichern.
 	if raw, _ := os.ReadFile(filepath.Join(aside, "seiten", "Seite.md")); string(raw) != "kaputt" {

@@ -15,6 +15,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
+	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
 )
 
@@ -50,7 +51,11 @@ func newSite(t *testing.T) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := New(Options{Config: cfg, Store: db, Wiki: svc, Users: users, Mailer: mailer, Backup: saver, Address: "http://example.com"})
+	talks, err := talk.Open(ctx, db.Pool())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := New(Options{Config: cfg, Store: db, Wiki: svc, Users: users, Talk: talks, Mailer: mailer, Backup: saver, Address: "http://example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

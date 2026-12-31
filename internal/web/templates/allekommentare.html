@@ -1,0 +1,15 @@
+{{template "oben" .}}
+<article class="weit">
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
+{{$d := .Data}}{{with $d.Orphans}}<section class="abschnitt"><h2>Kommentare ohne Seite</h2>
+<p>Diese Seiten gibt es nicht mehr. Ihre Kommentare kannst du einer anderen Seite zuordnen. Wird die Seite wiederhergestellt, erscheinen sie von selbst wieder dort.</p>
+{{range .}}<form method="post" class="zuordnen"><input type="hidden" name="von" value="{{.ID}}">
+<span><strong>{{.Path}}</strong> <span class="hilfe">{{.Count}} {{if eq .Count 1}}Kommentar{{else}}Kommentare{{end}}</span></span>
+<span class="vorschlagsfeld"><input type="text" name="ziel" data-seite required autocomplete="off" placeholder="Vorhandene Seite" aria-label="Neue Seite für die Kommentare von {{.Path}}"{{if eq $d.From (print .ID)}} value="{{$d.Target}}"{{end}}></span>
+<button class="knopf zweit">Zuordnen</button></form>{{end}}</section>{{end}}
+<section class="abschnitt">{{if $d.Orphans}}<h2>Neueste Kommentare</h2>{{end}}
+{{range $d.List}}{{template "aufseite" .}}{{else}}<p>Es gibt noch keine Kommentare.</p>{{end}}</section>
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}

@@ -293,7 +293,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 
 	v := s.newView(r, kind.Plural)
 	for i, k := range s.cfg.Kinds {
-		d.Tabs = append(d.Tabs, navItem{k.Plural, "/-/alle/" + strconv.Itoa(i+1), i == nr-1})
+		d.Tabs = append(d.Tabs, navItem{Title: k.Plural, URL: "/-/alle/" + strconv.Itoa(i+1), Current: i == nr-1})
 	}
 	v.paginateBy(len(list.Entries), page, pageSize)
 	v.keepQuery(r)

@@ -1,0 +1,14 @@
+{{template "oben" .}}
+<article class="mittel">
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{if .Who.Admin}}{{template "verwaltung" .}}{{else}}{{template "persoenlich" .}}
+<p>Hier erreichst du die Admins vertraulich. Außer dir und ihnen kann niemand mitlesen.</p>{{end}}
+<p class="knoepfe">{{if .Who.Admin}}<a class="knopf" href="/-/benutzer">Gespräch mit einem Benutzer beginnen</a>{{else}}<a class="knopf" href="/-/tickets/neu">Neues Ticket</a>{{end}}
+{{if .Data.Archive}}<a href="/-/tickets">Offene Tickets</a>{{else}}<a href="/-/tickets?archiv">Archiv</a>{{end}}</p>
+{{$admin := .Who.Admin}}{{if .Data.List}}<ul class="ticketliste">{{range .Data.List}}<li{{if .Unread}} class="neu"{{end}}>
+<p><a href="/-/tickets/{{.ID}}">{{.Subject}}</a>{{with .Unread}} <b class="marke-neu">{{.}} neu</b>{{end}}</p>
+<p class="wann">{{if $admin}}{{.Owner}} · {{end}}<span class="zustand">{{if .Open}}{{if .Answered}}beantwortet{{else}}offen{{end}}{{else}}{{.State}}{{end}}</span> · letzte Aktivität {{zeit .Last}}</p></li>{{end}}</ul>
+{{else}}<p>{{if .Data.Archive}}Das Archiv ist leer.{{else}}Es gibt keine offenen Tickets.{{end}}</p>{{end}}
+{{template "blaettern" .}}
+</article>
+{{template "unten" .}}

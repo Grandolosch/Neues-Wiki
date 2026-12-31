@@ -1,6 +1,6 @@
 # Neues Wiki
 
-Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)**, **Etappe 5 (Finden)** und **Etappe 6 (Netze und Legende)**.
+Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)**, **Etappe 5 (Finden)**, **Etappe 6 (Netze und Legende)** und **Etappe 7 (Austausch)**.
 
 ## Starten
 
@@ -66,6 +66,9 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 - Netz einer Seite neben dem Text und globales Netz aller Seiten, mit Farben nach Eigenschaften
 - Legende: jeder Wert hat überall dieselbe Farbe, Orte lassen sich zu Regionen ordnen
 - alle Verlinkungen auf eine Seite mit Sprung zur Fundstelle, dazu verlinkte Seiten links in der Leiste
+- Kommentare unter den Seiten, mit Antworten und Benachrichtigungen im Wiki
+- Support-Tickets, die nur der Absender und die Admins lesen
+- persönlicher Bereich mit eigenen Kommentaren, bearbeiteten Seiten und Zählern für Neues
 - Entwürfe, die beim Schreiben von selbst gesichert werden
 - Warnung, wenn zwei Personen oder Fenster dieselbe Seite bearbeiten
 - Versionen ansehen, vergleichen, zurücknehmen, Herkunft jeder Zeile
@@ -111,12 +114,20 @@ Neue Werte bekommen von selbst eine Farbe. Admins ändern unter „Legende“ Fa
 
 Beim Bearbeiten eines Ortes kann ein Admin ihn nachschlagen, um die Region zu übernehmen. Der eingegebene Name geht dann an den Suchdienst von OpenStreetMap, aber nur nach einem Klick auf „Suchen“. Wer das nicht will, setzt in `daten/wiki.yaml` die Zeile `ortssuche: ""` und führt `docker compose restart wiki` aus.
 
+## Kommentare und Support-Tickets
+
+Unter jeder Seite außer Systemseiten können Angemeldete kommentieren und antworten. Eigene Kommentare lassen sich ändern und löschen, Admins dürfen das bei allen. Wer eine Antwort bekommt oder eine kommentierte Seite bearbeitet hat, sieht das als Zahl am Kontosymbol. E-Mails verschickt das Wiki dafür nicht. Mit `ohne_kommentare: true` bei einer Seitenart in `daten/wiki.yaml` entfallen die Kommentare dort.
+
+Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen sie unter „Verwaltung“ und „Kommentare“, wo Admins sie einer anderen Seite zuordnen können.
+
+Über „Support-Tickets“ erreichen Benutzer die Admins vertraulich. Admins können antworten, interne Notizen schreiben und ein Ticket als erledigt archivieren. Eine neue Nachricht holt es aus dem Archiv zurück. Ein Gespräch von sich aus beginnen Admins in der Benutzerverwaltung über „Nachricht schreiben“.
+
 ## Konten und Rechte
 
 | Stufe | Darf zusätzlich |
 | --- | --- |
 | Besucher | lesen |
-| Registriert | Bearbeitungsrechte anfordern |
+| Registriert | kommentieren, Support-Tickets schreiben, Bearbeitungsrechte anfordern |
 | Freigegeben | Seiten anlegen und bearbeiten, Anhänge hochladen, Änderungen zurücknehmen |
 | Admin | umbenennen, löschen, Systemseiten bearbeiten, Benutzer und Einstellungen verwalten |
 
@@ -128,7 +139,7 @@ Das Wiki ist voreingestellt nur auf dem eigenen Rechner erreichbar. Im Netz geh�
 
 ## Sicherung
 
-Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Legende, Konten und Entwürfe in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
+Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Legende, Konten, Entwürfe, Kommentare und Tickets in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
 
 Der Ordner liegt auf derselben Festplatte wie das Wiki. **Kopiere ihn deshalb regelmäßig auf einen anderen Datenträger** oder trage dessen Pfad in `.env` als `WIKI_SICHERUNGEN` ein. Kopiere immer den ganzen Ordner, denn alle Sicherungen teilen sich `inhalte`. Er enthält Adressen, Prüfwerte der Passwörter und das Passwort des Postausgangs und gehört nicht in fremde Hände.
 
@@ -159,6 +170,7 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 | `internal/wiki` | speichern, umbenennen, löschen, zurücknehmen, Dateien abgleichen |
 | `internal/store` | Tabellen und Seiten in PostgreSQL |
 | `internal/accounts` | Konten, Rechte, Anmeldung, Entwürfe |
+| `internal/talk` | Kommentare, Benachrichtigungen, Support-Tickets |
 | `internal/mail` | E-Mails verschicken |
 | `internal/backup` | sichern, prüfen, zurückspielen |
 | `internal/web` | Adressen und Seitenvorlagen |
@@ -184,6 +196,7 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 | Messwert | Ziel | Ergebnis |
 | --- | --- | --- |
 | Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 1,4 ms |
+| Dasselbe angemeldet, mit 20.000 Kommentaren und 2.000 Tickets im Wiki | unter 50 ms | 3,8 ms |
 | Vorschlag der Schnellsuche sichtbar | unter 100 ms | 15 bis 30 ms |
 | Volltextsuche, Antwort des Servers bei 95 % der Aufrufe | – | 63 ms |
 | Verzeichnis filtern, sichtbar | – | 30 bis 60 ms |

@@ -1,0 +1,9 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="{{.Data.Back}}">Zurück zur Seite</a></p></header>
+{{if ne .Data.Do "loeschen"}}<form method="post" action="{{.Data.Action}}" class="antwort"><input type="hidden" name="seite" value="{{.Data.Page}}">
+<label class="feld">Dein Text<textarea class="mehrzeilig" name="text" rows="12" required>{{.Data.Text}}</textarea></label>
+<p class="hilfe">Höchstens {{.Data.Max}} Zeichen.</p>
+<p><button class="knopf" name="tun" value="{{.Data.Do}}">Speichern</button></p></form>{{end}}
+</article>
+{{template "unten" .}}

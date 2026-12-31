@@ -1,0 +1,16 @@
+{{template "oben" .}}
+{{$d := .Data}}{{$t := $d.T}}<article>
+<header class="titel"><h1>{{.Title}}</h1><p class="zahl">Ticket {{$t.ID}}{{if $d.Support}} von <a href="/-/benutzer/{{$t.UserID}}">{{$t.Owner}}</a>{{end}} · {{$t.State}} · <a href="/-/tickets{{if not $t.Open}}?archiv{{end}}">{{if $t.Open}}Alle Tickets{{else}}Zum Archiv{{end}}</a></p></header>
+<ol class="gespraechsverlauf">{{range $d.Messages}}{{if eq .Kind "system"}}<li class="system">{{.Author}} hat das Ticket {{if eq .Text "offen"}}wieder geöffnet{{else if eq .Text "erledigt"}}als erledigt archiviert{{else}}{{.Text}}{{end}}, {{zeit .Created}}{{if .New}} <b class="marke-neu">neu</b>{{end}}</li>
+{{else}}<li class="{{if .Own}}eigene{{end}}{{if eq .Kind "notiz"}} notiz{{end}}"><p class="wann"><strong>{{.Author}}</strong>{{if eq .Kind "notiz"}}, interne Notiz{{else if .Support}}, Admin{{end}}, {{zeit .Created}}{{if .New}} <b class="marke-neu">neu</b>{{end}}</p><div class="beitrag">{{.HTML}}</div></li>
+{{end}}{{end}}</ol>
+<form method="post" class="antwort" data-warnen>
+<label class="feld">{{if $t.Open}}Antwort{{else}}Neue Nachricht{{end}}<textarea class="mehrzeilig" name="text" rows="5" required maxlength="{{$d.Max}}">{{$d.Text}}</textarea></label>
+{{if not $t.Open}}<p class="hilfe">Eine neue Nachricht holt das Ticket aus dem Archiv zurück.{{if $d.Support}} Eine Notiz nicht.{{end}}</p>{{end}}
+<p class="knoepfe"><button class="knopf" name="tun" value="antworten">Senden</button>{{if $d.Support}}<button class="knopf zweit" name="tun" value="notiz">Als interne Notiz speichern</button><span class="hilfe">Notizen sehen nur Admins.</span>{{end}}</p></form>
+{{if $t.Open}}<form method="post" class="zuruecknehmen"><p class="hilfe">{{if $d.Support}}Ist alles geklärt? {{$t.Owner}} sieht dann, dass das Ticket erledigt ist.{{else if $t.Answered}}Ist alles geklärt?{{else}}Hat sich dein Anliegen erledigt? Noch hat kein Admin geantwortet.{{end}}</p>
+<p><button class="knopf zweit" name="tun" value="beenden">{{if $d.Support}}Als erledigt archivieren{{else if $t.Answered}}Ticket schließen{{else}}Ticket zurückziehen{{end}}</button></p></form>
+{{else if .Who.Admin}}<form method="post" class="zuruecknehmen"><h2>Endgültig löschen</h2><p>Das ganze Gespräch verschwindet auch für {{$t.Owner}}. Das lässt sich nicht zurücknehmen.</p>
+<p><label><input type="checkbox" name="sicher" value="ja" required> Ja, dieses Ticket löschen</label></p><p><button class="knopf gefahr" name="tun" value="loeschen">Endgültig löschen</button></p></form>{{end}}
+</article>
+{{template "unten" .}}
