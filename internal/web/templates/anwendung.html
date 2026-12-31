@@ -1,0 +1,33 @@
+{{template "oben" .}}
+<article class="weit">{{$s := .Data.S}}
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
+<form method="post" enctype="multipart/form-data" class="formular" data-warnen>
+<label class="feld">Name des Wikis<input type="text" name="name" value="{{$s.Name}}" required maxlength="80"></label>
+<label class="feld">Beschreibung<textarea name="beschreibung" rows="2" maxlength="300" class="mehrzeilig">{{$s.Description}}</textarea></label>
+<p class="hilfe">Sie erscheint bei Suchmaschinen und wenn jemand einen Link auf das Wiki teilt.</p>
+<label class="feld">Sprache der Seitentexte<input type="text" name="sprache" value="{{$s.Language}}" required maxlength="20" list="sprachen"></label>
+<datalist id="sprachen"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="it">Italienisch</option><option value="la">Latein</option><option value="es">Spanisch</option></datalist>
+<p class="hilfe">Ein Kürzel wie de oder en. Vorleseprogramme und Übersetzer richten sich danach. Die Oberfläche bleibt deutsch.</p>
+<p class="feld">Adresse</p>
+<p>{{.Data.Address}}</p>
+<p class="hilfe">Die Adresse steht als <code>WIKI_ADRESSE</code> in der Datei <code>.env</code> neben <code>compose.yaml</code>, weil auch der Webserver sie braucht.</p>
+<h2>Startseite</h2>
+<label class="feld">Was erscheint zuerst?<select name="startansicht"><option value="">Eine Seite</option>{{range .Data.Views}}<option value="{{.Key}}"{{if eq .Key $s.StartView}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<label class="feld">Seite<input type="text" name="startseite" value="{{$s.StartPage}}" data-seite autocomplete="off"></label>
+<h2>Logo und Symbol</h2>
+<label class="feld">Logo über der Seitenleiste<input type="file" name="logo" accept="image/svg+xml,image/png,image/jpeg,image/gif,image/webp"></label>
+{{if $s.Logo}}<p><img class="logo" src="/-/bild/logo?v={{$s.Logo}}" alt="Bisheriges Logo"></p><p class="haken"><label><input type="checkbox" name="logo_entfernen" value="ja"> Dieses Logo entfernen</label></p>{{end}}
+<p class="haken"><label><input type="checkbox" name="ohne_logo" value="ja"{{if $s.HideLogo}} checked{{end}}> Logo ausblenden</label></p>
+<label class="feld">Symbol für Browser-Tab und Startbildschirm<input type="file" name="symbol" accept="image/svg+xml,image/png,image/webp"></label>
+{{if $s.Icon}}<p><img class="logo" src="/-/bild/symbol?v={{$s.Icon}}" alt="Bisheriges Symbol"></p><p class="haken"><label><input type="checkbox" name="symbol_entfernen" value="ja"> Dieses Symbol entfernen</label></p>{{end}}
+<p class="hilfe">Höchstens 512 KB. Am besten quadratisch, für iPhones als PNG mit mindestens 180 Pixeln.</p>
+<h2>Verhalten</h2>
+<p class="haken"><label><input type="checkbox" name="suchmaschinen" value="ja"{{if $s.SearchEngines}} checked{{end}}> Suchmaschinen dürfen das Wiki aufnehmen</label>
+<label><input type="checkbox" name="neuer_tab" value="ja"{{if $s.ExternalNewTab}} checked{{end}}> Externe Links in neuem Tab öffnen</label>
+<label><input type="checkbox" name="ohne_hilfe" value="ja"{{if $s.HideHelp}} checked{{end}}> Hilfe im Menü ausblenden</label></p>
+<p class="hilfe">Suchmaschinen sehen nur, was ohne Anmeldung lesbar ist.</p>
+<p><button class="knopf">Speichern</button></p>
+</form>
+</article>
+{{template "unten" .}}

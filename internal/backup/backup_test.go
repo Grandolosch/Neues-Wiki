@@ -49,6 +49,10 @@ func newEnv(t *testing.T) *env {
 	if err := os.WriteFile(filepath.Join(e.data, "wiki.yaml"), []byte("name: Alt\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	custom := filepath.Join(e.data, "anpassung")
+	if err := errors.Join(os.Mkdir(custom, 0o700), os.WriteFile(filepath.Join(custom, "stil.css"), []byte("alt{}"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	e.start()
 	t.Cleanup(func() { _ = e.wiki.Close() })
 	return e
@@ -142,6 +146,9 @@ func TestBackupAndRestore(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(e.data, "wiki.yaml"), []byte("name: Neu\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(e.data, "anpassung", "stil.css"), []byte("neu{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if e.run().Name == good.Name {
 		t.Fatal("zwei Sicherungen mit einem Namen")
 	}
@@ -166,7 +173,7 @@ func TestBackupAndRestore(t *testing.T) {
 	if err != nil || !strings.Contains(page.HTML, "zwei") {
 		t.Error(page, err)
 	}
-	for path, want := range map[string]string{"seiten/Seite.md": "zwei", "seiten/Ordner/Weg.md": "bald gelöscht", "wiki.yaml": "name: Alt\n"} {
+	for path, want := range map[string]string{"seiten/Seite.md": "zwei", "seiten/Ordner/Weg.md": "bald gelöscht", "wiki.yaml": "name: Alt\n", "anpassung/stil.css": "alt{}"} {
 		if raw, err := os.ReadFile(filepath.Join(e.data, path)); err != nil || string(raw) != want {
 			t.Errorf("%s: %q %v", path, raw, err)
 		}

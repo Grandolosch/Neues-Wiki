@@ -77,7 +77,7 @@ type Upload struct {
 
 // Store legt den Inhalt einer hochgeladenen Datei ab.
 func (s *Service) Store(r io.Reader) (hash string, size int64, err error) {
-	return s.Versions.PutRaw(r, s.cfg.MaxUploadMB<<20)
+	return s.Versions.PutRaw(r, s.cfg().MaxUploadMB<<20)
 }
 
 // Attach hängt Dateien an eine Seite. Gibt es einen Namen schon, entsteht mit
@@ -253,7 +253,7 @@ func (s *Service) adjustFiles(ctx context.Context, by Author, file versions.File
 			return nil, err
 		}
 		env := s.env(f.Path)
-		next := s.renderer.Rewrite(raw, nil, func(ref string) (string, bool) {
+		next := s.setup().renderer.Rewrite(raw, nil, func(ref string) (string, bool) {
 			page, old := markup.Ref(pages.Clean(ref))
 			if hit, ok := env.File(page, old); !ok || hit.ID != file.ID {
 				return "", false
@@ -361,7 +361,7 @@ func (e *pageEnv) Children(folder string, headings bool) []markup.Child {
 		out[i].Path = f.Path
 		if headings {
 			if text, err := e.s.Text(f.Hash); err == nil {
-				out[i].Headings = e.s.renderer.Headings([]byte(text))
+				out[i].Headings = e.s.setup().renderer.Headings([]byte(text))
 			}
 		}
 	}

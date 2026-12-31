@@ -56,12 +56,9 @@ const ErrSystemPage = UserError("Systemseiten dürfen nur Admins ändern.")
 
 // Service führt alle Änderungen am Wiki aus.
 type Service struct {
-	cfg      config.Config
 	Versions *versions.Store
 	db       *store.Store
 	copy     *workCopy
-	renderer *markup.Renderer
-	renderID string
 	thumbs   *thumbs
 
 	mu         sync.Mutex // es ändert immer nur ein Vorgang
@@ -73,6 +70,9 @@ type Service struct {
 	legend     atomic.Pointer[legend.Legend]
 	net        network
 	step       func(string)
+
+	base   config.Config // aus wiki.yaml
+	config atomic.Pointer[setup]
 }
 
 // Open bringt Dateien und Datenbank auf den Stand des Versionsspeichers.
@@ -95,16 +95,18 @@ func open(ctx context.Context, cfg config.Config, dataDir string, db *store.Stor
 		slog.Warn("Die letzte Änderung wurde beim Schreiben unterbrochen und gilt nicht", "aufgehoben_in", vs.Discarded)
 	}
 	s := &Service{
-		cfg: cfg, Versions: vs, db: db, step: step, stale: true,
-		renderer: markup.New(markup.Options{ExternalNewTab: cfg.ExternalNewTab, LabelFirst: cfg.LabelFirst, Location: cfg.Location()}),
-		renderID: fmt.Sprintf("%d-%t-%t-%s", markup.Version, cfg.ExternalNewTab, cfg.LabelFirst, cfg.TimeZone),
-		thumbs:   newThumbs(filepath.Join(dataDir, "vorschaubilder")),
+		base: cfg, Versions: vs, db: db, step: step, stale: true,
+		thumbs: newThumbs(filepath.Join(dataDir, "vorschaubilder")),
 		copy: &workCopy{
 			dir: filepath.Join(dataDir, "seiten"), trash: filepath.Join(dataDir, "papierkorb"),
 			marker: filepath.Join(vdir, "arbeitskopie"), files: map[string]diskFile{}, warned: map[string]bool{}, step: step,
 		},
 	}
 	s.deviations.Store(&[]Deviation{})
+	if err := s.loadSettings(ctx); err != nil {
+		_ = vs.Close()
+		return nil, fmt.Errorf("einstellungen lesen: %w", err)
+	}
 	s.net.wake = make(chan struct{}, 1)
 	if err := s.start(ctx); err != nil {
 		s.stopNetwork()
@@ -176,7 +178,7 @@ func (s *Service) importAll() error {
 		if attached {
 			message = "Vorhandene Anhänge übernommen"
 		}
-		if _, err := s.Versions.Commit(versions.Change{Author: s.cfg.LocalName, Message: message, Files: files}); err != nil {
+		if _, err := s.Versions.Commit(versions.Change{Author: s.cfg().LocalName, Message: message, Files: files}); err != nil {
 			return err
 		}
 	}
@@ -303,7 +305,7 @@ func (s *Service) commit(ctx context.Context, by Author, message, action string,
 
 func (s *Service) message(message, action string, files []versions.FileChange) string {
 	message = strings.Join(strings.Fields(strings.ToValidUTF8(message, "")), " ")
-	if s.cfg.MessageMode == "aus" {
+	if s.cfg().MessageMode == "aus" {
 		message = ""
 	}
 	if r := []rune(message); len(r) > 500 {
@@ -320,7 +322,7 @@ func (s *Service) message(message, action string, files []versions.FileChange) s
 			name = cmp.Or(page, files[0].OwnerPath)
 		}
 	}
-	return strings.NewReplacer("{aktion}", action, "{seite}", name).Replace(s.cfg.DefaultMessage)
+	return strings.NewReplacer("{aktion}", action, "{seite}", name).Replace(s.cfg().DefaultMessage)
 }
 
 func (s *Service) refreshResolver() {
@@ -330,12 +332,12 @@ func (s *Service) refreshResolver() {
 		paths[i] = f.Path
 	}
 	slices.Sort(paths)
-	s.resolver.Store(pages.NewResolver(paths))
+	s.resolver.Store(pages.NewResolver(paths, s.cfg().Underscores))
 }
 
 // Render wandelt den Text einer Seite um, ohne ihn zu speichern.
 func (s *Service) Render(path string, text []byte) (markup.Result, error) {
-	return s.renderer.Render(clean(text), s.env(path))
+	return s.setup().renderer.Render(clean(text), s.env(path))
 }
 
 func clean(b []byte) []byte {
@@ -372,7 +374,7 @@ func (s *Service) syncIndex(ctx context.Context) error {
 				job.moved(old.Path)
 			}
 		}
-		if !ok || old != (store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.renderID}) {
+		if !ok || old != (store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.setup().renderID}) {
 			job.render[f.ID] = true
 		}
 		delete(known, f.ID)
@@ -413,7 +415,11 @@ type indexJob struct {
 }
 
 func (j *indexJob) moved(path string) {
-	j.bases = append(j.bases, pages.Base(pages.Key(path)))
+	base := pages.Base(pages.Key(path))
+	j.bases = append(j.bases, base)
+	if other := strings.ReplaceAll(base, " ", "_"); other != base {
+		j.bases = append(j.bases, other) // gilt je nach Einstellung als derselbe Name
+	}
 }
 
 // collectUses nennt, was sich durch eine Änderung außer der Seite selbst ändert.
@@ -494,14 +500,14 @@ func (s *Service) applyIndex(ctx context.Context, job indexJob) error {
 			return err
 		}
 		env := s.env(f.Path)
-		result, err := s.renderer.Render([]byte(text), env)
+		result, err := s.setup().renderer.Render([]byte(text), env)
 		if err != nil {
 			return fmt.Errorf("%s: %w", f.Path, err)
 		}
 		env.addLinks(&result)
 		sum := sha256.Sum256([]byte(f.Path + "\x00" + result.HTML))
 		records[i] = store.Record{
-			State:  store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.renderID},
+			State:  store.State{ID: f.ID, Path: f.Path, Hash: f.Hash, RenderID: s.setup().renderID},
 			Source: text, ETag: hex.EncodeToString(sum[:8]), Result: result, Uses: env.used(),
 		}
 		return nil
@@ -546,7 +552,7 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 	if len(text) > MaxFileSize {
 		return Saved{}, nil, UserError("Der Text ist zu lang, erlaubt sind 5 MB.")
 	}
-	if s.cfg.MessageMode == "pflicht" && strings.TrimSpace(r.Message) == "" {
+	if s.cfg().MessageMode == "pflicht" && strings.TrimSpace(r.Message) == "" {
 		return Saved{}, nil, UserError("Bitte beschreibe kurz, was du geändert hast.")
 	}
 	s.mu.Lock()
@@ -560,7 +566,7 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 	change := versions.FileChange{ID: r.ID, NewHash: hash}
 	action := "Seite bearbeitet"
 	if r.ID == 0 {
-		path, err := pages.Sanitize(r.Path)
+		path, err := s.sanitize(r.Path)
 		if err != nil {
 			return Saved{}, nil, UserError("Ungültiger Seitenname: " + err.Error())
 		}
@@ -615,7 +621,7 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 		return Saved{}, nil, err
 	}
 	folder := ""
-	if k, ok := s.cfg.KindOf(change.NewPath); ok {
+	if k, ok := s.cfg().KindOf(change.NewPath); ok {
 		folder = k.Folder
 	}
 	for _, name := range fresh {
@@ -640,11 +646,11 @@ func (s *Service) conflict(kind string, id int64) (*Conflict, error) {
 // NewPath bereinigt den eingegebenen Namen einer neuen Seite. Ein von Hand
 // vorangestellter Bereichsname wird nicht verdoppelt.
 func (s *Service) NewPath(kind config.Kind, name string) (string, error) {
-	name, err := pages.Sanitize(name)
+	name, err := s.sanitize(name)
 	if err != nil {
 		return "", UserError("Ungültiger Seitenname: " + err.Error())
 	}
-	if k, ok := s.cfg.KindOf(name); kind.Folder != "" && ok && k.Folder == "" {
+	if k, ok := s.cfg().KindOf(name); kind.Folder != "" && ok && k.Folder == "" {
 		name = kind.Folder + "/" + name
 	}
 	return s.knownFolder(name), nil
@@ -670,7 +676,7 @@ func (s *Service) knownFolder(path string) string {
 			depth = n
 		}
 	}
-	for _, k := range s.cfg.Kinds {
+	for _, k := range s.cfg().Kinds {
 		if k.Folder != "" {
 			use(k.Folder)
 		}
@@ -686,7 +692,7 @@ func (s *Service) knownFolder(path string) string {
 
 // Rename benennt eine Seite um und passt auf Wunsch alle Links auf sie an.
 func (s *Service) Rename(ctx context.Context, by Author, id int64, name, message string, adjustLinks bool) (string, error) {
-	path, err := pages.Sanitize(name)
+	path, err := s.sanitize(name)
 	if err != nil {
 		return "", UserError("Ungültiger Seitenname: " + err.Error())
 	}
@@ -742,7 +748,7 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 			paths = append(paths, f.Path)
 		}
 	}
-	after := pages.NewResolver(paths)
+	after := pages.NewResolver(paths, s.cfg().Underscores)
 	var out []versions.FileChange
 	for _, id := range ids {
 		f, ok := s.Versions.Page(id)
@@ -766,7 +772,7 @@ func (s *Service) adjustLinks(ctx context.Context, from, to string) ([]versions.
 			}
 			return to, true
 		}
-		next := s.renderer.Rewrite(raw, rename, func(ref string) (string, bool) {
+		next := s.setup().renderer.Rewrite(raw, rename, func(ref string) (string, bool) {
 			page, name := markup.Ref(ref)
 			if page == "" {
 				return "", false
@@ -1126,7 +1132,7 @@ func (s *Service) Discard(choice []string) error {
 	if err != nil {
 		return err
 	}
-	stamp := time.Now().In(s.cfg.Location()).Format("2006-01-02_150405.000")
+	stamp := time.Now().In(s.cfg().Location()).Format("2006-01-02_150405.000")
 	for _, d := range list {
 		if d.disk.rel != "" {
 			if err := s.copy.discard(d.disk.rel, stamp); err != nil {

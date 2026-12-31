@@ -70,13 +70,13 @@ type createForm struct {
 func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	kind, _ := strconv.Atoi(q.Get("art"))
-	if kind < 0 || kind >= len(s.cfg.Kinds) {
+	if kind < 0 || kind >= len(s.cfg().Kinds) {
 		kind = 0
 	}
 	v := s.newView(r, "Seite erstellen")
 	v.Data = createForm{kind, q.Get("name")}
 	if q.Has("name") {
-		path, err := s.wiki.NewPath(s.cfg.Kinds[kind], q.Get("name"))
+		path, err := s.wiki.NewPath(s.cfg().Kinds[kind], q.Get("name"))
 		if err == nil {
 			if f, ok := s.wiki.Versions.Find(path); ok {
 				http.Redirect(w, r, pages.URL(f.Path)+"?hinweis=vorhanden", http.StatusSeeOther)
@@ -191,7 +191,7 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		s.deny(w, r, adminOnly)
 		return
 	}
-	d := editorData{MessageMode: s.cfg.MessageMode, LabelFirst: s.cfg.LabelFirst, MaxMB: s.cfg.MaxUploadMB, Upload: s.mayUpload(r, path)}
+	d := editorData{MessageMode: s.cfg().MessageMode, LabelFirst: s.cfg().LabelFirst, MaxMB: s.cfg().MaxUploadMB, Upload: s.mayUpload(r, path)}
 	title := ""
 	f, exists := s.wiki.Versions.Find(path)
 	if exists {
@@ -228,7 +228,7 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 	d.Head = readHead(d.Text)
 	d.AddCategory = s.allowed(r, adminOnly)
 	d.Categories = []string{}
-	if kind, ok := s.cfg.KindOf(d.Path); ok {
+	if kind, ok := s.cfg().KindOf(d.Path); ok {
 		for _, c := range s.wiki.Categories() {
 			if c.For(kind.Folder) {
 				d.Categories = append(d.Categories, c.Name)

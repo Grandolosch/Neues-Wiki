@@ -22,7 +22,7 @@ Eine Überschrift beginnt mit `##`, `###` oder `####`. Überschriften bilden das
 | `[Beispiel](https://example.org)` | [Beispiel](https://example.org) |
 | `[Planeten](Planeten.csv)` | [Planeten](Planeten.csv), ein Anhang dieser Seite |
 
-In Tabellen steht vor dem senkrechten Strich eines Links ein `\`. Ist `links_text_zuerst` in `wiki.yaml` eingeschaltet, steht der Text vor der Seite. Gibt es eine Seite nicht, ist der Link rot: [[Noch nicht geschrieben]].
+In Tabellen steht vor dem senkrechten Strich eines Links ein `\`. Admins können die Schreibweise umstellen, dann steht der Text vor der Seite. Gibt es eine Seite nicht, ist der Link rot: [[Noch nicht geschrieben]].
 
 ## Listen
 

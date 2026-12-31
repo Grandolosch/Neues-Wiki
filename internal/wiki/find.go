@@ -51,11 +51,11 @@ func findCategory(list []Category, name string) int {
 }
 
 func (s *Service) kindNr(path string) (nr int, surname bool) {
-	k, ok := s.cfg.KindOf(path)
+	k, ok := s.cfg().KindOf(path)
 	if !ok {
 		return catalog.System, false
 	}
-	return slices.Index(s.cfg.Kinds, k), k.Surname()
+	return slices.Index(s.cfg().Kinds, k), k.Surname()
 }
 
 // refreshCatalog zieht den Überblick nach, sobald die Datenbank stimmt.
@@ -117,7 +117,7 @@ func (s *Service) loadCategories(ctx context.Context) error {
 func (s *Service) adopt(u catalog.Used) Category {
 	c := Category{Name: u.Name, Filter: true, Color: true, Places: soundsLikePlaces(u.Name)}
 	for _, k := range u.Kinds {
-		c.Kinds = append(c.Kinds, s.cfg.Kinds[k].Folder)
+		c.Kinds = append(c.Kinds, s.cfg().Kinds[k].Folder)
 	}
 	return c
 }
@@ -248,7 +248,7 @@ func sentence(err error) string {
 // ersten Seiten in der Reihenfolge ihrer Namen.
 func (s *Service) FindPages(query string, limit int) []string {
 	c := s.Catalog()
-	var out []string
+	out := []string{} // in der Antwort eine leere Liste, nicht null
 	if strings.TrimSpace(query) != "" {
 		for _, p := range c.Suggest(query, limit) {
 			out = append(out, p.Path)

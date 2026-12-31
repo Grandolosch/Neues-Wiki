@@ -54,12 +54,12 @@ func (s *Server) kindName(nr int) string {
 	if nr == catalog.System {
 		return "Systemseite"
 	}
-	return s.cfg.Kinds[nr].Name
+	return s.cfg().Kinds[nr].Name
 }
 
 // pageURL ist die Adresse einer Seite. Die Startseite steht unter /.
 func (s *Server) pageURL(path string) string {
-	if pages.Key(path) == pages.Key(s.cfg.StartPage) {
+	if c := s.cfg(); c.StartView == "" && pages.Key(path) == pages.Key(c.StartPage) {
 		return "/"
 	}
 	return pages.URL(path)
@@ -268,7 +268,7 @@ type linkView struct {
 // linked stellt die verlinkten Seiten zusammen. Die Seitenart ohne eigenen
 // Ordner ist nach Richtung getrennt, alle anderen bilden je eine Gruppe.
 func (s *Server) linked(path string, merge bool, limit int) []linkGroup {
-	main := slices.IndexFunc(s.cfg.Kinds, func(k config.Kind) bool { return k.Folder == "" })
+	main := slices.IndexFunc(s.cfg().Kinds, func(k config.Kind) bool { return k.Folder == "" })
 	type groupKey struct {
 		kind int
 		in   bool
@@ -298,7 +298,7 @@ func (s *Server) linked(path string, merge bool, limit int) []linkGroup {
 		g.List = append(g.List, l)
 	}
 	for _, n := range s.wiki.Catalog().Neighbors(path) {
-		title := s.cfg.Kinds[n.Kind].Plural
+		title := s.cfg().Kinds[n.Kind].Plural
 		if n.Kind != main || merge {
 			add(groupKey{kind: n.Kind}, title, n)
 			continue
@@ -312,7 +312,7 @@ func (s *Server) linked(path string, merge bool, limit int) []linkGroup {
 	}
 	var out []linkGroup
 	order := []int{main}
-	for i := range s.cfg.Kinds {
+	for i := range s.cfg().Kinds {
 		if i != main {
 			order = append(order, i)
 		}

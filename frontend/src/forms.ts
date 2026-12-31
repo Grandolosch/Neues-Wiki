@@ -19,14 +19,72 @@ export function addPasswordToggles() {
   }
 }
 
-/** Warnt beim Verlassen, wenn Einstellungen noch nicht gespeichert sind. */
+/** Beim Verlassen ungespeicherter Einstellungen: speichern, verwerfen oder bleiben. */
 export function guardForms() {
+  const changed = new Set<HTMLFormElement>()
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-warnen]')) {
-    let changed = false
-    form.addEventListener('input', () => (changed = true))
-    form.addEventListener('submit', () => (changed = false))
-    addEventListener('beforeunload', (e) => {
-      if (changed) e.preventDefault()
-    })
+    form.addEventListener('input', () => changed.add(form))
+    form.addEventListener('submit', () => changed.delete(form))
+  }
+  addEventListener('beforeunload', (e) => {
+    if (changed.size) e.preventDefault()
+  })
+  document.addEventListener('click', (e) => {
+    const link = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null
+    if (!changed.size || !link || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || link.target || link.download) return
+    if (link.origin === location.origin && link.pathname === location.pathname && link.search === location.search) return
+    e.preventDefault()
+    void ask(changed, link.href)
+  })
+}
+
+async function ask(changed: Set<HTMLFormElement>, target: string) {
+  const leave = () => {
+    changed.clear()
+    location.href = target
+  }
+  const answer = await choose()
+  if (answer === 'verwerfen') return leave()
+  if (answer !== 'speichern') return
+  for (const form of changed) {
+    if (!form.reportValidity()) return
+    const data = new FormData(form)
+    const button = form.querySelector<HTMLButtonElement>('button:not([type="button"])[name]')
+    if (button) data.append(button.name, button.value)
+    const body = form.enctype === 'multipart/form-data' ? data : new URLSearchParams(data as unknown as Record<string, string>)
+    const answer = await fetch(form.action, { method: 'POST', body }).catch(() => null)
+    if (!answer?.ok) {
+      // Auf dem gewöhnlichen Weg zeigt das Wiki, was nicht stimmt.
+      changed.delete(form)
+      form.requestSubmit(button)
+      return
+    }
+    changed.delete(form)
+  }
+  leave()
+}
+
+function choose(): Promise<string> {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'frage'
+  dialog.setAttribute('aria-labelledby', 'w-frage')
+  dialog.innerHTML = `<form method="dialog"><h2 id="w-frage">Änderungen speichern?</h2>
+<p>Du hast Einstellungen geändert, aber noch nicht gespeichert.</p>
+<p class="knoepfe"><button class="knopf" value="speichern">Speichern</button><button class="knopf zweit" value="verwerfen">Verwerfen</button><button class="knopf zweit" value="bleiben">Bleiben</button></p></form>`
+  document.body.append(dialog)
+  dialog.showModal()
+  return new Promise((done) =>
+    dialog.addEventListener('close', () => {
+      dialog.remove()
+      done(dialog.returnValue)
+    }),
+  )
+}
+
+/** Auswahlfelder, die ihr Formular sofort abschicken. */
+export function submitAtOnce() {
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-sofort]')) {
+    select.form?.querySelector('button')?.setAttribute('hidden', '')
+    select.addEventListener('change', () => select.form?.submit())
   }
 }

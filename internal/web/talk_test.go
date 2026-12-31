@@ -127,7 +127,7 @@ func TestComments(t *testing.T) {
 	if w := post("neu", "seite", itoa(sys), "text", "x"); w.Code != 422 {
 		t.Error(w.Code)
 	}
-	s.srv.cfg.Kinds[1].NoComments = true
+	s.srv.cfg().Kinds[1].NoComments = true
 	s.has("/Quellen/Brief", false, `id="kommentare"`)
 }
 
@@ -220,18 +220,18 @@ func TestTickets(t *testing.T) {
 		t.Helper()
 		return s.do("POST", path, form(fields...))
 	}
-	w := s.as("reg").do("POST", "/-/tickets/neu", form("betreff", "Hilfe <x>", "text", "Vertraulich: 4711"))
+	w := s.as("reg").do("POST", "/-/tickets/neu", form("betreff", "Zugang <x>", "text", "Vertraulich: 4711"))
 	if w.Header().Get("Location") != "/-/tickets/1?hinweis=gesendet" {
 		t.Fatal(w.Code, w.Header())
 	}
-	if w := post("/-/tickets/neu", "betreff", "Hilfe <x>", "text", "Vertraulich: 4711"); w.Header().Get("Location") != "/-/tickets/1?hinweis=gesendet" {
+	if w := post("/-/tickets/neu", "betreff", "Zugang <x>", "text", "Vertraulich: 4711"); w.Header().Get("Location") != "/-/tickets/1?hinweis=gesendet" {
 		t.Error("doppelter Klick ergab zwei Tickets")
 	}
-	s.has("/-/tickets", true, "Hilfe &lt;x&gt;", "offen")
+	s.has("/-/tickets", true, "Zugang &lt;x&gt;", "offen")
 	s.has("/-/tickets/1", true, "4711", "Ticket zurückziehen")
 
 	// Ein anderes Konto sieht und kann nichts, auch nicht über die Adresse.
-	s.as("frei").has("/-/tickets", false, "Hilfe")
+	s.as("frei").has("/-/tickets", false, "Zugang")
 	s.has("/", false, "Support-Tickets: ")
 	for _, id := range []string{"1", "99"} { // vorhanden und nicht vorhanden sehen gleich aus
 		if w := s.do("GET", "/-/tickets/"+id, ""); w.Code != 404 || strings.Contains(w.Body.String(), "4711") {
@@ -249,7 +249,7 @@ func TestTickets(t *testing.T) {
 
 	// Admins bekommen es angezeigt und schreiben eine Notiz.
 	s.as("admin").has("/", true, "Support-Tickets: 1")
-	s.has("/-/tickets", true, "Hilfe &lt;x&gt;", "reg", "1 neu")
+	s.has("/-/tickets", true, "Zugang &lt;x&gt;", "reg", "1 neu")
 	s.has("/-/tickets/1", true, "4711", "Notizen sehen nur Admins")
 	s.has("/", false, "Support-Tickets: ")
 	post("/-/tickets/1", "tun", "notiz", "text", "Vorsicht, intern")
@@ -267,8 +267,8 @@ func TestTickets(t *testing.T) {
 		t.Error("offenes Ticket gelöscht:", w.Code)
 	}
 	post("/-/tickets/1", "tun", "beenden")
-	s.has("/-/tickets", false, "Hilfe")
-	s.has("/-/tickets?archiv", true, "Hilfe", "erledigt")
+	s.has("/-/tickets", false, "Zugang")
+	s.has("/-/tickets?archiv", true, "Zugang", "erledigt")
 	s.as("reg").has("/", true, "Support-Tickets: 2")
 	s.has("/-/tickets/1", true, "Gern geholfen", "als erledigt archiviert")
 	post("/-/tickets/1", "tun", "antworten", "text", "Doch noch etwas")
@@ -282,7 +282,7 @@ func TestTickets(t *testing.T) {
 	}
 	s.as("admin").has("/-/tickets?archiv", true, "geschlossen")
 	post("/-/tickets/1", "tun", "loeschen", "sicher", "ja")
-	s.has("/-/tickets?archiv", false, "Hilfe")
+	s.has("/-/tickets?archiv", false, "Zugang")
 
 	// Admin beginnt ein Gespräch. Nummern werden nicht neu vergeben.
 	if w := post("/-/tickets/neu", "konto", "2", "betreff", "Frage an dich", "text", "Hallo"); w.Header().Get("Location") != "/-/tickets/2?hinweis=gesendet" {

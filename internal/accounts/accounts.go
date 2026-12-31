@@ -111,7 +111,7 @@ func (s Settings) UploadLevel() Level { return max(Approved, s.Upload) }
 
 // Options sind feste Angaben beim Start.
 type Options struct {
-	WikiName   string
+	WikiName   func() string
 	Address    string // Webadresse des Wikis ohne Schrägstrich am Ende
 	AdminEmail string // Dieses Konto wird Admin. Leer: das erste.
 }

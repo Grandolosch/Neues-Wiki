@@ -42,7 +42,16 @@ func (s *Server) routes() []route {
 		{"GET " + assetPrefix, open, s.assets.handler().ServeHTTP},
 		{"GET /-/gesund", open, s.health},
 		{"GET /-/", open, func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r, "") }},
-		{"GET /favicon.ico", open, goTo(assetPrefix + "symbol.svg")},
+		{"GET /favicon.ico", open, s.icon},
+		{"GET /-/bild/{name}", open, s.image},
+		{"GET /-/eigen/{name}", open, s.customFile},
+		{"GET /-/manifest.webmanifest", open, s.manifest},
+		{"GET /robots.txt", open, s.robots},
+		{"GET /sitemap.xml", toRead, s.sitemap},
+		{"GET /-/hilfe", open, s.help},
+		{"GET /-/hilfe/{thema}", open, s.help},
+		{"POST /-/api/aufruf", open, s.countView},
+
 		{"GET /.well-known/change-password", open, goTo("/-/konto")},
 		{"GET /{path...}", open, s.page}, // prüft selbst, denn Impressum und Datenschutz sind immer lesbar
 
@@ -72,6 +81,8 @@ func (s *Server) routes() []route {
 		{"GET /-/verlinkt/{path...}", toRead, s.linkedPages},
 		{"GET /-/quelltext/{path...}", toRead, s.source},
 		{"GET /-/aenderungen", toRead, s.changes},
+		{"GET /-/aenderungen.rss", toRead, s.feed},
+		{"GET /-/aenderungen.atom", toRead, s.feed},
 		{"GET /-/verlauf/{path...}", toRead, s.history},
 		{"GET /-/aenderung/{nr}", toRead, s.change},
 		{"GET /-/vergleich/{id}", toRead, s.compare},
@@ -79,6 +90,7 @@ func (s *Server) routes() []route {
 		{"GET /-/version/{id}/{nr}/quelltext", toRead, s.oldSource},
 		{"GET /-/herkunft/{path...}", toRead, s.blame},
 
+		{"GET /-/einstellungen", signedIn, s.settings},
 		{"GET /-/konto", signedIn, s.account},
 		{"POST /-/konto", signedIn, s.account},
 		{"GET /-/meine-kommentare", toComment, s.myComments},
@@ -139,6 +151,15 @@ func (s *Server) routes() []route {
 		{"POST /-/legende/region", adminOnly, s.legendRegion},
 		{"GET /-/kommentare", adminOnly, s.allComments},
 		{"POST /-/kommentare", adminOnly, s.allComments},
+		{"GET /-/einstellungen/{teil}", adminOnly, s.settingsPart},
+		{"POST /-/einstellungen/{teil}", adminOnly, s.settingsPart},
+		{"GET /-/herunterladen", adminOnly, s.download},
+		{"POST /-/herunterladen", adminOnly, s.download},
+		{"GET /-/wartung", adminOnly, s.maintenance},
+		{"POST /-/wartung", adminOnly, s.maintenance},
+		{"GET /-/sicherheit", adminOnly, s.security},
+		{"GET /-/statistik", adminOnly, s.statistics},
+		{"GET /-/statistik/{teil}", adminOnly, s.statistics},
 		{"GET /-/mail", adminOnly, s.mailSettings},
 		{"POST /-/mail", adminOnly, s.mailSettings},
 		{"GET /-/sicherungen", adminOnly, s.backups},
@@ -166,7 +187,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	// Fremde Webseiten dürfen im Namen des Benutzers nichts verändern.
-	return s.guard(http.NewCrossOriginProtection().Handler(s.identify(mux)))
+	return s.guard(s.watched(http.NewCrossOriginProtection().Handler(s.identify(mux))))
 }
 
 type sessionKey struct{}
@@ -244,7 +265,7 @@ func (s *Server) mayEdit(r *http.Request, path string) bool {
 // alwaysReadable gilt für Impressum, Datenschutz und was sonst in der
 // Fußzeile steht.
 func (s *Server) alwaysReadable(path string) bool {
-	for _, p := range s.cfg.FooterPages {
+	for _, p := range s.cfg().FooterPages {
 		if pages.Key(p) == pages.Key(path) {
 			return true
 		}

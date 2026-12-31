@@ -1,0 +1,9 @@
+{{template "oben" .}}
+<article>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<nav class="reiter" aria-label="Hilfe">{{template "reiter" .Data}}</nav>
+{{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
+<div class="text">{{.Content}}</div>
+</article>
+{{with .Headings}}<aside class="verzeichnis breit" aria-labelledby="w-toc"><h2 id="w-toc">Auf dieser Seite</h2>{{template "toc" .}}</aside>{{end}}
+{{template "unten" .}}

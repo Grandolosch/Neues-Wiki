@@ -30,7 +30,7 @@ func newEnv(t *testing.T, opt Options) *env {
 	db := storetest.Open(t)
 	inbox := mailtest.New(t)
 	mailer := post.New()
-	opt.Address, opt.WikiName = "http://localhost:8080", "Test"
+	opt.Address, opt.WikiName = "http://localhost:8080", func() string { return "Test" }
 	s, err := Open(ctx, db.Pool(), mailer, opt, 0)
 	if err != nil {
 		t.Fatal(err)

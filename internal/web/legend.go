@@ -94,7 +94,7 @@ type regionView struct{ Name, Swatch, URL string }
 func (s *Server) counted(list []*catalog.Page) string {
 	kind := config.Kind{Name: "Seite", Plural: "Seiten"}
 	if len(list) > 0 && !slices.ContainsFunc(list, func(p *catalog.Page) bool { return p.Kind != list[0].Kind }) {
-		kind = s.cfg.Kinds[list[0].Kind]
+		kind = s.cfg().Kinds[list[0].Kind]
 	}
 	name := kind.Plural
 	if len(list) == 1 {

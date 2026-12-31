@@ -30,28 +30,17 @@ type Kind struct {
 // Surname meldet, ob Seiten dieser Art nach dem Nachnamen geordnet sind.
 func (k Kind) Surname() bool { return k.Sort == "nachname" }
 
-// MenuItem ist ein eigener Eintrag in der Seitenleiste.
-type MenuItem struct {
-	Title  string `yaml:"titel"`
-	Target string `yaml:"ziel"` // Seitenname oder Webadresse
-}
-
-// Config entspricht der Datei wiki.yaml im Datenordner.
+// Config entspricht der Datei wiki.yaml im Datenordner. Was in Settings steht,
+// lässt sich auch im Wiki ändern und geht dann der Datei vor.
 type Config struct {
-	Name           string     `yaml:"name"`
-	Description    string     `yaml:"beschreibung"`
-	StartPage      string     `yaml:"startseite"`
-	ExternalNewTab bool       `yaml:"externe_links_neuer_tab"`
-	Kinds          []Kind     `yaml:"seitenarten"`
-	Menu           []MenuItem `yaml:"menue"`
-	FooterPages    []string   `yaml:"fusszeile"`
-	LocalName      string     `yaml:"lokaler_name"`
-	TimeZone       string     `yaml:"zeitzone"`
-	MessageMode    string     `yaml:"aenderungsnachricht"`
-	DefaultMessage string     `yaml:"standardnachricht"`
-	LabelFirst     bool       `yaml:"links_text_zuerst"`   // [[Text|Seite]] statt [[Seite|Text]]
-	MaxUploadMB    int64      `yaml:"groesster_anhang_mb"` // je Datei
-	PlaceSearch    string     `yaml:"ortssuche"`           // Adresse des geografischen Suchdiensts, leer: aus
+	Settings `yaml:",inline"`
+
+	Kinds       []Kind   `yaml:"seitenarten"`
+	FooterPages []string `yaml:"fusszeile"`
+	LocalName   string   `yaml:"lokaler_name"`
+	TimeZone    string   `yaml:"zeitzone"`
+	MaxUploadMB int64    `yaml:"groesster_anhang_mb"` // je Datei
+	PlaceSearch string   `yaml:"ortssuche"`           // Adresse des geografischen Suchdiensts, leer: aus
 }
 
 // Location ist die Zeitzone für alle angezeigten Zeiten.
@@ -66,16 +55,20 @@ func (c *Config) Location() *time.Location {
 // Default gilt, solange in wiki.yaml nichts anderes steht.
 func Default() Config {
 	return Config{
-		Name:           "Neues Wiki",
-		StartPage:      pages.SystemFolder + "/Startseite",
-		ExternalNewTab: true,
-		LocalName:      "Lokal",
-		TimeZone:       "Europe/Berlin",
-		MessageMode:    "freiwillig",
-		DefaultMessage: "{aktion}",
-		MaxUploadMB:    100,
-		PlaceSearch:    "https://nominatim.openstreetmap.org",
-		Kinds:          []Kind{{Name: "Seite", Plural: "Seiten"}},
+		Settings: Settings{
+			Name:           "Neues Wiki",
+			Language:       "de",
+			StartPage:      pages.SystemFolder + "/Startseite",
+			ExternalNewTab: true,
+			MessageMode:    "freiwillig",
+			DefaultMessage: "{aktion}",
+			Tree:           Tree{Show: TreeOff, Sort: "ordner", Depth: 2},
+		},
+		LocalName:   "Lokal",
+		TimeZone:    "Europe/Berlin",
+		MaxUploadMB: 100,
+		PlaceSearch: "https://nominatim.openstreetmap.org",
+		Kinds:       []Kind{{Name: "Seite", Plural: "Seiten"}},
 	}
 }
 
@@ -98,20 +91,14 @@ func Load(file string) (Config, error) {
 }
 
 func (c *Config) check() error {
-	c.StartPage = pages.Clean(c.StartPage)
-	if c.Name == "" || c.StartPage == "" {
-		return errors.New("wiki.yaml: name und startseite dürfen nicht leer sein")
+	if err := c.Settings.Check(); err != nil {
+		return fmt.Errorf("wiki.yaml: %w", err)
 	}
 	if _, err := time.LoadLocation(c.TimeZone); err != nil {
 		return fmt.Errorf("wiki.yaml: die Zeitzone %q ist unbekannt", c.TimeZone)
 	}
-	switch c.MessageMode {
-	case "pflicht", "freiwillig", "aus":
-	default:
-		return fmt.Errorf("wiki.yaml: aenderungsnachricht muss pflicht, freiwillig oder aus sein, nicht %q", c.MessageMode)
-	}
-	if c.LocalName == "" || c.DefaultMessage == "" {
-		return errors.New("wiki.yaml: lokaler_name und standardnachricht dürfen nicht leer sein")
+	if c.LocalName == "" {
+		return errors.New("wiki.yaml: lokaler_name darf nicht leer sein")
 	}
 	if c.MaxUploadMB < 1 || c.MaxUploadMB > 10_000 {
 		return errors.New("wiki.yaml: groesster_anhang_mb muss zwischen 1 und 10000 liegen")

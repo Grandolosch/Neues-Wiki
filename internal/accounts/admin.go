@@ -279,7 +279,7 @@ func (s *Service) DeleteGroup(ctx context.Context, id int64) error {
 }
 
 func (s *Service) send(to, subject, text string) {
-	s.mailer.Queue(post.Message{To: to, Subject: subject, Text: text + "\n\n-- \n" + s.opt.WikiName + "\n" + s.opt.Address})
+	s.mailer.Queue(post.Message{To: to, Subject: subject, Text: text + "\n\n-- \n" + s.opt.WikiName() + "\n" + s.opt.Address})
 }
 
 // announce meldet ein neues Konto.
@@ -296,7 +296,7 @@ func (s *Service) announce(ctx context.Context, u User) {
 
 func (s *Service) tellApproved(u User) {
 	if s.Settings().MailApproved {
-		s.send(u.Email, "Dein Konto ist freigegeben", "Hallo "+u.Name+",\n\ndu kannst jetzt Seiten in "+s.opt.WikiName+" anlegen und bearbeiten.")
+		s.send(u.Email, "Dein Konto ist freigegeben", "Hallo "+u.Name+",\n\ndu kannst jetzt Seiten in "+s.opt.WikiName()+" anlegen und bearbeiten.")
 	}
 }
 

@@ -43,7 +43,7 @@ type netKind struct {
 
 func (s *Server) netKinds() []netKind {
 	var out []netKind
-	for _, k := range s.cfg.Kinds {
+	for _, k := range s.cfg().Kinds {
 		out = append(out, netKind{k.Name, k.Plural, k.Folder == ""})
 	}
 	return out
@@ -222,7 +222,7 @@ func (s *Server) mapBody(ctx context.Context, model string) (body []byte, etag s
 	if err != nil {
 		return nil, "", err
 	}
-	etag = fmt.Sprintf(`"%s-%s-%x-%d"`, s.shell, model, m.Net.Print(), m.Turn)
+	etag = fmt.Sprintf(`"%s-%s-%x-%d"`, s.look().Shell, model, m.Net.Print(), m.Turn)
 	c := &s.globalNet
 	c.mu.Lock()
 	if c.net != m.Net || c.turn != m.Turn {

@@ -14,6 +14,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/backup"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
+	"github.com/Grandolosch/Neues-Wiki/internal/stats"
 	"github.com/Grandolosch/Neues-Wiki/internal/store/storetest"
 	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/wiki"
@@ -43,7 +44,7 @@ func newSite(t *testing.T) *site {
 	}
 	t.Cleanup(func() { _ = svc.Close() })
 	mailer := mail.New()
-	users, err := accounts.Open(ctx, db.Pool(), mailer, accounts.Options{WikiName: "Test", Address: "http://example.com"}, 0)
+	users, err := accounts.Open(ctx, db.Pool(), mailer, accounts.Options{WikiName: func() string { return "Test" }, Address: "http://example.com"}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func newSite(t *testing.T) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := New(Options{Config: cfg, Store: db, Wiki: svc, Users: users, Talk: talks, Mailer: mailer, Backup: saver, Address: "http://example.com"})
+	srv, err := New(Options{Store: db, Wiki: svc, Users: users, Talk: talks, Mailer: mailer, Backup: saver, Stats: stats.New(db.Pool(), time.UTC), DataDir: data, Address: "http://example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

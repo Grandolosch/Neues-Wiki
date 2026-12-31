@@ -1,13 +1,15 @@
 import { createRoot } from 'react-dom/client'
 import { enhance } from './enhance'
 import { enableCopying, enableUploads } from './files'
-import { addPasswordToggles, guardForms } from './forms'
+import { addPasswordToggles, guardForms, submitAtOnce } from './forms'
 import { Header } from './Header'
 import { enablePanel } from './net/panel'
 import { enableSearch, revealTarget, suggestPage } from './search'
 import { listenForShortcuts } from './shortcuts'
 import { followHeadings, toggleContents } from './toc'
+import { reportView } from './views'
 import './style.css'
+import './verwaltung.css'
 
 const menu = document.getElementById('w-menue')
 const sidebarSlot = document.getElementById('w-leiste-knopf')
@@ -19,6 +21,7 @@ followHeadings()
 listenForShortcuts()
 addPasswordToggles()
 guardForms()
+submitAtOnce()
 toggleContents()
 enableCopying()
 enableUploads()
@@ -55,7 +58,15 @@ if (document.querySelector('.legende')) void import('./legend').then((m) => m.en
 
 for (const input of document.querySelectorAll<HTMLInputElement>('input[data-seite]')) suggestPage(input)
 
+// Am Handy sollen die Einstellungen selbst zu sehen sein, nicht erst alle Bereiche.
+if (matchMedia('(max-width: 700px)').matches) for (const folder of document.querySelectorAll<HTMLDetailsElement>('.ordner details')) folder.open = false
+
+const menuRows = document.getElementById('w-menuezeilen')
+if (menuRows) void import('./settings').then((m) => m.enhanceMenuEditor(menuRows))
+
 const users = document.getElementById('w-benutzer')
 if (users) {
   void import('./users').then(({ mountUsers }) => mountUsers(users))
 }
+
+reportView()

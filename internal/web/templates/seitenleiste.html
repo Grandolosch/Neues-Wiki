@@ -1,0 +1,35 @@
+{{template "oben" .}}
+<article class="weit">{{$s := .Data.S}}{{$symbols := .Data.Symbols}}
+<header class="titel"><h1>{{.Title}}</h1></header>
+{{template "verwaltung" .}}
+<form method="post" data-warnen>
+<h2>Schnellzugriffe</h2>
+<p class="haken">{{range .Data.Links}}<label><input type="checkbox" name="zeigen" value="{{.Key}}"{{if not ($s.Hidden .Key)}} checked{{end}}> {{.Label}}</label>
+{{end}}</p>
+<p class="hilfe">Ausgeblendete stehen weiter im Menü oben rechts.</p>
+<h2>Eigenes Menü</h2>
+<p class="hilfe">Das Ziel ist ein Seitenname oder eine Webadresse. Ohne Titel gilt der Name der Seite. Die Reihenfolge änderst du mit den Pfeilen oder durch Ziehen am Griff.</p>
+<ol class="menuezeilen" id="w-menuezeilen">{{range $s.Menu}}{{template "menuezeile" (menue . $symbols)}}{{end}}</ol>
+<template id="w-menuezeile">{{template "menuezeile" (menue nil $symbols)}}</template>
+<p class="knoepfe" id="w-menueknoepfe" hidden><button type="button" class="knopf zweit" data-neu="eintrag">Eintrag hinzufügen</button><button type="button" class="knopf zweit" data-neu="linie">Trennlinie hinzufügen</button></p>
+<noscript><p>Zum Bearbeiten des Menüs muss JavaScript eingeschaltet sein.</p></noscript>
+<h2>Seitenbaum</h2>
+<div class="formular">
+<label class="feld">Darstellung<select name="baum"><option value="aus"{{if eq $s.Tree.Show "aus"}} selected{{end}}>Ausgeblendet</option><option value="ordner"{{if eq $s.Tree.Show "ordner"}} selected{{end}}>Nur Ordner</option><option value="alles"{{if eq $s.Tree.Show "alles"}} selected{{end}}>Ordner und Seiten</option></select></label>
+<label class="feld">Ausrichtung<select name="ausrichtung"><option value="alles">Das ganze Wiki</option><option value="hier"{{if $s.Tree.Here}} selected{{end}}>Der Ordner der gezeigten Seite</option></select></label>
+<label class="feld">Sortierung<select name="sortierung"><option value="ordner"{{if eq $s.Tree.Sort "ordner"}} selected{{end}}>Ordner zuerst</option><option value="seiten"{{if eq $s.Tree.Sort "seiten"}} selected{{end}}>Seiten zuerst</option><option value="gemischt"{{if eq $s.Tree.Sort "gemischt"}} selected{{end}}>Gemischt nach Namen</option></select></label>
+<label class="feld">Tiefe<input type="number" name="tiefe" min="1" max="6" value="{{$s.Tree.Depth}}" required></label>
+<p class="hilfe">Je Ordner erscheinen höchstens 40 Einträge, dann folgt ein Link zur ganzen Liste.</p>
+</div>
+<p><button class="knopf">Speichern</button></p>
+</form>
+</article>
+{{template "unten" .}}
+
+{{define "menuezeile"}}<li{{if .Item.Line}} class="linie"{{end}}><span class="griff" aria-hidden="true">⠿</span>
+<input type="hidden" name="linie" value="{{if .Item.Line}}ja{{end}}">
+<span class="strich">Trennlinie</span>
+<input type="text" name="titel" value="{{.Item.Title}}" placeholder="Titel" aria-label="Titel" maxlength="100">
+<input type="text" name="ziel" value="{{.Item.Target}}" placeholder="Seite oder https://…" aria-label="Ziel" maxlength="2000" data-seite autocomplete="off">
+<select name="zeichen" aria-label="Symbol"><option value="">Ohne Symbol</option>{{$now := .Item.Symbol}}{{range .Symbols}}<option value="{{.Key}}"{{if eq .Key $now}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<span class="knopfreihe"><button type="button" data-tun="hoch" aria-label="Nach oben">↑</button><button type="button" data-tun="runter" aria-label="Nach unten">↓</button><button type="button" data-tun="weg" aria-label="Entfernen">×</button></span></li>{{end}}

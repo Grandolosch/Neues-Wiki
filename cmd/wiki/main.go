@@ -29,6 +29,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/backup"
 	"github.com/Grandolosch/Neues-Wiki/internal/config"
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
+	"github.com/Grandolosch/Neues-Wiki/internal/stats"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
 	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
@@ -99,7 +100,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	mailer := mail.New()
-	users, err := accounts.Open(ctx, db.Pool(), mailer, options(cfg), service.Versions.LastUser())
+	users, err := accounts.Open(ctx, db.Pool(), mailer, options(func() string { return service.Config().Name }), service.Versions.LastUser())
 	if err != nil {
 		return errors.Join(err, service.Close())
 	}
@@ -111,8 +112,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(err, service.Close())
 	}
+	counter := stats.New(db.Pool(), cfg.Location())
 	site, err := web.New(web.Options{
-		Config: cfg, Store: db, Wiki: service, Users: users, Talk: talks, Mailer: mailer, Backup: saver,
+		Store: db, Wiki: service, Users: users, Talk: talks, Mailer: mailer, Backup: saver, Stats: counter, DataDir: dataDir,
 		Hosts: strings.Split(env("WIKI_NAMEN", "localhost,127.0.0.1,::1"), ","), Address: address(), Proxy: os.Getenv("WIKI_HINTER_PROXY") == "ja",
 	})
 	if err != nil {
@@ -130,6 +132,7 @@ func serve(ctx context.Context) error {
 	background.Go(func() { service.Watch(ctx, every) })
 	background.Go(func() { mailer.Run(ctx) })
 	background.Go(func() { saver.Watch(ctx) })
+	background.Go(func() { counter.Run(ctx) })
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
 	if os.Getenv("GOGC") == "" {
@@ -159,8 +162,8 @@ func openDatabase(ctx context.Context) (*store.Store, error) {
 
 func address() string { return strings.TrimRight(env("WIKI_ADRESSE", "http://localhost:8000"), "/") }
 
-func options(cfg config.Config) accounts.Options {
-	return accounts.Options{WikiName: cfg.Name, Address: address(), AdminEmail: os.Getenv("WIKI_ADMIN")}
+func options(name func() string) accounts.Options {
+	return accounts.Options{WikiName: name, Address: address(), AdminEmail: os.Getenv("WIKI_ADMIN")}
 }
 
 func rescue(ctx context.Context, args []string) error {
@@ -177,7 +180,7 @@ func rescue(ctx context.Context, args []string) error {
 		return err
 	}
 	defer db.Close()
-	users, err := accounts.Open(ctx, db.Pool(), mail.New(), options(cfg), 0)
+	users, err := accounts.Open(ctx, db.Pool(), mail.New(), options(func() string { return cfg.Name }), 0)
 	if err != nil {
 		return err
 	}

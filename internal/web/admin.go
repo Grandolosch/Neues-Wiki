@@ -278,7 +278,7 @@ func (s *Server) mailSettings(w http.ResponseWriter, r *http.Request) {
 		notice := "geaendert"
 		if r.PostFormValue("tun") == "test" {
 			notice = "testmail"
-			err = mail.Send(r.Context(), c, mail.Message{To: session(r).Email, Subject: "Testmail von " + s.cfg.Name, Text: "Der E-Mail-Versand funktioniert."})
+			err = mail.Send(r.Context(), c, mail.Message{To: session(r).Email, Subject: "Testmail von " + s.cfg().Name, Text: "Der E-Mail-Versand funktioniert."})
 			if err != nil {
 				err = accounts.Problem("Die Testmail ließ sich nicht verschicken: " + err.Error())
 			}

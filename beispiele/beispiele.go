@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed wiki.yaml all:seiten
@@ -52,4 +53,20 @@ func Fill(dataDir string) error {
 		}
 		return os.WriteFile(target, raw, 0o644)
 	})
+}
+
+// Formatting liefert die Seite über Formatierung in zwei Teilen: erst Text
+// und Blöcke, dann Bilder, Anhänge und Einbettungen.
+func Formatting() (text, embeds string, err error) {
+	raw, err := files.ReadFile("seiten/_wiki/Formatierung.md")
+	if err != nil {
+		return "", "", err
+	}
+	const second = "\n## Bilder und Anhänge\n"
+	text, rest, ok := strings.Cut(string(raw), second)
+	if !ok {
+		return text, "", errors.New("der Abschnitt über Bilder und Anhänge fehlt")
+	}
+	embeds, sources, _ := strings.Cut(rest, "\n## Einzelnachweise\n")
+	return text + "\n## Einzelnachweise\n" + sources, second[1:] + embeds, nil
 }

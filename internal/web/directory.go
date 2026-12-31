@@ -91,11 +91,11 @@ type entryView struct {
 // directory zeigt alle Seiten einer Art von A bis Z.
 func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 	nr, err := strconv.Atoi(r.PathValue("nr"))
-	if err != nil || nr < 1 || nr > len(s.cfg.Kinds) {
+	if err != nil || nr < 1 || nr > len(s.cfg().Kinds) {
 		s.notFound(w, r, "")
 		return
 	}
-	kind := s.cfg.Kinds[nr-1]
+	kind := s.cfg().Kinds[nr-1]
 	q := r.URL.Query()
 	display := session(r).Display
 	c := s.wiki.Catalog()
@@ -292,7 +292,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v := s.newView(r, kind.Plural)
-	for i, k := range s.cfg.Kinds {
+	for i, k := range s.cfg().Kinds {
 		d.Tabs = append(d.Tabs, navItem{Title: k.Plural, URL: "/-/alle/" + strconv.Itoa(i+1), Current: i == nr-1})
 	}
 	v.paginateBy(len(list.Entries), page, pageSize)

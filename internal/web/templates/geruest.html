@@ -9,10 +9,15 @@
 <meta property="og:title" content="{{or .Title .Config.Name}}">
 <meta property="og:site_name" content="{{.Config.Name}}">
 <meta property="og:type" content="article">
-<link rel="icon" href="/-/dateien/symbol.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{.Assets.CSS}}">
+<link rel="icon" href="{{.Look.Icon}}" type="{{.Look.IconType}}">
+{{with .Look.Apple}}<link rel="apple-touch-icon" href="{{.}}">
+{{end}}<link rel="manifest" href="/-/manifest.webmanifest">
+{{if .Who.CanRead}}<link rel="alternate" type="application/atom+xml" title="Letzte Änderungen" href="/-/aenderungen.atom">
+{{end}}<link rel="stylesheet" href="{{.Assets.CSS}}">
+{{with .Look.CSS}}<link rel="stylesheet" href="{{.}}">{{end}}
 <script type="module" src="{{.Assets.JS}}"></script>
-</head>
+{{with .Look.JS}}<script type="module" src="{{.}}"></script>
+{{end}}</head>
 <body>
 <a class="sprung" href="#w-inhalt">Zum Inhalt springen</a>
 <header class="kopf">
@@ -27,11 +32,15 @@
 {{else}}<a class="anmelden" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">Anmelden</a>{{end}}
 <div id="w-menue" class="platz"><nav hidden>
 {{with .Actions}}{{with .Files}}<a href="{{.}}">Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
-{{if .Who.ID}}{{range $i, $m := .MyNav}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}{{with .Count}} data-zahl="{{.}}"{{end}}>{{.Title}}</a>{{end}}{{if .Who.Admin}}<a href="/-/benutzer">Verwaltung</a>{{end}}<a href="/-/abmelden" data-senden>Abmelden</a>{{end}}
+{{if .Who.ID}}{{range $i, $m := .MyNav}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}{{with .Count}} data-zahl="{{.}}"{{end}}>{{.Title}}</a>{{end}}<a href="/-/einstellungen">Einstellungen</a>{{end}}
+{{range $i, $m := .Extra}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}>{{.Title}}</a>{{end}}
+{{if not .Config.HideHelp}}<a href="/-/hilfe" data-gruppe>Hilfe</a>{{end}}
+{{if .Who.ID}}<a href="/-/abmelden" data-senden>Abmelden</a>{{end}}
 </nav></div>
 </header>
 <nav class="leiste" id="w-leiste" aria-label="Hauptmenü">
-{{template "nav" .Nav}}
+{{with .Look.Logo}}<a class="logo-platz" href="/"><img class="logo" src="{{.}}" alt="{{$.Config.Name}}"></a>
+{{end}}{{template "nav" .Nav}}
 {{with .Who}}{{if .Deviations}}<p class="abweichung"><a href="/-/abweichungen">Außerhalb geändert: {{.Deviations}}</a></p>{{end}}
 {{if .Replies}}<p class="abweichung"><a href="/-/meine-kommentare">Neue Antworten: {{.Replies}}</a></p>{{end}}
 {{if .OnPages}}<p class="abweichung"><a href="/-/meine-aenderungen">Neue Kommentare: {{.OnPages}}</a></p>{{end}}
@@ -39,6 +48,7 @@
 {{if .Requests}}<p class="abweichung"><a href="/-/anfragen">Rechteanfragen: {{.Requests}}</a></p>{{end}}
 {{if .NoBackup}}<p class="abweichung"><a href="/-/sicherungen">Sicherung gescheitert</a></p>{{end}}{{end}}
 {{with .Menu}}<hr>{{template "nav" .}}{{end}}
+{{with .Tree}}<hr><section class="baum" aria-label="Seitenbaum">{{template "baum" .}}</section>{{end}}
 {{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten"><h2>Verlinkte Seiten</h2>{{template "verlinkt" .Linked}}</section>{{end}}
 {{with .Footer}}<div class="fuss">{{template "nav" .}}</div>{{end}}
 </nav>
@@ -60,7 +70,9 @@
 
 {{define "wann"}}<time datetime="{{iso .Time}}">{{zeit .Time}}</time>, {{.Author}}{{end}}
 
-{{define "nav"}}<ul>{{range .}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>{{end}}</ul>{{end}}
+{{define "nav"}}<ul>{{range .}}{{if .Line}}<li><hr></li>{{else}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{with .Symbol}}<svg class="zeichen" viewBox="0 0 20 20" aria-hidden="true"><path d="{{.}}"/></svg>{{end}}{{.Title}}</a></li>{{end}}{{end}}</ul>{{end}}
+
+{{define "baum"}}<ul>{{range .}}<li>{{if .Items}}<details{{if .Open}} open{{end}}><summary><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></summary>{{template "baum" .Items}}{{with .More}}<a class="mehr" href="{{.}}">Alle anzeigen</a>{{end}}</details>{{else}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</li>{{end}}</ul>{{end}}
 
 {{/* Punkt ist eine Liste von Gruppen */}}
 {{define "verlinkt"}}{{range .}}<details open><summary>{{.Title}} <span class="zahl">{{.Total}}</span></summary>
@@ -81,7 +93,7 @@
 {{end}}
 
 {{/* Menü der Verwaltung, Punkt ist die ganze Ansicht */}}
-{{define "verwaltung"}}<nav class="reiter" aria-label="Verwaltung">{{template "reiter" .AdminNav}}</nav>{{end}}
+{{define "verwaltung"}}<nav class="ordner" aria-label="Einstellungen">{{range .Folders}}<details{{if .Open}} open{{end}}><summary>{{.Title}}{{with .Count}} <b>{{.}}</b>{{end}}</summary><div class="reiter">{{template "reiter" .Items}}</div></details>{{end}}</nav>{{end}}
 
 {{/* Punkt ist die Beschriftung */}}
 {{define "neuespasswort"}}<label class="feld">{{.}}<input type="password" name="passwort" required minlength="8" maxlength="200" autocomplete="new-password"></label>

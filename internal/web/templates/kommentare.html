@@ -37,6 +37,6 @@
 {{define "seitenname"}}{{if .Link}}<a href="{{.Link}}">{{.Page}}</a>{{else}}{{.Page}} <span class="hilfe">(Seite gibt es nicht mehr)</span>{{end}}{{end}}
 
 {{/* Reiter des persönlichen Bereichs, Punkt ist die ganze Ansicht */}}
-{{define "persoenlich"}}<nav class="reiter" aria-label="Persönlicher Bereich">{{template "reiter" .MyNav}}</nav>{{end}}
+{{define "persoenlich"}}{{if .Who.Admin}}{{template "verwaltung" .}}{{else}}<nav class="reiter" aria-label="Persönlicher Bereich">{{template "reiter" .MyNav}}</nav>{{end}}{{end}}
 
 {{define "reiter"}}{{range .}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}{{with .Count}} <b>{{.}}</b>{{end}}</a>{{end}}{{end}}

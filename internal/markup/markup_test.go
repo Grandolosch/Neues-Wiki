@@ -41,7 +41,7 @@ func (world) Content(File, int64) ([]byte, error) {
 
 func renderWith(t *testing.T, opt Options, src string) Result {
 	t.Helper()
-	res := pages.NewResolver([]string{"Ada Lovelace", "Quellen/Brief 1", "Quellen/Doppelt", "Fälle/Doppelt", "_wiki/Impressum"})
+	res := pages.NewResolver([]string{"Ada Lovelace", "Quellen/Brief 1", "Quellen/Doppelt", "Fälle/Doppelt", "_wiki/Impressum"}, false)
 	out, err := New(opt).Render([]byte(src), world{Plain{res}})
 	if err != nil {
 		t.Fatal(err)

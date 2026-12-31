@@ -147,7 +147,7 @@ func TestFiles(t *testing.T) {
 
 func TestFileLimitsAndRights(t *testing.T) {
 	s := newSite(t)
-	s.srv.cfg.MaxUploadMB = 1 // gilt für die Meldung, die Grenze selbst setzt der Dienst
+	s.srv.cfg().MaxUploadMB = 1 // gilt für die Meldung, die Grenze selbst setzt der Dienst
 	s.save("Ada", "x")
 	s.save("_wiki/Impressum", "x")
 	count := func(page string) int { return len(s.svc.Attachments(page)) }

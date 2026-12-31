@@ -1,0 +1,16 @@
+# Ergänzt compose.yaml für einen Server im Internet. Die Datei .env schaltet sie
+# ein, siehe .env.server.example. Caddy holt und erneuert das Zertifikat selbst.
+services:
+  caddy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      WIKI_SEITE: ${WIKI_DOMAIN:?In .env fehlt WIKI_DOMAIN}
+
+  wiki:
+    environment:
+      WIKI_NAMEN: ${WIKI_DOMAIN},127.0.0.1
+      WIKI_ADRESSE: https://${WIKI_DOMAIN}
+      WIKI_DATENBANK: postgres://wiki:${DB_PASSWORT:?In .env fehlt DB_PASSWORT}@db:5432/wiki

@@ -253,7 +253,7 @@ func (s *Service) sendConfirmation(ctx context.Context, u User) error {
 	if err != nil {
 		return err
 	}
-	s.send(u.Email, "Bestätige deine E-Mail-Adresse", "Hallo "+u.Name+",\n\nmit diesem Link bestätigst du deine Adresse für "+s.opt.WikiName+
+	s.send(u.Email, "Bestätige deine E-Mail-Adresse", "Hallo "+u.Name+",\n\nmit diesem Link bestätigst du deine Adresse für "+s.opt.WikiName()+
 		":\n\n"+s.link("bestaetigen", secret)+"\n\nEr gilt 48 Stunden. Hast du kein Konto angelegt, kannst du diese Mail ignorieren.")
 	return nil
 }
@@ -286,7 +286,7 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) {
 		if err != nil {
 			return err
 		}
-		s.send(u.Email, "Neues Passwort setzen", "Hallo "+u.Name+",\n\nmit diesem Link meldest du dich bei "+s.opt.WikiName+
+		s.send(u.Email, "Neues Passwort setzen", "Hallo "+u.Name+",\n\nmit diesem Link meldest du dich bei "+s.opt.WikiName()+
 			" an und setzt ein neues Passwort:\n\n"+s.link("passwort", secret)+
 			"\n\nEr gilt 24 Stunden und nur einmal. Hast du ihn nicht angefordert, kannst du diese Mail ignorieren.")
 		return nil

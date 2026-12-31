@@ -21,11 +21,12 @@ import (
 
 // tables sind alle Tabellen, deren Inhalt es nur in der Datenbank gibt. Die
 // Reihenfolge beachtet, welche auf welche verweist.
-var tables = []string{"settings", "user_groups", "users", "access_requests", "drafts", "comments", "notices", "tickets", "ticket_messages", "ticket_reads"}
+var tables = []string{"settings", "user_groups", "users", "access_requests", "drafts", "comments", "notices", "tickets", "ticket_messages", "ticket_reads", "stat_days", "stat_pages"}
 
 // skipped fehlen in der Sicherung mit Absicht: Seiten, Links und Ähnliches entstehen neu
-// aus den Versionen, und Anmeldungen sollen eine Rückkehr nicht überleben.
-var skipped = []string{"migrations", "pages", "links", "page_uses", "index_state", "net_layout", "sessions", "tokens"}
+// aus den Versionen, Anmeldungen sollen eine
+// Rückkehr nicht überleben, und Messwerte sind das Aufheben nicht wert.
+var skipped = []string{"migrations", "pages", "links", "page_uses", "index_state", "net_layout", "sessions", "tokens", "stat_traffic", "stat_loads"}
 
 type table struct {
 	Name     string   `json:"tabelle"`

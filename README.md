@@ -1,6 +1,6 @@
 # Neues Wiki
 
-Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es wird in acht Etappen gebaut. Fertig sind **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)**, **Etappe 5 (Finden)**, **Etappe 6 (Netze und Legende)** und **Etappe 7 (Austausch)**.
+Ein eigenständiges Wiki: Go, React, PostgreSQL, Artikel als Markdown-Dateien. Es ist in acht Etappen entstanden: **Etappe 1 (Lesen)**, **Etappe 2 (Schreiben und Versionen)**, **Etappe 3 (Konten und Sicherung)**, **Etappe 4 (Editor und Anhänge)**, **Etappe 5 (Finden)**, **Etappe 6 (Netze und Legende)**, **Etappe 7 (Austausch)** und **Etappe 8 (Verwaltung und Server)**.
 
 ## Starten
 
@@ -25,13 +25,40 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 
 ## Auf eine neue Fassung wechseln
 
-1. Unter „Verwaltung“ und „Sicherungen“ auf „Jetzt sichern“ klicken. Dann `docker compose down` ausführen und die Ordner `daten` und `sicherungen` an einen anderen Ort kopieren. Bei Etappe 1 und 2 gibt es nur `daten`.
+1. Unter „Einstellungen“ und „Sicherungen“ auf „Jetzt sichern“ klicken. Dann `docker compose down` ausführen und die Ordner `daten` und `sicherungen` an einen anderen Ort kopieren. Bei Etappe 1 und 2 gibt es nur `daten`.
 2. Den neuen Code holen: das Paket über den alten Ordner entpacken oder `git pull`.
 3. Fehlt danach etwas in `daten`, die Kopie zurücklegen. Das kann nur beim Wechsel von Etappe 1 mit `git pull` passieren.
 4. `docker compose up -d --build` ausführen.
 5. Vorhandene Seiten bleiben, wie sie sind. Die neue Hilfeseite „Formatierung“ bekommst du, indem du alles aus `beispiele/seiten/_wiki`, das mit `Formatierung` beginnt, nach `daten/seiten/_wiki` kopierst und im Wiki links unter „Außerhalb geändert“ übernimmst.
 6. Beim Wechsel von Etappe 1 bis 4: Damit Personen unter ihrem Nachnamen stehen, in `daten/wiki.yaml` unter der Seitenart Person die Zeile `    sortierung: nachname` ergänzen und `docker compose restart wiki` ausführen. Kategorien, die in deinen Seiten schon stehen, übernimmt das Wiki von selbst.
-7. Beim Wechsel von Etappe 1 bis 5 vergibt das Wiki beim ersten Start von selbst Farben für alle vorhandenen Werte. Kategorien wie „Schauplatz“, „Herkunftsort“ oder „Wohnort“ gelten dabei als Orte. Prüfe das unter „Verwaltung“ und „Eigenschaften“ in der Spalte „Verwendung“.
+7. Beim Wechsel von Etappe 1 bis 5 vergibt das Wiki beim ersten Start von selbst Farben für alle vorhandenen Werte. Kategorien wie „Schauplatz“, „Herkunftsort“ oder „Wohnort“ gelten dabei als Orte. Prüfe das unter „Einstellungen“ und „Eigenschaften“ in der Spalte „Verwendung“.
+8. Beim Wechsel auf Etappe 8 ist nichts von Hand zu tun. Das Wiki bereitet beim ersten Start alle Seiten einmal neu auf. `wiki.yaml` gilt weiter, bis jemand eine Einstellung im Wiki ändert.
+
+## Umzug auf einen Server
+
+Nötig sind ein Server mit Docker und eine Domain, die schon auf ihn zeigt. Die Anschlüsse 80 und 443 müssen offen sein. Das Zertifikat für HTTPS holt und erneuert Caddy von selbst.
+
+1. Im bisherigen Wiki unter „Einstellungen“ und „Sicherungen“ auf „Jetzt sichern“ klicken und den Namen der neuen Sicherung merken. Danach dort nichts mehr ändern.
+2. Den Code auf den Server bringen, mit `git clone` oder dem entpackten Paket, und den ganzen Ordner `sicherungen` hineinkopieren.
+3. Auf dem Server im Ordner des Wikis die Vorlage kopieren, `WIKI_DOMAIN` und `DB_PASSWORT` eintragen und bei `WIKI_UID` und `WIKI_GID` die Ausgabe von `id -u` und `id -g`:
+
+   ```
+   cp .env.server.example .env
+   mkdir -p daten sicherungen
+   nano .env
+   ```
+
+4. Sicherung zurückspielen und starten:
+
+   ```
+   docker compose build
+   docker compose run --rm wiki zurueckspielen 2026-12-31_0300
+   docker compose up -d
+   ```
+
+5. Unter `https://DEINE-DOMAIN` anmelden und unter „Einstellungen“ die „Sicherheitsprüfung“ öffnen. Impressum und Datenschutz ausfüllen.
+
+Mit umgezogen sind Seiten, Versionen, Anhänge, Konten, Kommentare, Einstellungen und eigene Gestaltung. Für ein neues Wiki ohne Umzug entfällt der Befehl `zurueckspielen`. Trage dann vor dem Start `WIKI_ADMIN` ein, sonst bekommt das erste Konto alle Rechte, egal wer es anlegt.
 
 ## Der Ordner `daten`
 
@@ -39,7 +66,8 @@ Hier liegen Seiten, Versionen und Einstellungen. Konten, Rechte und Entwürfe st
 
 | Teil | Inhalt |
 | --- | --- |
-| `wiki.yaml` | Einstellungen: Name, Startseite, Seitenarten, Menü, Änderungsnachricht, größter Anhang |
+| `wiki.yaml` | Startwerte und Seitenarten, Zeitzone, größter Anhang, Ortssuche. Was unter „Einstellungen“ geändert ist, geht vor |
+| `anpassung` | freiwillig: `stil.css` für eigene Gestaltung, `modul.js` als Zusatzmodul |
 | `seiten` | der aktuelle Stand als lesbare Markdown-Dateien. Anhänge liegen daneben im Ordner `Seitenname.dateien` |
 | `versionen` | der Versionsspeicher, maßgeblich für alle Inhalte. Bitte nicht von Hand ändern |
 | `vorschaubilder` | verkleinerte Bilder, entstehen bei Bedarf neu |
@@ -73,6 +101,12 @@ Wer eine Datei in `seiten` mit einem anderen Programm ändert, sieht das nach ei
 - Warnung, wenn zwei Personen oder Fenster dieselbe Seite bearbeiten
 - Versionen ansehen, vergleichen, zurücknehmen, Herkunft jeder Zeile
 - helles und dunkles Design, Handy, Druck
+- Einstellungen im Wiki: Name, Logo, Symbol, Startseite, eigenes Menü, Seitenbaum, Regeln für Namen, Links und Änderungsnachrichten
+- Wartung mit leeren Seiten, fehlerhaften Links und fehlenden Seiten, dazu eine Sicherheitsprüfung
+- Alle Seiten als ZIP herunterladen, auf Wunsch mit Kommentaren
+- Statistik über Aufrufe, Besucher und Ladezeiten, ohne festzuhalten, wer etwas gelesen hat
+- Änderungen als RSS und Atom, Seitenübersicht für Suchmaschinen, die zunächst ausgesperrt sind
+- Hilfeseiten für Benutzer und Admins
 
 Die Seite „Formatierung“ in einem neuen Wiki zeigt jede Schreibweise mit Ergebnis.
 
@@ -98,7 +132,7 @@ Schauplatz: [Hven, Prag]
 ---
 ```
 
-Welche Kategorien es gibt, bei welchen Seitenarten das Formular sie zeigt und welche im Verzeichnis als Filter dienen, legen Admins unter „Verwaltung“ und „Eigenschaften“ fest. Nur sie können neue Kategorien anlegen, auch direkt im Editor.
+Welche Kategorien es gibt, bei welchen Seitenarten das Formular sie zeigt und welche im Verzeichnis als Filter dienen, legen Admins unter „Einstellungen“ und „Eigenschaften“ fest. Nur sie können neue Kategorien anlegen, auch direkt im Editor.
 
 Im Verzeichnis springt ein Linksklick auf einen Buchstaben dorthin, ein Rechtsklick zeigt nur ihn. Alt + Klick auf einen Namen öffnet dessen Verlinkungen. Unter „Mein Konto“ wählt jeder, welche Filter erscheinen, ob das Verzeichnis auch noch nicht angelegte Seiten anbietet und wie die Seitenleiste verlinkte Seiten zusammenfasst.
 
@@ -118,7 +152,7 @@ Beim Bearbeiten eines Ortes kann ein Admin ihn nachschlagen, um die Region zu ü
 
 Unter jeder Seite außer Systemseiten können Angemeldete kommentieren und antworten. Eigene Kommentare lassen sich ändern und löschen, Admins dürfen das bei allen. Wer eine Antwort bekommt oder eine kommentierte Seite bearbeitet hat, sieht das als Zahl am Kontosymbol. E-Mails verschickt das Wiki dafür nicht. Mit `ohne_kommentare: true` bei einer Seitenart in `daten/wiki.yaml` entfallen die Kommentare dort.
 
-Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen sie unter „Verwaltung“ und „Kommentare“, wo Admins sie einer anderen Seite zuordnen können.
+Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen sie unter „Einstellungen“ und „Kommentare“, wo Admins sie einer anderen Seite zuordnen können.
 
 Über „Support-Tickets“ erreichen Benutzer die Admins vertraulich. Admins können antworten, interne Notizen schreiben und ein Ticket als erledigt archivieren. Eine neue Nachricht holt es aus dem Archiv zurück. Ein Gespräch von sich aus beginnen Admins in der Benutzerverwaltung über „Nachricht schreiben“.
 
@@ -133,13 +167,13 @@ Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen s
 
 Admins finden im Menü oben rechts die Verwaltung. Dort lässt sich auch einstellen, wer lesen und wer Anhänge hochladen darf, ob sich jeder registrieren kann und ob neue Konten sofort freigegeben sind.
 
-E-Mails verschickt das Wiki erst, wenn unter „Verwaltung“ und „E-Mail“ ein Postausgang eingetragen ist. Ohne ihn funktioniert alles bis auf „Passwort vergessen“, das Bestätigen von Adressen und die Benachrichtigungen.
+E-Mails verschickt das Wiki erst, wenn unter „Einstellungen“ und „E-Mail“ ein Postausgang eingetragen ist. Ohne ihn funktioniert alles bis auf „Passwort vergessen“, das Bestätigen von Adressen und die Benachrichtigungen.
 
 Das Wiki ist voreingestellt nur auf dem eigenen Rechner erreichbar. Im Netz gehört HTTPS davor, sonst sind Passwörter mitlesbar. Das kommt mit dem Umzug auf den Server.
 
 ## Sicherung
 
-Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Legende, Konten, Entwürfe, Kommentare und Tickets in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
+Jede Nacht um 3 Uhr sichert das Wiki Versionen, Anhänge, Einstellungen, Legende, Konten, Entwürfe, Kommentare, Tickets, Aufrufzahlen und eigene Gestaltung in den Ordner `sicherungen` und spielt die Datenbank zur Probe zurück. War der Rechner aus, holt es das nach dem nächsten Start nach. Sicherungen werden 30 Tage aufgehoben, mindestens aber die letzten sieben. Scheitert eine, sehen Admins das links in der Seitenleiste.
 
 Der Ordner liegt auf derselben Festplatte wie das Wiki. **Kopiere ihn deshalb regelmäßig auf einen anderen Datenträger** oder trage dessen Pfad in `.env` als `WIKI_SICHERUNGEN` ein. Kopiere immer den ganzen Ordner, denn alle Sicherungen teilen sich `inhalte`. Er enthält Adressen, Prüfwerte der Passwörter und das Passwort des Postausgangs und gehört nicht in fremde Hände.
 
@@ -171,6 +205,7 @@ Ohne Namen zeigt der Befehl alle vorhandenen Sicherungen. Der bisherige Stand wa
 | `internal/store` | Tabellen und Seiten in PostgreSQL |
 | `internal/accounts` | Konten, Rechte, Anmeldung, Entwürfe |
 | `internal/talk` | Kommentare, Benachrichtigungen, Support-Tickets |
+| `internal/stats` | Aufrufe, Besucher und Ladezeiten zählen |
 | `internal/mail` | E-Mails verschicken |
 | `internal/backup` | sichern, prüfen, zurückspielen |
 | `internal/web` | Adressen und Seitenvorlagen |
@@ -195,8 +230,8 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 
 | Messwert | Ziel | Ergebnis |
 | --- | --- | --- |
-| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 1,4 ms |
-| Dasselbe angemeldet, mit 20.000 Kommentaren und 2.000 Tickets im Wiki | unter 50 ms | 3,8 ms |
+| Antwort des Servers bei 95 % der Aufrufe | unter 50 ms | 2,2 ms |
+| Dasselbe angemeldet, mit 20.000 Kommentaren und 2.000 Tickets im Wiki | unter 50 ms | 3,8 ms, mit Seitenbaum 4,5 ms |
 | Vorschlag der Schnellsuche sichtbar | unter 100 ms | 15 bis 30 ms |
 | Volltextsuche, Antwort des Servers bei 95 % der Aufrufe | – | 63 ms |
 | Verzeichnis filtern, sichtbar | – | 30 bis 60 ms |
@@ -210,6 +245,9 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 | zusätzlich auf Seiten mit Formeln / Diagrammen | – | 77 KB / 175 KB und mehr |
 | zusätzlich beim ersten Öffnen eines Netzes | – | 141 KB |
 | Seite speichern | – | 40 bis 50 ms |
+| Statistik über ein Jahr mit 450.000 Messungen anzeigen | – | 0,5 s |
+| Alle Seiten neu aufbereiten, nach einer Änderung der Linkregeln | – | 4 s |
+| Alle Seiten mit 20.000 Kommentaren herunterladen | – | 0,5 s |
 | Sichern und prüfen, erstes Mal / danach | – | 6 s / 1 s |
 
 Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start etwa 1,5 Sekunden. Das Wiki hält alle Texte im Arbeitsspeicher und braucht dafür bei 10.000 Seiten 300 bis 450 MB.

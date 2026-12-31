@@ -42,7 +42,7 @@ func Sanitize(input string) (string, error) {
 		return "", errors.New("der Name - ist für das Wiki selbst reserviert")
 	case Key(path) == SystemFolder:
 		return "", errors.New("dieser Name ist für die Systemseiten reserviert")
-	case Key(path) == "favicon.ico":
+	case Key(path) == "favicon.ico" || Key(path) == "robots.txt" || Key(path) == "sitemap.xml":
 		return "", errors.New("dieser Name ist reserviert")
 	case InFiles(path):
 		return "", errors.New("die Endung " + FilesSuffix + " ist für Anhänge reserviert")

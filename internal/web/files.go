@@ -123,7 +123,7 @@ type upload struct {
 func (s *Server) receive(w http.ResponseWriter, r *http.Request) (upload, error) {
 	patience(w)
 	out := upload{fields: url.Values{}}
-	limit := s.cfg.MaxUploadMB << 20
+	limit := s.cfg().MaxUploadMB << 20
 	r.Body = http.MaxBytesReader(w, r.Body, 20*limit+1<<20)
 	in, err := r.MultipartReader()
 	if err != nil {
@@ -154,7 +154,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request) (upload, error)
 		}
 		hash, size, err := s.wiki.Store(part)
 		if errors.Is(err, versions.ErrTooLarge) {
-			return out, wiki.UserError(fmt.Sprintf("„%s“ ist zu groß, erlaubt sind %d MB je Datei.", name, s.cfg.MaxUploadMB))
+			return out, wiki.UserError(fmt.Sprintf("„%s“ ist zu groß, erlaubt sind %d MB je Datei.", name, s.cfg().MaxUploadMB))
 		}
 		if err != nil {
 			return out, broken(err)
@@ -247,7 +247,7 @@ func (s *Server) showFiles(w http.ResponseWriter, r *http.Request, trouble error
 	if live {
 		v.Actions = s.pageActions(r, path)
 	}
-	v.Data = map[string]any{"Files": rows, "MayUpload": s.mayUpload(r, path), "Live": live, "MaxMB": s.cfg.MaxUploadMB}
+	v.Data = map[string]any{"Files": rows, "MayUpload": s.mayUpload(r, path), "Live": live, "MaxMB": s.cfg().MaxUploadMB}
 	s.render(w, r, status, "anhaenge.html", v)
 }
 

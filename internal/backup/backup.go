@@ -39,7 +39,11 @@ const (
 	unfinished = ".unfertig-"
 	nameLayout = "2006-01-02_1504"
 	infoFile   = "angaben.json"
+	customDir  = "anpassung"
 )
+
+// customFiles sind die Dateien für eigene Gestaltung und Zusatzmodule.
+var customFiles = []string{"stil.css", "modul.js"}
 
 var nameRule = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$`)
 
@@ -53,6 +57,8 @@ type Info struct {
 	Migrations []string  `json:"datenbankstand"`
 	Tables     []table   `json:"tabellen"`
 	Settings   string    `json:"pruefsumme_wiki_yaml"`
+	// Eigene Gestaltung: Dateiname -> Prüfsumme
+	Custom map[string]string `json:"anpassung,omitempty"`
 }
 
 // Users ist die Zahl der gesicherten Konten.
@@ -243,6 +249,25 @@ func (s *Service) run(ctx context.Context, begin time.Time) (info Info, err erro
 			return info, err
 		}
 	}
+	for _, name := range customFiles {
+		raw, err := os.ReadFile(filepath.Join(s.dataDir, customDir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return info, err
+		}
+		if info.Custom == nil {
+			info.Custom = map[string]string{}
+		}
+		info.Custom[name] = versions.Hash(raw)
+		if err := os.MkdirAll(filepath.Join(tmp, customDir), 0o700); err != nil {
+			return info, err
+		}
+		if err := versions.WriteFile(filepath.Join(tmp, customDir, name), raw, nil); err != nil {
+			return info, err
+		}
+	}
 	if err := verifyFiles(tmp, blobs, info); err != nil {
 		return info, fmt.Errorf("prüfung: %w", err)
 	}
@@ -286,6 +311,18 @@ func verifyFiles(dir, blobs string, info Info) error {
 		}
 		if versions.Hash(raw) != info.Settings {
 			return errors.New("wiki.yaml ist beschädigt")
+		}
+	}
+	for name, hash := range info.Custom {
+		if !slices.Contains(customFiles, name) {
+			return fmt.Errorf("%s gehört nicht in eine Sicherung", name)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, customDir, name))
+		if err != nil {
+			return err
+		}
+		if versions.Hash(raw) != hash {
+			return errors.New(name + " ist beschädigt")
 		}
 	}
 	return nil
@@ -361,6 +398,19 @@ func Restore(ctx context.Context, dir, name, dataDir string, pool *pgxpool.Pool)
 		}
 	}
 
+	for name := range info.Custom {
+		raw, err := os.ReadFile(filepath.Join(from, customDir, name))
+		if err != nil {
+			return info, "", err
+		}
+		if err := os.MkdirAll(filepath.Join(fresh, customDir), 0o755); err != nil {
+			return info, "", err
+		}
+		if err := versions.WriteFile(filepath.Join(fresh, customDir, name), raw, nil); err != nil {
+			return info, "", err
+		}
+	}
+
 	aside = filepath.Join(dataDir, "vorher-"+time.Now().UTC().Format("2006-01-02_150405"))
 	if err := os.Mkdir(aside, 0o700); err != nil {
 		return info, "", err
@@ -371,12 +421,12 @@ func Restore(ctx context.Context, dir, name, dataDir string, pool *pgxpool.Pool)
 	if err := replaceDatabase(ctx, pool, filepath.Join(from, "datenbank"), info); err != nil {
 		return info, aside, err
 	}
-	for _, part := range []string{"seiten", "versionen", "wiki.yaml"} {
+	for _, part := range []string{"seiten", "versionen", "wiki.yaml", customDir} {
 		if err := os.Rename(filepath.Join(dataDir, part), filepath.Join(aside, part)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return info, aside, err
 		}
 	}
-	for _, part := range []string{"versionen", "wiki.yaml"} {
+	for _, part := range []string{"versionen", "wiki.yaml", customDir} {
 		if err := os.Rename(filepath.Join(fresh, part), filepath.Join(dataDir, part)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return info, aside, err
 		}

@@ -1,9 +1,15 @@
-# Einstellungen des Wikis. Änderungen gelten nach: docker compose restart wiki
+# Startwerte des Wikis. Änderungen gelten nach: docker compose restart wiki
+# Name, Startseite, Menü und die Regeln zum Bearbeiten lassen sich auch im Wiki
+# ändern (Einstellungen). Was dort geändert ist, geht dieser Datei vor.
 
 name: Neues Wiki
 beschreibung: Ein Wiki für alles, was miteinander verbunden ist.
 startseite: _wiki/Startseite
 externe_links_neuer_tab: true
+# Sprache der Seitentexte, zum Beispiel de oder en.
+sprache: de
+# Dürfen Suchmaschinen das Wiki aufnehmen?
+suchmaschinen: false
 
 # Die Seitenart ergibt sich aus dem Ordner unterhalb von daten/seiten.
 # Eine Art liegt auf der obersten Ebene (ordner: "").

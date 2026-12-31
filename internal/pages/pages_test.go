@@ -17,7 +17,7 @@ func TestClean(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
-	r := NewResolver([]string{"Rom", "Quellen/Rom", "Quellen/Brief", "Fälle/Doppelt", "Quellen/Doppelt", "_wiki/Hilfe"})
+	r := NewResolver([]string{"Rom", "Quellen/Rom", "Quellen/Brief", "Fälle/Doppelt", "Quellen/Doppelt", "_wiki/Hilfe"}, false)
 	for _, c := range []struct {
 		target, path string
 		exists       bool

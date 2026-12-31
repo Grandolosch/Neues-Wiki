@@ -53,7 +53,7 @@ type commentsView struct {
 
 // commentable meldet, ob eine Seite Kommentare haben kann.
 func (s *Server) commentable(path string) bool {
-	k, ok := s.cfg.KindOf(path)
+	k, ok := s.cfg().KindOf(path)
 	return ok && !k.NoComments
 }
 
@@ -69,7 +69,7 @@ func (s *Server) prose(text string) template.HTML {
 		var link string
 		if inner, ok := strings.CutPrefix(hit, "[["); ok {
 			target, label, named := strings.Cut(strings.TrimSuffix(inner, "]]"), "|")
-			if named && s.cfg.LabelFirst {
+			if named && s.cfg().LabelFirst {
 				target, label = label, target
 			}
 			name, section, _ := strings.Cut(target, "#")
@@ -95,7 +95,7 @@ func (s *Server) prose(text string) template.HTML {
 				hit = strings.TrimSuffix(hit, ")")
 			}
 			link = `<a href="` + template.HTMLEscapeString(hit) + `" rel="nofollow ugc noopener"`
-			if s.cfg.ExternalNewTab {
+			if s.cfg().ExternalNewTab {
 				link += ` target="_blank"`
 			}
 			link += ">" + template.HTMLEscapeString(hit) + "</a>"

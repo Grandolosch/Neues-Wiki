@@ -49,6 +49,10 @@ func TestEveryRouteChecksItsRight(t *testing.T) {
 			}
 		}
 	}
+	s.who = "admin"
+	for _, path := range []string{"/-/einstellungen", "/-/einstellungen/anwendung", "/-/einstellungen/bearbeitung", "/-/einstellungen/seitenleiste", "/-/herunterladen", "/-/statistik", "/-/statistik/betrieb"} {
+		s.expect(path, 200, "<h1>")
+	}
 }
 
 // Die Rechtetabelle aus Funktionsumfang.md, Abschnitt 2, soweit es die

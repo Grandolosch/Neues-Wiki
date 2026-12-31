@@ -14,8 +14,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
@@ -25,6 +29,7 @@ import (
 	"github.com/Grandolosch/Neues-Wiki/internal/mail"
 	"github.com/Grandolosch/Neues-Wiki/internal/markup"
 	"github.com/Grandolosch/Neues-Wiki/internal/pages"
+	"github.com/Grandolosch/Neues-Wiki/internal/stats"
 	"github.com/Grandolosch/Neues-Wiki/internal/store"
 	"github.com/Grandolosch/Neues-Wiki/internal/talk"
 	"github.com/Grandolosch/Neues-Wiki/internal/versions"
@@ -41,12 +46,13 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self' 'inline-spe
 
 // Server beantwortet alle Anfragen des Wikis.
 type Server struct {
-	cfg       config.Config
 	wiki      *wiki.Service
 	users     *accounts.Service
 	talk      *talk.Service
 	mailer    *mail.Mailer
 	backup    *backup.Service
+	stats     *stats.Service
+	temp      string          // für Dateien, die gleich wieder verschwinden
 	secure    bool            // nur über HTTPS erreichbar
 	proxy     bool            // vor dem Wiki steht ein eigener Webserver
 	hosts     map[string]bool // unter diesen Namen antwortet das Wiki
@@ -57,26 +63,33 @@ type Server struct {
 	searching chan struct{} // begrenzt gleichzeitige Volltextsuchen
 	geo       *geo.Service
 	globalNet netCache
-	shell     string // Prüfsumme über Gerüst und Einstellungen
+	frame     string // Prüfsumme über Vorlagen und Oberfläche
+	address   string // Webadresse des Wikis
+	custom    string // Ordner für eigene Gestaltung
+	images    atomic.Pointer[map[string]brandImage]
+	looks     atomic.Pointer[look]
+	lookMu    sync.Mutex
+	trees     atomic.Pointer[pageTree]
 }
 
 // Options ist alles, was der Server braucht.
 type Options struct {
-	Config  config.Config
 	Store   *store.Store
 	Wiki    *wiki.Service
 	Users   *accounts.Service
 	Talk    *talk.Service
 	Mailer  *mail.Mailer
 	Backup  *backup.Service
+	Stats   *stats.Service
 	Hosts   []string // Rechnernamen, unter denen das Wiki antwortet
 	Address string   // Webadresse des Wikis
-	Proxy   bool     // Anfragen kommen nur über den eigenen Webserver
+	DataDir string
+	Proxy   bool // Anfragen kommen nur über den eigenen Webserver
 }
 
 // New legt den Server an.
 func New(o Options) (*Server, error) {
-	cfg := o.Config
+	cfg := o.Wiki.Config() // Zeitzone und Ortssuche stehen nur in der Datei
 	loc := cfg.Location()
 	a, err := loadAssets()
 	if err != nil {
@@ -91,17 +104,35 @@ func New(o Options) (*Server, error) {
 		"paar": func(key, label, now string) map[string]string {
 			return map[string]string{"Key": key, "Label": label, "Now": now}
 		},
+		"menue": func(m any, symbols any) map[string]any {
+			if m == nil {
+				m = config.MenuItem{}
+			}
+			return map[string]any{"Item": m, "Symbols": symbols}
+		},
 		"groesse": markup.Size,
 		"symbol":  func(f markup.File) template.HTML { return template.HTML(f.Icon()) },                 //nolint:gosec // in markup entschärft
 		"bild":    func(f markup.File) template.HTML { return template.HTML(f.ImageTag("", "", 0, 0)) }, //nolint:gosec // in markup entschärft
 		"name":    pages.Base,
-		"plus":    func(a, b int) int { return a + b },
+		"zahl": func(n any) string {
+			if i, ok := n.(int); ok {
+				return grouped(int64(i))
+			}
+			return grouped(n.(int64))
+		},
+		"lesbar": func(address string) string {
+			if p, err := url.PathUnescape(address); err == nil {
+				return p
+			}
+			return address
+		},
+		"plus": func(a, b int) int { return a + b },
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
 	h := sha256.New()
-	fmt.Fprintf(h, "%+v|%s|%s", cfg, a.CSS, a.JS)
+	fmt.Fprintf(h, "%s|%s", a.CSS, a.JS)
 	files, err := templateFS.ReadDir("templates")
 	if err != nil {
 		return nil, err
@@ -121,13 +152,23 @@ func New(o Options) (*Server, error) {
 	for _, h := range append(o.Hosts, address.Hostname()) {
 		allowed[strings.ToLower(strings.TrimSpace(h))] = true
 	}
-	return &Server{
-		cfg: cfg, store: o.Store, wiki: o.Wiki, users: o.Users, talk: o.Talk, mailer: o.Mailer, backup: o.Backup,
+	old, _ := filepath.Glob(filepath.Join(o.DataDir, ".herunterladen-*"))
+	for _, name := range old {
+		_ = os.Remove(name) // von einem abgebrochenen Lauf
+	}
+	s := &Server{
+		store: o.Store, wiki: o.Wiki, users: o.Users, talk: o.Talk, mailer: o.Mailer, backup: o.Backup, stats: o.Stats, temp: o.DataDir,
 		secure: address.Scheme == "https", proxy: o.Proxy, hosts: allowed, loc: loc, assets: a, tmpl: tmpl,
 		searching: make(chan struct{}, 2),
 		geo:       geo.New(cfg.PlaceSearch),
-		shell:     hex.EncodeToString(h.Sum(nil)[:6]),
-	}, nil
+		frame:     hex.EncodeToString(h.Sum(nil)[:6]),
+		address:   strings.TrimRight(o.Address, "/"),
+		custom:    filepath.Join(o.DataDir, "anpassung"),
+	}
+	if err := s.loadImages(context.Background()); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // guard setzt die Schutzangaben für den Browser und weist unbekannte
@@ -139,6 +180,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		if s.secure {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		host := r.Host
 		if name, _, err := net.SplitHostPort(host); err == nil {
 			host = name
@@ -151,15 +195,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	})
 }
 
-type navItem struct {
-	Title, URL string
-	Current    bool
-	Count      int // ungelesen oder offen
-}
-
 // view enthält alles, was die Vorlagen anzeigen.
 type view struct {
-	Config      config.Config
+	Config      *config.Config
 	Assets      assets
 	Theme       string // "hell", "dunkel" oder leer für die Vorgabe des Geräts
 	SidebarOff  bool
@@ -181,8 +219,11 @@ type view struct {
 	NetWidth    int         // Breite der Netzspalte in Prozent, 0: geschlossen
 	Search      string      // steht im Suchfeld
 	Who         viewer
-	Login       string    // Ziel nach dem Anmelden
-	AdminNav    []navItem // Reiter der Verwaltung
+	Login       string      // Ziel nach dem Anmelden
+	Folders     []navFolder // alle Einstellungen
+	Tree        []treeItem  // Seitenbaum
+	Extra       []navItem   // ausgeblendete Schnellzugriffe
+	Look        *look
 	MyNav       []navItem // Reiter des persönlichen Bereichs
 	Comments    *commentsView
 	Notice      string
@@ -272,7 +313,7 @@ func toc(hs []markup.Heading) []tocItem {
 }
 
 func (s *Server) newView(r *http.Request, title string) *view {
-	v := &view{Config: s.cfg, Assets: s.assets, Title: title, Notice: notices[r.URL.Query().Get("hinweis")], Who: s.viewer(r)}
+	v := &view{Config: s.cfg(), Look: s.look(), Assets: s.assets, Title: title, Notice: notices[r.URL.Query().Get("hinweis")], Who: s.viewer(r)}
 	if c, err := r.Cookie("design"); err == nil && (c.Value == "hell" || c.Value == "dunkel") {
 		v.Theme = c.Value
 	}
@@ -282,72 +323,18 @@ func (s *Server) newView(r *http.Request, title string) *view {
 	if c, err := r.Cookie("verzeichnis"); err == nil && c.Value == "zu" {
 		v.ContentsOff = true
 	}
-	here := r.URL.EscapedPath()
-	add := func(list *[]navItem, title, target string) {
-		*list = append(*list, navItem{Title: title, URL: target, Current: target == here})
-	}
-	for _, p := range s.cfg.FooterPages {
-		add(&v.Footer, pages.Base(pages.Clean(p)), pages.URL(pages.Clean(p)))
-	}
-	if r.Method == http.MethodGet && !strings.HasPrefix(here, "/-/anmelden") && !strings.HasPrefix(here, "/-/passwort") && !strings.HasPrefix(here, "/-/bestaetigen") {
-		v.Login = here
-	}
-	if v.Who.Admin {
-		add(&v.AdminNav, "Benutzer", "/-/benutzer")
-		add(&v.AdminNav, "Rechteanfragen", "/-/anfragen")
-		v.AdminNav[1].Count = v.Who.Requests
-		add(&v.AdminNav, "Kommentare", "/-/kommentare")
-		add(&v.AdminNav, "Support-Tickets", "/-/tickets")
-		v.AdminNav[len(v.AdminNav)-1].Count = v.Who.Tickets
-		add(&v.AdminNav, "Berechtigungen", "/-/berechtigungen")
-		add(&v.AdminNav, "Eigenschaften", "/-/eigenschaften")
-		add(&v.AdminNav, "E-Mail", "/-/mail")
-		add(&v.AdminNav, "Sicherungen", "/-/sicherungen")
-		add(&v.AdminNav, "Außerhalb geändert", "/-/abweichungen")
-	}
-	if v.Who.ID != 0 {
-		count := func(title, target string, n int) {
-			add(&v.MyNav, title, target)
-			v.MyNav[len(v.MyNav)-1].Count = n
-		}
-		count("Mein Konto", "/-/konto", 0)
-		if v.Who.CanComment {
-			count("Meine Kommentare", "/-/meine-kommentare", v.Who.Replies)
-			count("Mein Änderungsverlauf", "/-/meine-aenderungen", v.Who.OnPages)
-		}
-		if v.Who.CanWrite {
-			count("Meine Entwürfe", "/-/entwuerfe", 0)
-		}
-		count("Support-Tickets", "/-/tickets", v.Who.Tickets)
-	}
-	add(&v.Nav, "Startseite", "/")
-	if !v.Who.CanRead {
-		return v
-	}
-	for i, k := range s.cfg.Kinds {
-		add(&v.Nav, k.Plural, "/-/alle/"+strconv.Itoa(i+1))
-	}
-	add(&v.Nav, "Globales Netz", "/-/netz")
-	add(&v.Nav, "Legende", "/-/legende")
-	add(&v.Nav, "Letzte Änderungen", "/-/aenderungen")
-	if v.Who.CanWrite {
-		add(&v.Nav, "Seite erstellen", "/-/neu")
-	}
-	for _, m := range s.cfg.Menu {
-		target := m.Target
-		if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
-			target = pages.URL(pages.Clean(target))
-		}
-		add(&v.Menu, m.Title, target)
-	}
+	s.navigate(r, v)
 	return v
 }
 
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	path := pages.Clean(r.PathValue("path"))
-	start := path == ""
-	if start {
-		path = s.cfg.StartPage
+	if path == "" {
+		if target := s.startView(); target != "" {
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
+		path = s.cfg().StartPage
 	}
 	if !s.allowed(r, toRead) && !s.alwaysReadable(path) {
 		s.deny(w, r, toRead)
@@ -355,6 +342,10 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := s.store.Page(r.Context(), pages.Key(path))
 	if errors.Is(err, store.ErrNotFound) {
+		if other, ok := s.wiki.Resolve(path); ok && s.cfg().Underscores && strings.Contains(path, "_") {
+			http.Redirect(w, r, s.pageURL(other), http.StatusFound)
+			return
+		}
 		s.missing(w, r, path)
 		return
 	}
@@ -364,7 +355,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 	// Es gibt je Seite nur eine Adresse, und die Startseite steht unter /.
 	want := pages.URL(p.Path)
-	if pages.Key(p.Path) == pages.Key(s.cfg.StartPage) {
+	if s.pageURL(p.Path) == "/" {
 		want = "/"
 	}
 	if r.URL.EscapedPath() != want && !sameURL(r.URL.EscapedPath(), want) {
@@ -376,6 +367,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v := s.newView(r, p.Title)
+	if s.allowed(r, toRead) {
+		v.Tree = s.tree(p.Path)
+	}
 	if want == "/" {
 		v.Title = ""
 	}
@@ -400,8 +394,8 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if talking {
 		talked = s.talk.State(p.ID).Rev
 	}
-	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v|%d", v.Linked, v.Props, talked))
-	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%d%s%s-%x"`, p.ETag, s.shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.NetWidth, v.Who.key(), noticeKey(r), around[:6])
+	around := sha256.Sum256(fmt.Appendf(nil, "%v|%v|%v|%d", v.Linked, v.Props, v.Tree, talked))
+	etag := fmt.Sprintf(`"%s-%s-%d-%s%t%t%d%s%s-%x"`, p.ETag, v.Look.Shell, last.Nr, v.Theme, v.SidebarOff, v.ContentsOff, v.NetWidth, v.Who.key(), noticeKey(r), around[:6])
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Cache-Control", "private, no-cache") // behalten, aber vor jeder Anzeige nachfragen
 	w.Header().Set("Vary", "Cookie")
@@ -409,7 +403,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	if k, ok := s.cfg.KindOf(p.Path); ok {
+	if k, ok := s.cfg().KindOf(p.Path); ok {
 		v.Kind = k.Name
 	}
 	if talking {
@@ -529,7 +523,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	if h.Get("Cache-Control") == "" {
 		h.Set("Cache-Control", "no-store")
 	}
-	if status != http.StatusOK || v.NoIndex {
+	if status != http.StatusOK || v.NoIndex || !v.Config.SearchEngines {
 		h.Set("X-Robots-Tag", "noindex")
 	}
 	w.WriteHeader(status)
@@ -546,3 +540,5 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = w.Write([]byte("ok\n"))
 }
+
+func (s *Server) cfg() *config.Config { return s.wiki.Config() }

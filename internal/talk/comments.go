@@ -364,3 +364,30 @@ func (s *Service) StrayReplies(ctx context.Context, user int64) ([]Comment, erro
 		WHERE n.user_id = $1 AND n.reply AND NOT n.seen AND NOT EXISTS (SELECT FROM comments o
 			WHERE o.user_id = $1 AND o.deleted IS NULL AND (o.id = c.parent OR o.parent = c.parent)) ORDER BY c.id DESC`, user))
 }
+
+// Count zählt alle Kommentare, die noch einen Text haben.
+func (s *Service) Count(ctx context.Context) (n int, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT count(*) FROM comments WHERE deleted IS NULL`).Scan(&n)
+	return n, err
+}
+
+// Everything liefert alle Kommentare je Seite, auch die gelöschten ohne Text.
+func (s *Service) Everything(ctx context.Context) (map[int64][]Thread, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+commentColumns+`, false FROM comments c ORDER BY c.id`)
+	list, err := comments(rows, err)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]Thread{}
+	at := map[int64]int{} // erster Kommentar -> Platz in der Liste seiner Seite
+	for _, c := range list {
+		if c.Parent == 0 {
+			at[c.ID] = len(out[c.PageID])
+			out[c.PageID] = append(out[c.PageID], Thread{Comment: c})
+		} else {
+			t := &out[c.PageID][at[c.Parent]]
+			t.Replies = append(t.Replies, c)
+		}
+	}
+	return out, nil
+}

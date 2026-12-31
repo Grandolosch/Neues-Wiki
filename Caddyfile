@@ -2,7 +2,8 @@
 	admin off
 }
 
-:80 {
+# Auf einem Server steht hier die Domain, dann holt Caddy selbst ein Zertifikat.
+{$WIKI_SEITE::80} {
 	encode zstd gzip
 	reverse_proxy wiki:8000
 	header -Server
