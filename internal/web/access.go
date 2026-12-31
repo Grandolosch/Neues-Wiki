@@ -41,7 +41,7 @@ func (s *Server) routes() []route {
 	return []route{
 		{"GET " + assetPrefix, open, s.assets.handler().ServeHTTP},
 		{"GET /-/gesund", open, s.health},
-		{"GET /-/", open, func(w http.ResponseWriter, r *http.Request) { s.notFound(w, r, "") }},
+		{"GET /-/", open, s.oldAddress},
 		{"GET /favicon.ico", open, s.icon},
 		{"GET /-/bild/{name}", open, s.image},
 		{"GET /-/eigen/{name}", open, s.customFile},

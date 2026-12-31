@@ -8,12 +8,14 @@
 {{range .Data.List}}{{$c := .}}<tr><td><input type="hidden" name="bekannt" value="{{.Name}}"><strong>{{.Name}}</strong></td>
 <td class="haken">{{range $kinds}}<label><input type="checkbox" name="art:{{$c.Name}}" value="{{.Folder}}"{{if $c.For .Folder}} checked{{end}}> {{.Plural}}</label> {{end}}</td>
 <td class="haken"><label><input type="checkbox" name="filter:{{.Name}}" value="ja"{{if .Filter}} checked{{end}}> Als Filter im Verzeichnis</label>
+<label><input type="checkbox" name="gleich:{{.Name}}" value="ja"{{if not .Later}} checked{{end}}> Filter von Anfang an zeigen</label>
 <label><input type="checkbox" name="farbe:{{.Name}}" value="ja"{{if .Color}} checked{{end}}> Als Farbmodus im Netz</label>
 <label><input type="checkbox" name="orte:{{.Name}}" value="ja"{{if .Places}} checked{{end}}> Werte sind Orte</label></td>
 <td>{{.Pages}} {{if eq .Pages 1}}Seite{{else}}Seiten{{end}}, {{.Values}} {{if eq .Values 1}}Wert{{else}}Werte{{end}}</td>
 <td><button class="klein-knopf" name="tun" value="loeschen:{{.Name}}">Löschen</button></td></tr>
 {{end}}</tbody></table></div>
 <p><button class="knopf" name="tun" value="speichern">Speichern</button></p>
+<p class="hilfe">Filter, die nicht von Anfang an erscheinen, schaltet jeder unter „Mein Konto“ für sich ein. Besucher ohne Konto sehen sie nicht.</p>
 <p class="hilfe">Alle Kategorien mit Orten stehen in der <a href="/-/legende">Legende</a> gemeinsam und lassen sich dort Regionen zuordnen.</p>
 <p class="hilfe">Beim Löschen verschwindet nur die Kategorie aus Formular und Filter. Die Angaben in den Seiten bleiben stehen.</p>
 </form>{{else}}<p>Noch gibt es keine Kategorien.</p>{{end}}
@@ -24,6 +26,7 @@
 <label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="60"></label>
 <p class="haken">{{range $i, $k := $kinds}}<label><input type="checkbox" name="art" value="{{.Folder}}"{{if eq .Folder ""}} checked{{end}}> Im Formular bei {{.Plural}} anbieten</label>
 {{end}}<label><input type="checkbox" name="filter" value="ja" checked> Im Verzeichnis als Filter anbieten</label>
+<label><input type="checkbox" name="gleich" value="ja"{{if not .Data.Later}} checked{{end}}> Diesen Filter von Anfang an zeigen</label>
 <label><input type="checkbox" name="farbe" value="ja" checked> Im Netz als Farbmodus anbieten</label>
 <label><input type="checkbox" name="orte" value="ja"> Die Werte sind Orte</label></p>
 <p><button class="knopf" name="tun" value="anlegen">Anlegen</button></p>

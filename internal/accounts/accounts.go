@@ -59,6 +59,7 @@ type User struct {
 type Display struct {
 	Models  bool     // weitere Anordnungen im Netz einer Seite, nur für Admins
 	Hidden  []string `json:"hidden,omitempty"`  // ausgeblendete Eigenschaftsfilter
+	Shown   []string `json:"shown,omitempty"`   // eingeschaltete, die sonst fehlen
 	Missing bool     `json:"missing,omitempty"` // Schalter für noch nicht angelegte Seiten im Verzeichnis
 	Merge   bool     `json:"merge,omitempty"`   // ein- und ausgehende Links zusammenfassen
 }

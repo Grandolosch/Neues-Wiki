@@ -358,6 +358,12 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if s.pageURL(p.Path) == "/" {
 		want = "/"
 	}
+	if r.URL.Query().Get("revision") != "" && s.allowed(r, toRead) {
+		// So hießen alte Versionen im Vorgängersystem. Welche gemeint war, ist
+		// hier nicht bekannt, der Verlauf ist am nächsten dran.
+		http.Redirect(w, r, "/-/verlauf"+pages.URL(p.Path), http.StatusFound)
+		return
+	}
 	if r.URL.EscapedPath() != want && !sameURL(r.URL.EscapedPath(), want) {
 		if r.URL.RawQuery != "" {
 			want += "?" + r.URL.RawQuery

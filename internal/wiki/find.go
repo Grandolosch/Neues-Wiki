@@ -19,6 +19,9 @@ type Category struct {
 	Filter bool     // im Verzeichnis als Filter anbieten
 	Color  bool     // im Netz als Farbmodus anbieten
 	Places bool     // Werte sind Orte und lassen sich Regionen zuordnen
+	// Later gilt für Filter, die erst erscheinen, wenn jemand sie unter „Mein
+	// Konto“ einschaltet.
+	Later bool
 }
 
 // For meldet, ob die Kategorie zu einer Seitenart gehört.
@@ -29,6 +32,7 @@ func (c Category) For(folder string) bool {
 const (
 	categoriesSetting = "eigenschaften"
 	maxCategories     = 100
+	mainFilter        = "Beteiligung"
 )
 
 // Catalog ist der aktuelle Überblick über alle Seiten.
@@ -48,6 +52,12 @@ func (s *Service) Category(name string) (Category, bool) {
 
 func findCategory(list []Category, name string) int {
 	return slices.IndexFunc(list, func(c Category) bool { return pages.Key(c.Name) == pages.Key(name) })
+}
+
+// FiltersLater meldet, ob neue Filter zunächst ausgeblendet sein sollen. Das
+// gilt, sobald es bei vorhandenen Kategorien so ist.
+func (s *Service) FiltersLater() bool {
+	return slices.ContainsFunc(s.Categories(), func(c Category) bool { return c.Later })
 }
 
 func (s *Service) kindNr(path string) (nr int, surname bool) {
@@ -102,6 +112,12 @@ func (s *Service) loadCategories(ctx context.Context) error {
 		for _, u := range s.Catalog().UsedCategories() {
 			if len(list) < maxCategories {
 				list = append(list, s.adopt(u))
+			}
+		}
+		// Kommt die Beteiligung vor, genügt sie für den Anfang als Filter.
+		if findCategory(list, mainFilter) >= 0 {
+			for i := range list {
+				list[i].Later = pages.Key(list[i].Name) != pages.Key(mainFilter)
 			}
 		}
 		if len(list) > 0 {

@@ -8,7 +8,7 @@ import (
 func TestSortKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"Tycho Brahe": "brahe", "Rudolf II.": "rudolf", "Karl V": "karl", "Götz von Berlichingen": "berlichingen",
-		"Friedrich (Kurfürst von der Pfalz)": "friedrich", "Hans Müller der Ältere": "muller", "Brahe, Tycho": "brahe",
+		"Friedrich (Kurfürst von der Pfalz)": "friedrich", "Hans Müller der Ältere": "muller", "N.N., Vogt zu Anholt": "anholt", "Heinrich IV., König von England": "england", "Alart Zeghers soen": "zeghers", "Andries Peters (soen van Naerde)": "peters", "N.N., Knecht des Hans Menreke": "menreke",
 		"Émile Zola": "zola", "X": "x", "von der": "von der", "Łukasz Ørsted": "orsted", "Anna 1571": "anna", "(Unbekannt)": "unbekannt)",
 	} {
 		if got, _, _ := strings.Cut(SortKey(in, true), "\x00"); got != want {

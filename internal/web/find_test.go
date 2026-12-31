@@ -121,10 +121,10 @@ func TestCategories(t *testing.T) {
 			t.Errorf("%v: %d\n%s", pairs, w.Code, w.Body)
 		}
 	}
-	post(303, "tun", "anlegen", "name", "Beruf", "art", "Quellen")
+	post(303, "tun", "anlegen", "name", "Beruf", "art", "Quellen", "gleich", "ja")
 	post(422, "tun", "anlegen", "name", "beruf")
 	post(422, "tun", "anlegen", "name", "a:b")
-	post(303, "tun", "speichern", "bekannt", "Ort", "art:Ort", "")
+	post(303, "tun", "speichern", "bekannt", "Ort", "art:Ort", "", "gleich:Ort", "ja")
 	c, _ := s.svc.Category("ort")
 	b, _ := s.svc.Category("Beruf")
 	if c.Filter || !c.For("") || !b.For("Quellen") || b.For("") {
@@ -143,4 +143,23 @@ func TestCategories(t *testing.T) {
 	s.who = "admin"
 	post(303, "tun", "aufnehmen:Ort")
 	s.expect("/-/alle/1", 200, `class="filterleiste"`, "Paris")
+}
+
+// Ein Filter kann warten, bis ihn jemand für sich einschaltet.
+func TestFiltersOnDemand(t *testing.T) {
+	s := newSite(t)
+	s.save("Ada", "---\nOrt: London\nBeruf: Autorin\n---\n")
+	if w := s.do("POST", "/-/eigenschaften", form("tun", "speichern", "art:Ort", "", "art:Beruf", "",
+		"filter:Ort", "ja", "filter:Beruf", "ja", "gleich:Beruf", "ja")+"&bekannt=Ort&bekannt=Beruf"); w.Code != 303 {
+		t.Fatal(w.Body)
+	}
+	for _, s.who = range []string{"", "reg"} {
+		s.expect("/-/alle/1", 200, "<summary>Beruf", "!<summary>Ort")
+		s.expect("/-/alle/1?e=Ort:London", 200, "<summary>Ort", "1 Eintrag") // Klick auf einen Wert
+	}
+	s.do("POST", "/-/konto", form("tun", "anzeige", "filter", "Ort")+"&bekannt=Ort&bekannt=Beruf")
+	s.expect("/-/alle/1", 200, "!<summary>Beruf", "<summary>Ort")
+	if !s.svc.FiltersLater() {
+		t.Error("neue Filter müssten warten")
+	}
 }

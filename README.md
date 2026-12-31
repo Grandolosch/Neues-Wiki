@@ -34,6 +34,8 @@ Ist Anschluss 8080 schon belegt, `.env.example` nach `.env` kopieren und dort `W
 7. Beim Wechsel von Etappe 1 bis 5 vergibt das Wiki beim ersten Start von selbst Farben für alle vorhandenen Werte. Kategorien wie „Schauplatz“, „Herkunftsort“ oder „Wohnort“ gelten dabei als Orte. Prüfe das unter „Einstellungen“ und „Eigenschaften“ in der Spalte „Verwendung“.
 8. Beim Wechsel auf Etappe 8 ist nichts von Hand zu tun. Das Wiki bereitet beim ersten Start alle Seiten einmal neu auf. `wiki.yaml` gilt weiter, bis jemand eine Einstellung im Wiki ändert.
 
+9. Seit dem 31.12.2026 zählt für die Einordnung im Verzeichnis auch bei Namen mit Komma das letzte Wort: „N.N., Vogt zu Anholt“ steht unter A. Funktionsadressen des Vorgängersystems wie `/-/index` oder `/Name/history` führen zur passenden Ansicht.
+
 ## Umzug auf einen Server
 
 Nötig sind ein Server mit Docker und eine Domain, die schon auf ihn zeigt. Die Anschlüsse 80 und 443 müssen offen sein. Das Zertifikat für HTTPS holt und erneuert Caddy von selbst.
@@ -134,7 +136,7 @@ Schauplatz: [Hven, Prag]
 
 Welche Kategorien es gibt, bei welchen Seitenarten das Formular sie zeigt und welche im Verzeichnis als Filter dienen, legen Admins unter „Einstellungen“ und „Eigenschaften“ fest. Nur sie können neue Kategorien anlegen, auch direkt im Editor.
 
-Im Verzeichnis springt ein Linksklick auf einen Buchstaben dorthin, ein Rechtsklick zeigt nur ihn. Alt + Klick auf einen Namen öffnet dessen Verlinkungen. Unter „Mein Konto“ wählt jeder, welche Filter erscheinen, ob das Verzeichnis auch noch nicht angelegte Seiten anbietet und wie die Seitenleiste verlinkte Seiten zusammenfasst.
+Im Verzeichnis springt ein Linksklick auf einen Buchstaben dorthin, ein Rechtsklick zeigt nur ihn. Alt + Klick auf einen Namen öffnet dessen Verlinkungen. Welche Filter jeder von Anfang an sieht, legen Admins ebenfalls unter „Eigenschaften“ fest. In einem Wiki mit der Kategorie Beteiligung ist es zunächst nur sie. Unter „Mein Konto“ wählt jeder, welche Filter erscheinen, ob das Verzeichnis auch noch nicht angelegte Seiten anbietet und wie die Seitenleiste verlinkte Seiten zusammenfasst.
 
 ## Netze
 

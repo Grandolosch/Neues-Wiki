@@ -38,13 +38,14 @@ var fillers = map[string]bool{}
 func init() {
 	for _, w := range strings.Fields(`von van vom vander der die das den dem des de del della delle di da dal dos du la le les el al
 		of the and und zu zum zur ze am im in an auf aus bei d. ten ter
-		altere alterer jungere jungerer junior senior jun. sen. jr. sr. jr sr d.a. d.j. a. j.`) {
+		altere alterer jungere jungerer junior senior jun. sen. jr. sr. jr sr d.a. d.j. a. j. soen`) {
 		fillers[w] = true
 	}
 }
 
 // SortKey ordnet einen Namen ein. Mit surname zählt zuerst das letzte
-// aussagekräftige Wort: „Rudolf II.“ steht unter R, „Tycho Brahe“ unter B.
+// aussagekräftige Wort: „Rudolf II.“ steht unter R, „Tycho Brahe“ unter B,
+// „N.N., Vogt zu Anholt“ unter A.
 func SortKey(title string, surname bool) string {
 	full := strings.TrimLeftFunc(Fold(title), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	if !surname {
@@ -61,9 +62,6 @@ func SortKey(title string, surname bool) string {
 		} else {
 			name = name[:open]
 		}
-	}
-	if head, _, ok := strings.Cut(name, ","); ok && strings.TrimSpace(head) != "" {
-		name = head // Brahe, Tycho
 	}
 	words := strings.Fields(name)
 	for i := len(words) - 1; i >= 0; i-- {

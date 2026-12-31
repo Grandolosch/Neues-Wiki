@@ -14,7 +14,7 @@ In der Benutzerliste setzt du Freigabe und Adminrecht mit einem Klick. Gruppen d
 
 ## Eigenschaften und Legende
 
-Eigenschaften stehen am Anfang einer Seite, zum Beispiel Beruf oder Ort. Unter **Eigenschaften** bestimmst du, welche es gibt, welche im Verzeichnis als Filter dienen und welche das Netz einfärben. Farben und Muster änderst du in der [Legende](/-/legende).
+Eigenschaften stehen am Anfang einer Seite, zum Beispiel Beruf oder Ort. Unter **Eigenschaften** bestimmst du, welche es gibt, welche im Verzeichnis als Filter dienen und von Anfang an sichtbar sind und welche das Netz einfärben. Farben und Muster änderst du in der [Legende](/-/legende).
 
 ## Seitenleiste
 

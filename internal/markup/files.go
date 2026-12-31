@@ -60,12 +60,14 @@ func imageSize(alt string) (text string, width, height int) {
 	return strings.TrimSpace(m[1]), width, height
 }
 
-// fit berechnet die angezeigte Größe. Das Seitenverhältnis bleibt, solange
-// nicht beide Maße angegeben sind. Dann wird auch nichts vergrößert.
+// fit berechnet die angezeigte Größe. Die Maße sind Höchstwerte: Das
+// Seitenverhältnis bleibt, und nichts wird vergrößert.
 func fit(w, h, wantW, wantH int) (int, int) {
 	switch {
-	case w == 0 || h == 0 || wantW > 0 && wantH > 0:
+	case w == 0 || h == 0:
 		return wantW, wantH
+	case wantW > 0 && wantH > 0 && w*wantH < h*wantW: // die Höhe ist die engere Grenze
+		return fit(w, h, 0, wantH)
 	case wantW > 0:
 		wantW = min(wantW, w)
 		return wantW, max(1, (h*wantW+w/2)/w)

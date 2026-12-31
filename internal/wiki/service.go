@@ -625,7 +625,7 @@ func (s *Service) Save(ctx context.Context, by Author, r SaveRequest) (Saved, *C
 		folder = k.Folder
 	}
 	for _, name := range fresh {
-		if err := s.addCategory(context.WithoutCancel(ctx), Category{Name: name, Kinds: []string{folder}, Filter: true, Color: true, Places: soundsLikePlaces(name)}); err != nil {
+		if err := s.addCategory(context.WithoutCancel(ctx), Category{Name: name, Kinds: []string{folder}, Filter: true, Later: s.FiltersLater(), Color: true, Places: soundsLikePlaces(name)}); err != nil {
 			slog.Error("Kategorie nicht angelegt", "name", name, "fehler", err)
 		}
 	}

@@ -102,7 +102,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 
 	var cats []wiki.Category
 	for _, cat := range s.wiki.Categories() {
-		if cat.Filter && cat.For(kind.Folder) && !slices.ContainsFunc(display.Hidden, func(h string) bool { return pages.Key(h) == pages.Key(cat.Name) }) {
+		if cat.Filter && cat.For(kind.Folder) && (filterOn(display, cat) || usesFilter(q, cat.Name)) {
 			cats = append(cats, cat)
 		}
 	}
@@ -384,6 +384,10 @@ func busiest(list []valueView, limit int) (kept []valueView, hidden int) {
 func (s *Server) missing(w http.ResponseWriter, r *http.Request, path string) {
 	children := s.wiki.Children(path)
 	if len(children) == 0 {
+		if target := s.oldPageAddress(path); target != "" {
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
 		s.notFound(w, r, path)
 		return
 	}
@@ -417,16 +421,16 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 				if !slices.Contains(r.PostForm["bekannt"], c.Name) {
 					return // inzwischen von jemand anderem angelegt
 				}
-				c.Filter = r.PostForm.Has("filter:" + c.Name)
+				c.Filter, c.Later = r.PostForm.Has("filter:"+c.Name), !r.PostForm.Has("gleich:"+c.Name)
 				c.Color, c.Places = r.PostForm.Has("farbe:"+c.Name), r.PostForm.Has("orte:"+c.Name)
 				c.Kinds = r.PostForm["art:"+c.Name]
 			})
 		case "anlegen":
 			notice = "angelegt"
-			err = s.wiki.AddCategory(ctx, wiki.Category{Name: r.PostFormValue("name"), Kinds: r.PostForm["art"], Filter: r.PostForm.Has("filter"), Color: r.PostForm.Has("farbe"), Places: r.PostForm.Has("orte")})
+			err = s.wiki.AddCategory(ctx, wiki.Category{Name: r.PostFormValue("name"), Kinds: r.PostForm["art"], Filter: r.PostForm.Has("filter"), Later: !r.PostForm.Has("gleich"), Color: r.PostForm.Has("farbe"), Places: r.PostForm.Has("orte")})
 		case "aufnehmen":
 			notice = "angelegt"
-			err = s.wiki.AddCategory(ctx, wiki.Category{Name: name, Filter: true, Color: true})
+			err = s.wiki.AddCategory(ctx, wiki.Category{Name: name, Filter: true, Later: s.wiki.FiltersLater(), Color: true})
 		case "loeschen":
 			notice = "entfernt"
 			err = s.wiki.RemoveCategory(ctx, name)
@@ -448,7 +452,7 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 		list = append(list, categoryView{c, i, used[pages.Key(c.Name)], len(s.wiki.Catalog().Values(c.Name))})
 	}
 	s.form(w, r, status, "Eigenschaften", trouble, "eigenschaften.html", map[string]any{
-		"List": list, "Unknown": s.wiki.UnknownCategories(), "Name": r.PostFormValue("name"),
+		"List": list, "Unknown": s.wiki.UnknownCategories(), "Later": s.wiki.FiltersLater(), "Name": r.PostFormValue("name"),
 	})
 }
 
@@ -456,11 +460,31 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 func (s *Server) display(r *http.Request) accounts.Display {
 	d := accounts.Display{Missing: r.PostFormValue("fehlende") != "", Merge: r.PostFormValue("zusammen") != "", Models: r.PostFormValue("modelle") != ""}
 	for _, name := range r.PostForm["bekannt"] {
-		if !slices.Contains(r.PostForm["filter"], name) {
+		if slices.Contains(r.PostForm["filter"], name) {
+			d.Shown = append(d.Shown, name)
+		} else {
 			d.Hidden = append(d.Hidden, name)
 		}
 	}
 	return d
+}
+
+// filterOn meldet, ob jemand den Filter einer Kategorie im Verzeichnis sieht.
+// Ohne eigene Wahl gilt, was Admins vorgeben.
+func filterOn(d accounts.Display, c wiki.Category) bool {
+	in := func(list []string) bool {
+		return slices.ContainsFunc(list, func(n string) bool { return pages.Key(n) == pages.Key(c.Name) })
+	}
+	return !in(d.Hidden) && (!c.Later || in(d.Shown))
+}
+
+// usesFilter meldet, ob eine Adresse nach dieser Kategorie filtert. So führt
+// ein Klick auf einen Wert auch dann zum Ziel, wenn der Filter sonst fehlt.
+func usesFilter(q url.Values, category string) bool {
+	return slices.ContainsFunc(append(slices.Clone(q["e"]), q["r"]...), func(e string) bool {
+		name, _, _ := strings.Cut(e, ":")
+		return pages.Key(name) == pages.Key(category)
+	})
 }
 
 type filterChoice struct {
@@ -472,7 +496,7 @@ func (s *Server) filterChoices(d accounts.Display) []filterChoice {
 	var out []filterChoice
 	for _, c := range s.wiki.Categories() {
 		if c.Filter {
-			out = append(out, filterChoice{c.Name, !slices.Contains(d.Hidden, c.Name)})
+			out = append(out, filterChoice{c.Name, filterOn(d, c)})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b filterChoice) int { return cmp.Compare(pages.Fold(a.Name), pages.Fold(b.Name)) })

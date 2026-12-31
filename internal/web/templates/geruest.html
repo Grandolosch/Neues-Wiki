@@ -34,7 +34,8 @@
 {{with .Actions}}{{with .Files}}<a href="{{.}}">Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
 {{if .Who.ID}}{{range $i, $m := .MyNav}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}{{with .Count}} data-zahl="{{.}}"{{end}}>{{.Title}}</a>{{end}}<a href="/-/einstellungen">Einstellungen</a>{{end}}
 {{range $i, $m := .Extra}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}>{{.Title}}</a>{{end}}
-{{if not .Config.HideHelp}}<a href="/-/hilfe" data-gruppe>Hilfe</a>{{end}}
+{{if .Who.Admin}}<a href="/-/statistik" data-gruppe>Statistik</a>{{end}}
+{{if not .Config.HideHelp}}<a href="/-/hilfe" data-gruppe>Hilfe</a><a href="/-/hilfe/ueber">Über</a>{{end}}
 {{if .Who.ID}}<a href="/-/abmelden" data-senden>Abmelden</a>{{end}}
 </nav></div>
 </header>
