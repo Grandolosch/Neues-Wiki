@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Grandolosch/Neues-Wiki/internal/accounts"
@@ -175,7 +177,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 			err = accounts.Problem("Diese Aktion gibt es nicht.")
 		}
 		if err == nil {
-			s.redirect(w, r, "/-/konto", notice)
+			s.redirect(w, r, r.URL.Path, notice)
 			return
 		}
 		trouble, status = problem(r, err)
@@ -197,38 +199,60 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 	case req != nil && req.State == "abgelehnt":
 		state, reason = "Rechteanfrage abgelehnt", req.Reason
 	}
-	s.form(w, r, status, "Mein Konto", trouble, "konto.html", map[string]any{
+	title, page := "Account-Einstellungen", "konto.html"
+	if r.URL.Path == "/-/wiki-einstellungen" {
+		title, page = "Wiki-Einstellungen", "wikieinstellungen.html"
+	}
+	s.form(w, r, status, title, trouble, page, map[string]any{
 		"Name": name, "Email": a.Email, "State": state, "Reason": reason, "Reset": a.Reset, "HasPassword": a.HasPassword,
 		"Display": a.Display, "Filters": s.filterChoices(a.Display),
 	})
 }
 
-func (s *Server) drafts(w http.ResponseWriter, r *http.Request) {
-	user := session(r).ID
-	list, err := s.users.Drafts(r.Context(), user)
-	if err != nil {
-		s.fail(w, r, err)
-		return
+// draftRow ist ein Entwurf mit dem Zeitpunkt der letzten Änderung seiner Seite.
+type draftRow struct {
+	accounts.Draft
+	Saved time.Time
+}
+
+func (s *Server) draftRows(r *http.Request) ([]draftRow, error) {
+	list, err := s.users.Drafts(r.Context(), session(r).ID)
+	out := make([]draftRow, len(list))
+	for i, d := range list {
+		out[i].Draft = d
+		if f, ok := s.wiki.Versions.File(d.PageID); ok {
+			out[i].Path = f.Path // die Seite kann umbenannt sein
+			c, _ := s.wiki.Versions.Change(f.Nr)
+			out[i].Saved = c.Time
+		}
 	}
+	return out, err
+}
+
+func (s *Server) drafts(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
-		for _, d := range list {
-			if r.PostFormValue("pfad") == d.Path && r.PostFormValue("seite") == itoa(d.PageID) {
-				if d.PageID != 0 {
-					d.Path = "" // sonst ginge auch ein Entwurf für eine neue Seite gleichen Namens verloren
-				}
-				if err := s.users.DropDraft(r.Context(), user, d.PageID, d.Path); err != nil {
-					s.fail(w, r, err)
-					return
-				}
+		_ = r.ParseForm()
+		for _, v := range r.PostForm["entwurf"] {
+			page, path, _ := strings.Cut(v, "/")
+			id, err := strconv.ParseInt(page, 10, 64)
+			if err != nil {
+				continue
+			}
+			if id != 0 {
+				path = "" // sonst ginge auch ein Entwurf für eine neue Seite gleichen Namens verloren
+			}
+			if err := s.users.DropDraft(r.Context(), session(r).ID, id, path); err != nil {
+				s.fail(w, r, err)
+				return
 			}
 		}
 		s.redirect(w, r, "/-/entwuerfe", "entfernt")
 		return
 	}
-	for i, d := range list {
-		if f, ok := s.wiki.Versions.File(d.PageID); ok {
-			list[i].Path = f.Path // die Seite kann umbenannt sein
-		}
+	list, err := s.draftRows(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	s.form(w, r, http.StatusOK, "Meine Entwürfe", "", "entwuerfe.html", list)
 }

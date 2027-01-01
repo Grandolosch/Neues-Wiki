@@ -1,14 +1,17 @@
 {{template "oben" .}}
-<article class="mittel">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{if .Who.Admin}}{{template "verwaltung" .}}{{else}}{{template "persoenlich" .}}
-<p>Hier erreichst du die Admins vertraulich. Außer dir und ihnen kann niemand mitlesen.</p>{{end}}
-<p class="knoepfe">{{if .Who.Admin}}<a class="knopf" href="/-/benutzer">Gespräch mit einem Benutzer beginnen</a>{{else}}<a class="knopf" href="/-/tickets/neu">Neues Ticket</a>{{end}}
-{{if .Data.Archive}}<a href="/-/tickets">Offene Tickets</a>{{else}}<a href="/-/tickets?archiv">Archiv</a>{{end}}</p>
-{{$admin := .Who.Admin}}{{if .Data.List}}<ul class="ticketliste">{{range .Data.List}}<li{{if .Unread}} class="neu"{{end}}>
-<p><a href="/-/tickets/{{.ID}}">{{.Subject}}</a>{{with .Unread}} <b class="marke-neu">{{.}} neu</b>{{end}}</p>
-<p class="wann">{{if $admin}}{{.Owner}} · {{end}}<span class="zustand">{{if .Open}}{{if .Answered}}beantwortet{{else}}offen{{end}}{{else}}{{.State}}{{end}}</span> · letzte Aktivität {{zeit .Last}}</p></li>{{end}}</ul>
-{{else}}<p>{{if .Data.Archive}}Das Archiv ist leer.{{else}}Es gibt keine offenen Tickets.{{end}}</p>{{end}}
-{{template "blaettern" .}}
+{{if not (or .Who.Admin .Data.Archive)}}<section class="kasten"><h2>Neues Ticket erstellen</h2><p>Beschreibe dein Anliegen möglichst genau. Das Ticket ist ausschließlich für dich und die Administration sichtbar.</p>
+<form method="post" action="/-/tickets/neu" data-warnen>{{template "ticketfelder" .Data}}</form></section>{{end}}
+<section class="kasten">{{if not .Who.Admin}}<h2>{{if .Data.Archive}}Archivierte Tickets{{else}}Meine Tickets{{end}}</h2>{{end}}
+{{$admin := .Who.Admin}}{{if .Data.List}}<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Ticket</th><th>Thema</th>{{if $admin}}<th>Benutzer</th>{{end}}<th>Status</th><th>Letzte Aktivität</th></tr></thead><tbody>{{range .Data.List}}<tr{{if .Unread}} class="neu"{{end}}><td>#{{.ID}}</td>
+<td><a href="/-/tickets/{{.ID}}">{{.Subject}}</a>{{with .Unread}} <b class="marke-neu">{{.}}</b>{{end}}</td>{{if $admin}}<td>{{.Owner}}</td>{{end}}<td>{{if .Open}}{{if .Answered}}beantwortet{{else}}offen{{end}}{{else}}{{.State}}{{end}}</td><td class="fest">{{zeit .Last}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="meldung gelb">{{if .Data.Archive}}Das Archiv ist leer.{{else if $admin}}Es gibt derzeit keine offenen Tickets.{{else}}Du hast derzeit keine sichtbaren Support-Tickets.{{end}}</p>{{end}}
+{{template "blaettern" .}}{{if not .Who.Admin}}<p>{{if .Data.Archive}}<a href="/-/tickets">Zu den offenen Tickets</a>{{else}}<a href="/-/tickets?archiv">{{icon "archive"}} Archiv anzeigen</a>{{end}}</p>{{end}}</section>
 </article>
 {{template "unten" .}}
+
+{{define "ticketfelder"}}<label class="feld">Thema<i class="pflicht"></i><input type="text" name="betreff" value="{{.Subject}}" required maxlength="{{.MaxSubject}}" autocomplete="off" placeholder="Kurze Überschrift für dein Anliegen"></label>
+<label class="feld">Nachricht<i class="pflicht"></i><textarea class="mehrzeilig" name="text" rows="4" required maxlength="{{.Max}}" placeholder="Wobei benötigst du Unterstützung?">{{.Text}}</textarea></label>
+<p class="hilfe">Maximal {{.Max}} Zeichen.</p>
+<p class="knoepfe"><button class="knopf">{{icon "far-paper-plane"}} Ticket absenden</button></p>{{end}}

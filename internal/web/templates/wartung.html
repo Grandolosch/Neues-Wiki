@@ -1,22 +1,20 @@
 {{template "oben" .}}
-<article class="weit">{{$d := .Data}}
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-{{if eq $d.Page 1}}<section class="abschnitt"><h2>Leere Seiten</h2>
-{{if $d.Empty}}<p>{{$d.EmptyAll}} {{if eq $d.EmptyAll 1}}Seite hat{{else}}Seiten haben{{end}} keinen Text. Gelöschte Seiten lassen sich im Änderungsverlauf zurückholen.</p>
+{{$d := .Data}}<section class="kasten"><h2>Entwürfe</h2>{{template "entwurfsliste" $d.Drafts}}</section>
+<section class="kasten" id="leer"><h2>Leere Seiten</h2><p>Starte eine Analyse, um möglicherweise leere Seiten zu finden.</p>
+{{if eq $d.Show "leer"}}{{if $d.Empty}}<p>{{$d.EmptyAll}} {{if eq $d.EmptyAll 1}}Seite hat{{else}}Seiten haben{{end}} keinen Text. Gelöschte Seiten lassen sich im Änderungsverlauf zurückholen.</p>
 <form method="post"><ul class="auswahlliste">{{range $d.Empty}}<li><label><input type="checkbox" name="seite" value="{{.ID}}"> {{.Path}}</label> <a href="{{seite .Path}}">ansehen</a>
 <span class="wann">{{if .Props}}{{.Props}} {{if eq .Props 1}}Eigenschaft{{else}}Eigenschaften{{end}} {{end}}{{if .Files}}{{.Files}} {{if eq .Files 1}}Anhang{{else}}Anhänge{{end}} {{end}}{{if .Links}}verlinkt auf {{.Links}} {{if eq .Links 1}}Seite{{else}}Seiten{{end}}{{end}}</span></li>{{end}}</ul>
-<p><button class="knopf gefahr">Ausgewählte Seiten löschen</button></p></form>{{else}}<p>Es gibt keine leeren Seiten.</p>{{end}}</section>
-<section class="abschnitt"><h2>Am häufigsten verlinkt, aber nicht vorhanden</h2>
-{{if $d.Wanted}}<p>{{$d.WantedAll}} {{if eq $d.WantedAll 1}}Seite fehlt{{else}}Seiten fehlen{{end}} insgesamt.</p>
-<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Fehlende Seite</th><th class="rechts-aus">Verlinkt auf Seiten</th><th class="rechts-aus">Stellen</th></tr></thead><tbody>
-{{range $d.Wanted}}<tr><td><a class="fehlt" href="{{seite .Path}}">{{.Path}}</a></td><td class="rechts-aus"><a href="{{.Backlinks}}">{{.Pages}}</a></td><td class="rechts-aus">{{.Places}}</td></tr>{{end}}</tbody></table></div>{{else}}<p>Alle verlinkten Seiten gibt es.</p>{{end}}</section>{{end}}
-<section class="abschnitt"><h2>Fehlerhafte Wiki-Links</h2>
-{{if .Total}}<p>{{.Total}} {{if eq .Total 1}}Stelle{{else}}Stellen{{end}}. Beispiele auf Systemseiten zählen nicht mit.</p>
+<p><button class="knopf gefahr">Ausgewählte Seiten löschen</button></p></form>{{else}}<p>Es gibt keine leeren Seiten.</p>{{end}}{{else}}<p><a class="knopf" href="?analyse=leer#leer">Seiten analysieren</a></p>{{end}}</section>
+<section class="kasten" id="links"><h2>Fehlerhafte WikiLinks</h2><p>Starte eine Analyse, um Seiten mit fehlerhaften WikiLinks zu finden.</p>
+{{if eq $d.Show "links"}}{{if .Total}}<p>{{.Total}} {{if eq .Total 1}}Stelle{{else}}Stellen{{end}}. Beispiele auf Systemseiten zählen nicht mit.</p>
 <div class="breit-tabelle"><table class="versionen"><thead><tr><th>Auf der Seite</th><th>Zeile</th><th>Link auf</th><th>Problem</th></tr></thead><tbody>
 {{range $d.Broken}}<tr><td><a href="{{.URL}}">{{.From}}</a></td><td>{{.Line}}</td><td>{{.Target}}</td><td>{{.Why}}</td></tr>{{end}}</tbody></table></div>
-{{template "blaettern" .}}{{else}}<p>Alle Links führen zu einer Seite.</p>{{end}}</section>
-{{if eq $d.Page 1}}<section class="abschnitt"><h2>Weitere Aufgaben</h2>
-<ul><li><a href="/-/entwuerfe">Eigene Entwürfe ansehen und löschen</a></li><li><a href="/-/kommentare">Kommentare ohne Seite zuordnen</a></li><li><a href="/-/sicherheit">Sicherheitsprüfung</a></li></ul></section>{{end}}
+{{template "blaettern" .}}{{else}}<p>Alle Links führen zu einer Seite.</p>{{end}}
+<h3>Am häufigsten verlinkt, aber nicht vorhanden</h3>{{if $d.Wanted}}<p>{{$d.WantedAll}} {{if eq $d.WantedAll 1}}Seite fehlt{{else}}Seiten fehlen{{end}} insgesamt.</p>
+<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Fehlende Seite</th><th class="rechts-aus">Verlinkt auf Seiten</th><th class="rechts-aus">Stellen</th></tr></thead><tbody>
+{{range $d.Wanted}}<tr><td><a class="fehlt" href="{{seite .Path}}">{{.Path}}</a></td><td class="rechts-aus"><a href="{{.Backlinks}}">{{.Pages}}</a></td><td class="rechts-aus">{{.Places}}</td></tr>{{end}}</tbody></table></div>{{else}}<p>Alle verlinkten Seiten gibt es.</p>{{end}}{{else}}<p><a class="knopf" href="?analyse=links#links">Seiten analysieren</a></p>{{end}}</section>
+<section class="kasten"><h2>Sicherheitsprüfung</h2><p>Prüft die Einstellungen des Wikis auf bekannte Schwachstellen.</p><p><a class="knopf" href="/-/sicherheit">Sicherheitsprüfung durchführen</a></p></section>
 </article>
 {{template "unten" .}}

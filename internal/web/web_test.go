@@ -164,7 +164,7 @@ func TestReading(t *testing.T) {
 	if b := get("/Ada", "Cookie", "design=dunkel; leiste=zu").Body.String(); !strings.Contains(b, `data-design="dunkel" data-leiste="zu"`) {
 		t.Error("Anzeigeoptionen fehlen")
 	}
-	if b := get("/Ada", "Cookie", `design="><script>`).Body.String(); strings.Contains(b, "data-design") {
+	if b := get("/Ada", "Cookie", `design="><script>`).Body.String(); strings.Contains(b, `data-design="`) {
 		t.Error("ungeprüfte Anzeigeoption übernommen")
 	}
 }
@@ -194,14 +194,14 @@ func TestWriting(t *testing.T) {
 	want("/-/bearbeiten/Ada?version=1", 200, `"oldVersion":1`, `eins\nzwei`)
 	want("/-/bearbeiten/Neu", 200, `"id":0`)
 	want("/-/aenderungen", 200, "Seite angelegt", "Seite bearbeitet")
-	want("/-/verlauf/Ada", 200, "(aktuell)", "/-/version/"+page+"/1")
+	want("/-/verlauf/Ada", 200, `name="bis" value="2"`, "/-/version/"+page+"/1")
 	want("/-/aenderung/2", 200, "<del>zwei</del>", "&lt;")
 	want("/-/aenderung/99", 404)
-	want("/-/vergleich/"+page+"?von=2&bis=1", 200, "Version 1")
+	want("/-/vergleich/"+page+"?von=2&bis=1", 200, "Vergleich von", "/-/version/"+page+"/1")
 	want("/-/vergleich/"+page+"?von=1&bis=3", 404) // Änderung 3 betrifft eine andere Seite
 	want("/-/version/"+page+"/1", 200, "Das ist Version 1", "zwei")
 	want("/-/version/"+page+"/1/quelltext", 200, "eins\nzwei\n")
-	want("/-/herkunft/Ada", 200, "Änderung 1", "Änderung 2")
+	want("/-/herkunft/Ada", 200, "/-/aenderung/1", "/-/aenderung/2")
 	want("/-/umbenennen/Ada", 200, `value="Ada"`)
 	want("/-/loeschen/Ada", 200, "1 Seite in Unterordnern")
 	want("/-/herkunft/Leer", 200, "leer")
@@ -243,7 +243,7 @@ func TestWriting(t *testing.T) {
 	if w := s.do("POST", "/-/loeschen/x", form("id", page)); w.Code != http.StatusSeeOther {
 		t.Error(w.Code)
 	}
-	want("/Ada%20L.", 404, "Diese Seite wurde gelöscht", "Seite anlegen")
+	want("/Ada%20L.", 404, "Seite gelöscht", "Seite anlegen")
 	head := strconv.Itoa(s.svc.Versions.Head())
 	if w := s.do("POST", "/-/aenderung/"+head, ""); w.Code != http.StatusSeeOther {
 		t.Error(w.Code, w.Body)

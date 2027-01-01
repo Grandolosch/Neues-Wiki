@@ -1,6 +1,6 @@
 {{template "oben" .}}
-<article class="weit netzansicht">
-<header class="titel"><h1>{{.Title}}</h1></header>
-<div class="netzkasten" id="w-karte"><noscript><p>Das Netz braucht JavaScript. Alle Seiten findest du auch im Verzeichnis links im Menü.</p></noscript></div>
-</article>
+<section class="weit netzkasten karte" id="w-karte" data-art="{{.Data.Name}}">
+<header class="netzkopf"><div><h1>{{.Title}}</h1><p>Vollständiges Beziehungsnetz aller vorhandenen und verlinkten {{.Data.Plural}}.</p></div></header>
+<noscript><p>Das Netz braucht JavaScript. Alle Seiten findest du auch im Verzeichnis links im Menü.</p></noscript>
+</section>
 {{template "unten" .}}

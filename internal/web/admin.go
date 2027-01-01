@@ -67,7 +67,7 @@ func (s *Server) showUsers(w http.ResponseWriter, r *http.Request, trouble error
 	if trouble != nil {
 		text, status = problem(r, trouble)
 	}
-	s.form(w, r, status, "Benutzer", text, "benutzer.html", map[string]any{"Groups": groups, "All": list, "Sort": sort, "Total": len(users)})
+	s.form(w, r, status, "Benutzerverwaltung", text, "benutzer.html", map[string]any{"Groups": groups, "All": list, "Sort": sort, "Total": len(users)})
 }
 
 func (s *Server) groups(w http.ResponseWriter, r *http.Request) {
@@ -308,7 +308,7 @@ func (s *Server) mailSettings(w http.ResponseWriter, r *http.Request) {
 	if c.Port == 0 {
 		c.Port, c.Security = 587, "starttls"
 	}
-	s.form(w, r, status, "E-Mail", trouble, "mail.html", map[string]any{
+	s.form(w, r, status, "E-Mail-Einstellungen", trouble, "mail.html", map[string]any{
 		"C": c, "Ready": saved.Ready(), "HasPassword": saved.Password != "", "Failure": s.mailer.LastFailure(),
 	})
 }

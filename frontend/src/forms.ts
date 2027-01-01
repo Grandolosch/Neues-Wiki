@@ -1,3 +1,5 @@
+import { iconMarkup } from './icons'
+
 /** Passwortfelder bekommen eine Schaltfläche zum Anzeigen und Verbergen. */
 export function addPasswordToggles() {
   for (const input of document.querySelectorAll<HTMLInputElement>('input[type="password"]')) {
@@ -7,7 +9,8 @@ export function addPasswordToggles() {
     button.type = 'button'
     const show = (visible: boolean) => {
       input.type = visible ? 'text' : 'password'
-      button.textContent = visible ? 'Verbergen' : 'Anzeigen'
+      button.innerHTML = iconMarkup(visible ? 'eye-slash' : 'far-eye')
+      button.title = visible ? 'Passwort verbergen' : 'Passwort anzeigen'
       button.setAttribute('aria-label', visible ? 'Passwort verbergen' : 'Passwort anzeigen')
     }
     button.addEventListener('click', () => show(input.type === 'password'))
@@ -87,4 +90,45 @@ export function submitAtOnce() {
     select.form?.querySelector('button')?.setAttribute('hidden', '')
     select.addEventListener('change', () => select.form?.submit())
   }
+}
+
+/** Kleine Helfer: zurück zur vorigen Seite und der Ordner beim Umbenennen. */
+/** Fragt vor dem endgültigen Löschen nach. */
+export function enableQuestions() {
+  document.addEventListener('submit', (e) => {
+    const form = e.target as HTMLFormElement
+    const question = form.dataset.sicher
+    if (!question) return
+    if (!confirm(question)) return e.preventDefault()
+    const yes = document.createElement('input')
+    Object.assign(yes, { type: 'hidden', name: 'sicher', value: 'ja' })
+    form.append(yes)
+  })
+  for (const all of document.querySelectorAll<HTMLInputElement>('[data-alle]')) {
+    const boxes = () => all.closest('form')!.querySelectorAll<HTMLInputElement>(`input[name="${all.dataset.alle}"]`)
+    all.addEventListener('change', () => boxes().forEach((b) => (b.checked = all.checked)))
+  }
+}
+
+export function enableSmallHelpers() {
+  const back = document.querySelector<HTMLElement>('[data-zurueck]')
+  if (back && history.length > 1) {
+    back.hidden = false
+    back.addEventListener('click', (e) => {
+      e.preventDefault()
+      history.back()
+    })
+  }
+  const folders = document.getElementById('w-ordnerwahl')
+  const name = folders?.closest('form')?.querySelector<HTMLInputElement>('input[name="name"]')
+  if (!folders || !name || !folders.querySelector('button')) return
+  folders.hidden = false
+  const all = [...folders.querySelectorAll('button')].map((b) => b.dataset.ordner ?? '')
+  folders.addEventListener('click', (e) => {
+    const folder = (e.target as Element).closest('button')?.dataset.ordner
+    if (folder === undefined) return
+    const now = all.find((f) => name.value.startsWith(f)) ?? ''
+    name.value = (folder === now ? '' : folder) + name.value.slice(now.length)
+    name.focus()
+  })
 }

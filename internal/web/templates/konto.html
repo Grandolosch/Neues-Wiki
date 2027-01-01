@@ -1,36 +1,27 @@
 {{template "oben" .}}
-<article class="mittel">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "persoenlich" .}}
-<section class="abschnitt"><h2>Zugriff</h2>
-<p>{{.Data.Email}}<br>Status: <strong>{{.Data.State}}</strong></p>
+<section class="kasten"><h2>Dein Zugriffsstatus</h2>
+<p><strong>{{if .Who.Admin}}Administrator{{else}}{{.Data.State}}{{end}}</strong></p>
+{{if .Who.Admin}}<p>Du besitzt alle Rechte einschließlich Benutzerverwaltung, Umbenennen und Löschen von Seiten.</p>{{end}}
+<p class="leise">{{.Data.Email}}</p>
 {{with .Data.Reason}}<p>Begründung: {{.}}</p>{{end}}
 {{if .Who.CanAsk}}<form method="post"><p>Zum Anlegen und Bearbeiten von Seiten brauchst du eine Freigabe.</p><p><button class="knopf" name="tun" value="rechte">Bearbeitungsrechte anfordern</button></p></form>{{end}}
 </section>
-{{if not .Data.Reset}}<section class="abschnitt"><h2>Name</h2>
-<form method="post" class="formular">
-<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="80" autocomplete="name"></label>
-<p class="hilfe">Ein neuer Name gilt für künftige Änderungen. Bisherige Versionen behalten den alten.</p>
-<p><button class="knopf" name="tun" value="name">Namen ändern</button></p>
+{{if not .Data.Reset}}<section class="kasten"><h2>Name ändern</h2>
+<form method="post">
+<label class="feld breit-feld">Vor- und Nachname<i class="pflicht"></i><input type="text" name="name" value="{{.Data.Name}}" required maxlength="80" autocomplete="name"></label>
+<p class="hilfe">Bitte beachte, dass eine Namensänderung den Namen in der bisherigen Bearbeitungshistorie nicht verändert.</p>
+<p><button class="knopf" name="tun" value="name">Name ändern</button></p>
 </form></section>{{end}}
-<section class="abschnitt" id="anzeige"><h2>Anzeige</h2>
-<form method="post" class="formular" data-warnen>
-{{with .Data.Filters}}<p>Eigenschaften, nach denen du im Verzeichnis filtern willst:</p>
-<p class="haken">{{range .}}<input type="hidden" name="bekannt" value="{{.Name}}"><label><input type="checkbox" name="filter" value="{{.Name}}"{{if .On}} checked{{end}}> {{.Name}}</label>
-{{end}}</p>{{end}}
-<p class="haken"><label><input type="checkbox" name="fehlende" value="ja"{{if .Data.Display.Missing}} checked{{end}}> Im Verzeichnis einen Schalter für noch nicht angelegte Seiten anbieten</label>
-<label><input type="checkbox" name="zusammen" value="ja"{{if .Data.Display.Merge}} checked{{end}}> In der Seitenleiste ein- und ausgehende Links zusammenfassen</label>
-{{if .Who.Admin}}<label><input type="checkbox" name="modelle" value="ja"{{if .Data.Display.Models}} checked{{end}}> Im Netz einer Seite weitere Anordnungen anbieten</label>{{end}}</p>
-<p><button class="knopf" name="tun" value="anzeige">Anzeige speichern</button></p>
-</form></section>
-<section class="abschnitt"><h2>Passwort</h2>
-<form method="post" class="formular">
+<section class="kasten"><h2>Passwort ändern</h2>
+<form method="post">
 <input type="hidden" name="benutzer" value="{{.Data.Email}}" autocomplete="username">
-{{if not .Data.Reset}}<label class="feld">Bisheriges Passwort<input type="password" name="bisher" required autocomplete="current-password"></label>{{end}}
+{{if not .Data.Reset}}<label class="feld breit-feld">Bisheriges Passwort<i class="pflicht"></i><input type="password" name="bisher" required autocomplete="current-password"></label>{{end}}
 {{template "neuespasswort" "Neues Passwort"}}
 <p class="hilfe">Danach sind alle anderen Geräte abgemeldet.</p>
 <p><button class="knopf" name="tun" value="passwort">Passwort ändern</button></p>
 </form></section>
-<form method="post" action="/-/abmelden"><p><button class="knopf zweit">Abmelden</button></p></form>
+<noscript><form method="post" action="/-/abmelden"><p><button class="knopf zweit">Abmelden</button></p></form></noscript>
 </article>
 {{template "unten" .}}

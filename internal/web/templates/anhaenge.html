@@ -1,17 +1,16 @@
 {{template "oben" .}}
-<article class="weit">{{$d := .Data}}{{$path := .Path}}
-<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="{{seite .Path}}">{{if $d.Live}}Zur Seite{{else}}Die Seite gibt es noch nicht{{end}}</a></p></header>
-{{if $d.MayUpload}}<form method="post" enctype="multipart/form-data" class="formular ablage" data-hochladen>
-<label class="feld">Dateien auswählen oder hierher ziehen<input type="file" name="datei" multiple required></label>
-{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
-<p><label><input type="checkbox" name="ersetzen" value="ja" checked> Dateien mit gleichem Namen als neue Fassung ablegen</label></p>
+<article class="weit">{{$d := .Data}}{{template "krumen" .Path}}
+<header class="titel"><h1>Anhänge</h1></header>
+{{if $d.MayUpload}}<form method="post" enctype="multipart/form-data" class="kasten buendig ablage" data-hochladen>
+<p class="dateiwahl"><input type="file" name="datei" multiple required aria-label="Dateien zum Hochladen auswählen"></p>
+{{if ne .Config.MessageMode "aus"}}<p><input type="text" name="nachricht" maxlength="500" placeholder="Nachricht" aria-label="Nachricht"></p>{{end}}
+<p class="haken"><label><input type="checkbox" name="ersetzen" value="ja" checked> Dateien mit gleichem Namen als neue Fassung ablegen</label></p>
 <p class="knoepfe"><button class="knopf">Hochladen</button><span class="hilfe" role="status">Höchstens {{$d.MaxMB}} MB je Datei</span></p>
 </form>{{end}}
-{{if $d.Files}}<ul class="anhaenge">{{range $d.Files}}<li>
-<a class="anhangsbild" href="/-/anhang/{{.ID}}" tabindex="-1" aria-hidden="true">{{symbol .File}}</a>
-<div><p><a href="/-/anhang/{{.ID}}">{{.Name}}</a></p>
-<p class="wann">{{groesse .Size}}{{if .Width}}, {{.Width}} × {{.Height}}{{end}}<br>{{zeit .Time}}, {{.Author}}{{with .Comment}}<br>{{.}}{{end}}</p>
-<p class="verweise">{{range .Refs}}<button type="button" class="klein-knopf" data-kopieren="{{.Text}}" hidden>{{.Label}} kopieren</button>{{end}}</p></div>
-</li>{{end}}</ul>{{else}}<p>Hier hängt noch keine Datei.</p>{{end}}
+{{if $d.Files}}<div class="breit-tabelle"><table class="versionen anhangstabelle"><thead><tr><th class="vorschauspalte">Vorschaubild</th><th>Dateiname</th><th>Größe</th><th>Datum</th><th>Autor</th><th>Kommentar</th></tr></thead><tbody>
+{{range $d.Files}}<tr><td><a href="/-/anhang/{{.ID}}" tabindex="-1" aria-hidden="true">{{symbol .File}}</a></td>
+<td><a href="/-/anhang/{{.ID}}">{{.Name}}</a><p class="verweise">{{range .Refs}}<button type="button" class="klein-knopf" data-kopieren="{{.Text}}" hidden>{{.Label}} kopieren</button>{{end}}</p></td>
+<td class="fest">{{groesse .Size}}{{if .Width}}<br><span class="wann">{{.Width}} × {{.Height}}</span>{{end}}</td><td class="fest">{{zeit .Time}}</td><td>{{.Author}}</td><td>{{.Comment}}</td></tr>
+{{end}}</tbody></table></div>{{else}}<p>Hier hängt noch keine Datei.</p>{{end}}
 </article>
 {{template "unten" .}}

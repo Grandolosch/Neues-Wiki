@@ -1,5 +1,5 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
 {{range .Folders}}<details class="bereich" open><summary>{{.Title}}{{with .Count}} <b class="marke-neu">{{.}}</b>{{end}}</summary>
 <ul class="kacheln">{{range .Items}}<li><a href="{{.URL}}"><strong>{{.Title}}</strong>{{with .Count}} <b class="marke-neu">{{.}}</b>{{end}}{{with .Hint}}<span>{{.}}</span>{{end}}</a></li>{{end}}</ul></details>

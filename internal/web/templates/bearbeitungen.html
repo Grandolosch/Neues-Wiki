@@ -1,10 +1,10 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/benutzer/{{.Data.User.ID}}">Zum Konto</a></p></header>
-{{range .Data.Items}}<section class="datei"><h2>{{template "betroffen" .File}}</h2>
+{{range .Data.Items}}<section class="kasten"><h2>{{template "betroffen" .File}}</h2>
 <p class="wann"><a href="/-/aenderung/{{.Last}}">{{.Newest.Message}}</a>, {{zeit .Newest.Time}}{{if gt .Count 1}}. {{.Count}} Änderungen zusammengefasst, die erste ist <a href="/-/aenderung/{{.First}}">Änderung {{.First}}</a>.{{end}}</p>
 {{if .Rows}}<details><summary>Unterschiede</summary>{{template "vergleich" .Rows}}</details>{{end}}</section>
-{{else}}<p>Dieses Konto hat noch nichts bearbeitet.</p>{{end}}
+{{else}}<p class="meldung gelb">Dieses Konto hat noch nichts bearbeitet.</p>{{end}}
 {{template "blaettern" .}}
 </article>
 {{template "unten" .}}

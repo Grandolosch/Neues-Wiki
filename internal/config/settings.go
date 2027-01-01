@@ -65,12 +65,12 @@ const (
 type Choice struct{ Key, Label string }
 
 // StartViews sind Ansichten, die statt einer Seite als Startseite dienen.
-var StartViews = []Choice{{"verzeichnis", "Verzeichnis"}, {"netz", "Globales Netz"}, {"legende", "Legende"}, {"aenderungen", "Letzte Änderungen"}}
+var StartViews = []Choice{{"verzeichnis", "Verzeichnis"}, {"netz", "Globales Netz"}, {"legende", "Legende"}, {"aenderungen", "Änderungsverlauf"}}
 
 // QuickLinks sind die Schnellzugriffe der Seitenleiste.
 var QuickLinks = []Choice{
 	{"start", "Startseite"}, {"verzeichnis", "Verzeichnis"}, {"netz", "Globales Netz"},
-	{"legende", "Legende"}, {"aenderungen", "Letzte Änderungen"}, {"neu", "Seite erstellen"},
+	{"legende", "Legende"}, {"aenderungen", "Änderungsverlauf"}, {"neu", "Seite erstellen"},
 }
 
 func has(list []Choice, key string) bool {

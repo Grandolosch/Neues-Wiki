@@ -19,6 +19,9 @@ import (
 
 const conflictsShown = 30
 
+// newRegion steht in der Auswahl für „Neue Region anlegen“.
+const newRegion = "+"
+
 type legendGroup struct{ ID, Title string }
 
 // legendGroups nennt die Gruppen der Legende: alle Orte gemeinsam, dann jede
@@ -60,26 +63,32 @@ func legendURL(page, group, value string) string {
 }
 
 type legendData struct {
-	Group     legendGroup
-	Tabs      []navItem
+	Groups []legendCard
+}
+
+// legendCard ist eine Gruppe der Legende als Karte.
+type legendCard struct {
+	legendGroup
 	Places    bool
-	Hint      string
-	Sections  []legendSection
+	Regions   []legendSection // nur bei Orten
+	Values    []legendValueView
 	Conflicts []conflictView
 	More      int // weitere Verwechslungen
-	Regions   []regionView
 }
 
 type legendSection struct {
 	Name, Swatch, Edit string
-	Pages              int
 	Values             []legendValueView
 }
 
 type legendValueView struct {
-	Name, Swatch, Also string
-	Count              string
-	Pages, Edit        string
+	Name, Swatch, Also  string
+	Mark                string // Sprungziel in der Legende
+	Color, Pattern      string
+	Uses, Region, Place string
+	Count               int
+	Who                 string // Mehrzahl der Seitenart
+	Pages, Edit         string
 }
 
 type conflictView struct {
@@ -87,81 +96,83 @@ type conflictView struct {
 	Same bool
 }
 
-type regionView struct{ Name, Swatch, URL string }
-
-// counted schreibt eine Zahl von Seiten aus und nennt die Seitenart, wenn es
-// nur eine ist.
-func (s *Server) counted(list []*catalog.Page) string {
-	kind := config.Kind{Name: "Seite", Plural: "Seiten"}
+// shared nennt die Seitenart, wenn es nur eine ist.
+func (s *Server) shared(list []*catalog.Page) config.Kind {
 	if len(list) > 0 && !slices.ContainsFunc(list, func(p *catalog.Page) bool { return p.Kind != list[0].Kind }) {
-		kind = s.cfg().Kinds[list[0].Kind]
+		return s.cfg().Kinds[list[0].Kind]
 	}
-	name := kind.Plural
-	if len(list) == 1 {
-		name = kind.Name
-	}
-	return strconv.Itoa(len(list)) + " " + name
+	return config.Kind{Name: "Seite", Plural: "Seiten"}
 }
 
+func (s *Server) counted(list []*catalog.Page) string {
+	kind := s.shared(list)
+	if len(list) == 1 {
+		return "1 " + kind.Name
+	}
+	return strconv.Itoa(len(list)) + " " + kind.Plural
+}
+
+func legendMark(group, key string) string { return "wert-" + group + "-" + key }
+
+// legend zeigt alle Gruppen untereinander. Seiten und Formulare eines Werts
+// lädt der Browser erst beim Aufklappen.
 func (s *Server) legend(w http.ResponseWriter, r *http.Request) {
-	groups := s.legendGroups()
-	d := legendData{}
-	if len(groups) > 0 {
-		d.Group = groups[0]
-		if id := r.URL.Query().Get("gruppe"); id != "" {
-			g, ok := s.legendGroup(id)
-			if !ok {
-				s.notFound(w, r, "")
-				return
-			}
-			d.Group = g
-		}
-	}
 	admin := s.allowed(r, adminOnly)
-	for _, g := range groups {
-		d.Tabs = append(d.Tabs, navItem{Title: g.Title, URL: legendURL("", g.ID, ""), Current: g.ID == d.Group.ID})
+	var d legendData
+	for _, g := range s.legendGroups() {
+		d.Groups = append(d.Groups, s.legendCard(g, admin))
 	}
-	d.Places = d.Group.ID == legend.Places
-	l := s.wiki.Legend()
+	v := s.newView(r, "Globale Legende")
+	v.Data = d
+	s.render(w, r, http.StatusOK, "legende.html", v)
+}
+
+func (s *Server) legendCard(g legendGroup, admin bool) legendCard {
+	d := legendCard{legendGroup: g, Places: g.ID == legend.Places}
 	at := map[string]int{}
 	if d.Places {
-		for _, reg := range l.Regions {
+		for _, reg := range s.wiki.Legend().Regions {
 			sec := legendSection{Name: reg.Name, Swatch: swatch(legend.Style{Hue: reg.Hue})}
 			if admin {
 				sec.Edit = "/-/legende/region?name=" + url.QueryEscape(reg.Name)
 			}
-			at[pages.Key(reg.Name)] = len(d.Sections)
-			d.Sections = append(d.Sections, sec)
+			at[pages.Key(reg.Name)] = len(d.Regions)
+			d.Regions = append(d.Regions, sec)
 		}
-	}
-	at[""] = len(d.Sections)
-	d.Sections = append(d.Sections, legendSection{})
-	show := func(v wiki.LegendValue) legendValueView {
-		vv := legendValueView{Name: v.Name, Swatch: swatch(v.Style), Also: strings.Join(v.Aliases, ", "), Count: s.counted(v.Pages), Pages: legendURL("/seiten", d.Group.ID, v.Key)}
-		if admin {
-			vv.Edit = legendURL("/wert", d.Group.ID, v.Key)
-		}
-		return vv
+		at[""] = len(d.Regions)
+		d.Regions = append(d.Regions, legendSection{})
 	}
 	values := map[string]legendValueView{}
-	for _, v := range s.wiki.LegendValues(d.Group.ID) {
-		vv := show(v)
+	for _, v := range s.wiki.LegendValues(g.ID) {
+		vv := legendValueView{
+			Name: v.Name, Swatch: swatch(v.Style), Also: strings.Join(v.Aliases, ", "), Mark: legendMark(g.ID, v.Key),
+			Color: v.Hex(), Pattern: legend.PatternNames[v.Pattern], Uses: strings.Join(v.Uses, ", "), Region: v.Region,
+			Count: len(v.Pages), Who: s.shared(v.Pages).Plural, Pages: legendURL("/seiten", g.ID, v.Key),
+		}
+		if v.At != nil {
+			vv.Place = number(v.At.Lat) + ", " + number(v.At.Lon)
+		}
+		if admin {
+			vv.Edit = legendURL("/wert", g.ID, v.Key)
+		}
 		values[v.Key] = vv
-		i := at[pages.Key(v.Region)]
-		d.Sections[i].Values = append(d.Sections[i].Values, vv)
+		if d.Places {
+			i := at[pages.Key(v.Region)]
+			d.Regions[i].Values = append(d.Regions[i].Values, vv)
+		} else {
+			d.Values = append(d.Values, vv)
+		}
 	}
 	// Regionen ohne Orte sieht nur, wer sie füllen kann.
-	d.Sections = slices.DeleteFunc(d.Sections, func(sec legendSection) bool { return len(sec.Values) == 0 && (sec.Name == "" || !admin) })
+	d.Regions = slices.DeleteFunc(d.Regions, func(sec legendSection) bool { return len(sec.Values) == 0 && (sec.Name == "" || !admin) })
 	if admin {
-		list, total := s.wiki.LegendConflicts(d.Group.ID, conflictsShown)
+		list, total := s.wiki.LegendConflicts(g.ID, conflictsShown)
 		for _, c := range list {
 			d.Conflicts = append(d.Conflicts, conflictView{values[c.A], values[c.B], c.Same})
 		}
 		d.More = total - len(list)
 	}
-	v := s.newView(r, "Legende")
-	v.Data = d
-	s.render(w, r, http.StatusOK, "legende.html", v)
+	return d
 }
 
 func (s *Server) solveLegend(w http.ResponseWriter, r *http.Request) {
@@ -174,7 +185,7 @@ func (s *Server) solveLegend(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.redirect(w, r, legendURL("", id, ""), "geaendert")
+	s.redirect(w, r, "/-/legende", "geaendert")
 }
 
 func (s *Server) findLegendValue(id, key string) (legendGroup, wiki.LegendValue, bool) {
@@ -208,7 +219,7 @@ func (s *Server) legendPages(w http.ResponseWriter, r *http.Request) {
 	}
 	v.paginateBy(len(value.Pages), page, pageSize)
 	v.keepQuery(r)
-	v.Data = map[string]any{"Swatch": swatch(value.Style), "Count": s.counted(value.Pages), "Back": legendURL("", g.ID, ""), "List": list}
+	v.Data = map[string]any{"Swatch": swatch(value.Style), "Count": s.counted(value.Pages), "Back": "/-/legende#" + url.PathEscape(legendMark(g.ID, value.Key)), "List": list}
 	s.render(w, r, http.StatusOK, "legendeseiten.html", v)
 }
 
@@ -220,6 +231,7 @@ type styleChoice struct {
 type legendForm struct {
 	Group    legendGroup
 	Back     string
+	Action   string // Ziel der Formulare, sie stehen auch in der Legende selbst
 	Name     string
 	Swatch   string
 	Places   bool
@@ -230,6 +242,7 @@ type legendForm struct {
 	Suggest  []styleChoice
 	Region   string
 	Regions  []legend.Region
+	Zones    []styleChoice // Farben für eine neue Region
 	Lat, Lon string
 	Source   string
 	Aliases  string
@@ -266,7 +279,7 @@ func (s *Server) legendValue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := legendForm{
-		Group: g, Back: legendURL("", g.ID, ""), Name: value.Name, Places: g.ID == legend.Places,
+		Group: g, Back: "/-/legende#" + url.PathEscape(legendMark(g.ID, value.Key)), Action: r.URL.RequestURI(), Name: value.Name, Places: g.ID == legend.Places,
 		Service: s.geo.Host(), Query: value.Name,
 	}
 	e := value.Entry
@@ -277,18 +290,34 @@ func (s *Server) legendValue(w http.ResponseWriter, r *http.Request) {
 		save := func() error { return s.wiki.SetLegendEntry(r.Context(), g.ID, value.Key, e) }
 		switch do {
 		case "speichern":
-			e.Manual = r.PostFormValue("vergabe") == "fest"
+			// Jedes Formular speichert nur seinen Teil.
+			has := r.PostForm.Has
+			if has("vergabe") {
+				e.Manual = r.PostFormValue("vergabe") == "fest"
+			}
 			if name := r.PostFormValue("name"); name != "" {
 				e.Name = name
 			}
 			if color, ok := parseStyle(r.PostFormValue("farbe") + "-" + r.PostFormValue("muster")); ok {
 				e.Style = color
-			} else if e.Manual {
+			} else if has("vergabe") && e.Manual {
 				err = wiki.UserError("Wähle eine Farbe und ein Muster aus.")
 			}
-			if d.Places {
+			if d.Places && has("region") {
 				e.Region = r.PostFormValue("region")
+				if e.Region == newRegion {
+					e.Region = strings.Join(strings.Fields(r.PostFormValue("neue-region")), " ")
+					hue, bad := strconv.Atoi(r.PostFormValue("regionsfarbe"))
+					if bad != nil {
+						hue = s.wiki.Legend().RegionHues("", 1)[0]
+					}
+					err = s.wiki.SetRegion(r.Context(), e.Region, hue, true)
+				}
+			}
+			if d.Places && has("auch") {
 				e.Aliases = strings.Split(r.PostFormValue("auch"), "\n")
+			}
+			if d.Places && has("breite") {
 				lat, okLat := parseNumber(r.PostFormValue("breite"))
 				lon, okLon := parseNumber(r.PostFormValue("laenge"))
 				switch {
@@ -344,7 +373,7 @@ func (s *Server) legendValue(w http.ResponseWriter, r *http.Request) {
 			err = wiki.UserError("Diese Aktion gibt es nicht.")
 		}
 		if err == nil && !d.Asked {
-			s.redirect(w, r, legendURL("/wert", g.ID, value.Key), "geaendert")
+			s.redirect(w, r, d.Back, "geaendert")
 			return
 		}
 		if err != nil {
@@ -375,6 +404,12 @@ func (s *Server) legendValue(w http.ResponseWriter, r *http.Request) {
 	d.Region, d.Regions, d.Source, d.Aliases = e.Region, l.Regions, e.Source, strings.Join(e.Aliases, "\n")
 	if e.At != nil {
 		d.Lat, d.Lon = number(e.At.Lat), number(e.At.Lon)
+	}
+	if d.Places {
+		free := l.RegionHues("", 1)[0]
+		for h := 0; h < 360; h += legend.HueStep {
+			d.Zones = append(d.Zones, styleChoice{strconv.Itoa(h), swatch(legend.Style{Hue: h}), "Farbton " + strconv.Itoa(h), h == free})
+		}
 	}
 	s.form(w, r, status, value.Name, trouble, "legendewert.html", d)
 }
@@ -434,6 +469,17 @@ func (s *Server) foundPlace(p geo.Place) geoView {
 	return out
 }
 
+// placesIn zählt die Orte einer Region, die auf Seiten vorkommen.
+func (s *Server) placesIn(region string) int {
+	n := 0
+	for _, v := range s.wiki.LegendValues(legend.Places) {
+		if v.Region == region {
+			n++
+		}
+	}
+	return n
+}
+
 // legendRegion legt eine Region an, ändert ihre Grundfarbe oder löscht sie.
 func (s *Server) legendRegion(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("name")
@@ -443,7 +489,7 @@ func (s *Server) legendRegion(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, "")
 		return
 	}
-	back := legendURL("", legend.Places, "")
+	back := "/-/legende"
 	trouble, status := "", http.StatusOK
 	typed := reg.Name
 	hue := reg.Hue
@@ -493,6 +539,6 @@ func (s *Server) legendRegion(w http.ResponseWriter, r *http.Request) {
 		title = reg.Name
 	}
 	s.form(w, r, status, title, trouble, "legenderegion.html", map[string]any{
-		"Known": known, "Name": typed, "Back": back, "Colors": colors, "Good": good,
+		"Known": known, "Name": typed, "Back": back, "Action": r.URL.RequestURI(), "Count": s.placesIn(reg.Name), "Colors": colors, "Good": good,
 	})
 }

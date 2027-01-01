@@ -1,14 +1,11 @@
 {{template "oben" .}}
-<article class="legendenwert">
-<header class="titel"><p class="art"><a href="{{.Data.Back}}">Legende</a></p><h1>{{.Title}}</h1></header>
-<form method="post" class="formular" data-warnen>
+<article class="legende">
+<header class="titel"><h1>{{.Title}}</h1></header><p class="leise"><a href="{{.Data.Back}}">Globale Legende</a></p>
+<form method="post" action="{{.Data.Action}}" class="zonenfarbe" data-teil>
 {{if not .Data.Known}}<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="80"></label>{{end}}
-<h2>Grundfarbe</h2>
-<div class="palette einzeilig" role="radiogroup" aria-label="Grundfarbe"><div>{{range .Data.Colors}}<label title="{{.Title}}"><input type="radio" name="farbe" value="{{.Value}}" aria-label="{{.Title}}"{{if .On}} checked{{end}}><i class="probe {{.Swatch}}"></i></label>{{end}}</div></div>
-<p>Von den anderen Regionen gut unterscheidbar: {{range .Data.Good}}<i class="probe {{.Swatch}}" title="{{.Title}}"></i> {{end}}</p>
-<p class="hilfe">Die Orte der Region bekommen Abstufungen dieser Farbe und Muster. Von Hand gewählte Farben bleiben.</p>
-<p class="knoepfe"><button class="knopf">Speichern</button>{{if .Data.Known}}<button class="knopf gefahr" name="tun" value="loeschen">Region löschen</button>{{end}}</p>
-{{if .Data.Known}}<p class="hilfe">Beim Löschen bleiben die Orte erhalten und stehen danach ohne Region da.</p>{{end}}
+<div class="feld"><span>Zonenfarbe</span><div class="palette" role="radiogroup" aria-label="Zonenfarbe"><div>{{range .Data.Colors}}<label title="{{.Title}}"><input type="radio" name="farbe" value="{{.Value}}" aria-label="{{.Title}}"{{if .On}} checked{{end}}><i class="probe {{.Swatch}}"></i></label>{{end}}</div></div></div>
+<p class="knoepfe"><button class="knopf">{{icon "save"}} Zonenfarbe speichern</button>{{if .Data.Known}}<button class="knopf gefahr" name="tun" value="loeschen">{{icon "trash"}} Region löschen</button>{{end}}</p>
+<p class="leise">{{if .Data.Known}}Die Farbe wird auf alle {{.Data.Count}} Orte dieser Region übertragen. Von Hand gewählte Darstellungen bleiben. {{end}}Gut von den anderen Regionen zu unterscheiden: {{range .Data.Good}}<i class="probe {{.Swatch}}" title="{{.Title}}"></i> {{end}}</p>
 </form>
 </article>
 {{template "unten" .}}

@@ -25,7 +25,7 @@ const (
 )
 
 // PatternNames benennt die Muster in ihrer Reihenfolge.
-var PatternNames = [Patterns]string{"ohne", "waagerecht", "senkrecht", "diagonal steigend", "diagonal fallend", "Punkte"}
+var PatternNames = [Patterns]string{"ohne Muster", "waagerechte Streifen", "senkrechte Streifen", "diagonale Streifen 45°", "diagonale Streifen 135°", "Punkte"}
 
 // Style ist eine Darstellung. Die eigentlichen Farben für helles und dunkles
 // Design stehen im Stylesheet.

@@ -15,7 +15,7 @@ type navItem struct {
 	Title, URL string
 	Current    bool
 	Count      int    // ungelesen oder offen
-	Symbol     string // Zeichnung aus symbols
+	Symbol     string // Zeichen aus icons
 	Line       bool   // nur eine Trennlinie
 	Hint       string // Erklärung in der Übersicht der Einstellungen
 }
@@ -23,6 +23,7 @@ type navItem struct {
 // navFolder ist einer der drei Bereiche der Einstellungen.
 type navFolder struct {
 	Title string
+	Icon  string
 	Open  bool
 	Items []navItem
 }
@@ -35,36 +36,24 @@ func (f navFolder) Count() (n int) {
 	return n
 }
 
-// symbols sind die Zeichen für eigene Menüeinträge.
-var symbols = []struct{ Key, Label, Path string }{
-	{"seite", "Seite", "M5 3h7l3 3v11H5zM12 3v3h3"},
-	{"ordner", "Ordner", "M3 5h5l2 2h7v9H3z"},
-	{"buch", "Buch", "M4 4h5q1 0 1 1v11q0-1-1-1H4zM16 4h-5q-1 0-1 1v11q0-1 1-1h5z"},
-	{"haus", "Haus", "M3 10l7-6 7 6M5 8.5V16h10V8.5"},
-	{"person", "Person", "M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"},
-	{"gruppe", "Gruppe", "M7.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M2.5 15.5c.5-2.6 2.4-4 5-4s4.5 1.4 5 4M13 9.5a2.2 2.2 0 1 0-.8-4.3M14 11.7c1.9.3 3.1 1.6 3.5 3.8"},
-	{"ort", "Ort", "M10 17s5-5 5-9a5 5 0 0 0-10 0c0 4 5 9 5 9M10 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3"},
-	{"kalender", "Kalender", "M4 5h12v11H4zM4 8.5h12M7 3v3M13 3v3"},
-	{"stern", "Stern", "M10 3l2.2 4.6 5 .7-3.6 3.5.9 5L10 14.4 5.5 16.8l.9-5L2.8 8.3l5-.7z"},
-	{"info", "Hinweis", "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14M10 9v4.5M10 6.5v.1"},
-	{"brief", "Brief", "M3 5h14v10H3zM3 6l7 5 7-5"},
-	{"link", "Link", "M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.6-2.6a3.2 3.2 0 0 0-4.6-4.6L10 5.4M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.6 2.6a3.2 3.2 0 0 0 4.6 4.6l1.1-1.1"},
-	{"palette", "Farben", "M10 3a7 7 0 1 0 0 14c1.6 0 2-1 1.5-2-.6-1.3.3-2.3 1.6-2.3H15c1.3 0 2-1 2-2.3C17 6 14 3 10 3M6.5 10h.01M8 6.8h.01M12 6.5h.01"},
-	{"netz", "Netz", "M3 4h4v4H3zM13 4h4v4h-4zM9 13h4v4H9zM7 6h6M6 8l4 5"},
-	{"uhr", "Uhr", "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14M10 6v4l2.5 2"},
-	{"plus", "Plus", "M10 4v12M4 10h12"},
+// symbols sind die Zeichen für eigene Menüeinträge, siehe icons.
+var symbols = []struct{ Key, Label, Icon string }{
+	{"seite", "Seite", "file-alt"}, {"ordner", "Ordner", "folder-open"}, {"buch", "Buch", "book-open"},
+	{"haus", "Haus", "home"}, {"person", "Person", "user"}, {"gruppe", "Gruppe", "users"},
+	{"ort", "Ort", "map-marker-alt"}, {"kalender", "Kalender", "calendar-alt"}, {"stern", "Stern", "star"},
+	{"info", "Hinweis", "info-circle"}, {"brief", "Brief", "envelope"}, {"link", "Link", "link"},
+	{"palette", "Farben", "palette"}, {"netz", "Netz", "project-diagram"}, {"uhr", "Uhr", "history"}, {"plus", "Plus", "plus"},
 }
 
 // kindSymbol ist das Zeichen der i-ten Seitenart im Menü.
 func kindSymbol(i int) string {
-	keys := []string{"gruppe", "buch", "ordner", "seite"}
-	return symbolPath(keys[min(i, len(keys)-1)])
+	return []string{"users", "book-open", "folder-open", "file-alt"}[min(i, 3)]
 }
 
-func symbolPath(key string) string {
+func symbolIcon(key string) string {
 	for _, s := range symbols {
 		if s.Key == key {
-			return s.Path
+			return s.Icon
 		}
 	}
 	return ""
@@ -88,6 +77,9 @@ func (s *Server) startView() string {
 // navigate füllt alles, womit man sich im Wiki bewegt.
 func (s *Server) navigate(r *http.Request, v *view) {
 	cfg, here := v.Config, r.URL.EscapedPath()
+	if here == "/-/tickets" && r.URL.Query().Has("archiv") {
+		here += "?archiv"
+	}
 	add := func(list *[]navItem, title, target string) {
 		*list = append(*list, navItem{Title: title, URL: target, Current: target == here})
 	}
@@ -97,47 +89,62 @@ func (s *Server) navigate(r *http.Request, v *view) {
 	if r.Method == http.MethodGet && !strings.HasPrefix(here, "/-/anmelden") && !strings.HasPrefix(here, "/-/passwort") && !strings.HasPrefix(here, "/-/bestaetigen") {
 		v.Login = here
 	}
+	v.OnPage = !strings.HasPrefix(here, "/-/")
 	if v.Who.ID != 0 {
-		count := func(title, target string, n int) {
+		count := func(symbol, title, target string, n int) {
 			add(&v.MyNav, title, target)
-			v.MyNav[len(v.MyNav)-1].Count = n
+			last := &v.MyNav[len(v.MyNav)-1]
+			last.Count, last.Symbol = n, symbol
 		}
-		count("Mein Konto", "/-/konto", 0)
+		count("address-card", "Account-Einstellungen", "/-/konto", 0)
+		count("sliders-h", "Wiki-Einstellungen", "/-/wiki-einstellungen", 0)
 		if v.Who.CanComment {
-			count("Meine Kommentare", "/-/meine-kommentare", v.Who.Replies)
-			count("Mein Änderungsverlauf", "/-/meine-aenderungen", v.Who.OnPages)
-		}
-		if v.Who.CanWrite {
-			count("Meine Entwürfe", "/-/entwuerfe", 0)
-		}
-		if v.Who.CanRead {
-			count("Obsidian", "/-/obsidian", 0)
+			count("comments", "Meine Kommentare", "/-/meine-kommentare", v.Who.Replies)
+			count("history", "Mein Änderungsverlauf", "/-/meine-aenderungen", v.Who.OnPages)
 		}
 		if !v.Who.Admin {
-			count("Support-Tickets", "/-/tickets", v.Who.Tickets)
+			count("ticket-alt", "Support-Tickets", "/-/tickets", v.Who.Tickets)
+		}
+		if v.Who.CanWrite {
+			count("pencil-alt", "Meine Entwürfe", "/-/entwuerfe", 0)
+		}
+		if v.Who.CanRead {
+			count("sync-alt", "Obsidian", "/-/obsidian", 0)
+		}
+		if !cfg.HideHelp {
+			count("question-circle", "Hilfe", "/-/hilfe", 0)
 		}
 		v.Folders = s.settingFolders(v, here)
 	}
 	quick := func(key, symbol, title, target string) {
+		list := &v.Nav
 		if cfg.Hidden(key) {
-			add(&v.Extra, title, target)
-		} else {
-			add(&v.Nav, title, target)
-			v.Nav[len(v.Nav)-1].Symbol = symbol
+			list = &v.Extra
 		}
+		add(list, title, target)
+		(*list)[len(*list)-1].Symbol = symbol
 	}
-	quick("start", symbolPath("haus"), "Startseite", "/")
+	quick("start", "home", "Startseite", "/")
 	if !v.Who.CanRead {
 		return
 	}
-	for i, k := range cfg.Kinds {
+	// Die Hauptart steht vorn, die übrigen folgen nach dem Alphabet.
+	order := make([]int, len(cfg.Kinds))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order[1:], func(a, b int) int {
+		return strings.Compare(pages.SortKey(cfg.Kinds[a].Plural, false), pages.SortKey(cfg.Kinds[b].Plural, false))
+	})
+	for _, i := range order {
+		k := cfg.Kinds[i]
 		quick("verzeichnis", kindSymbol(i), k.Plural, "/-/alle/"+strconv.Itoa(i+1))
 	}
-	quick("legende", symbolPath("palette"), "Globale Legende", "/-/legende")
-	quick("netz", symbolPath("netz"), "Globales Netz", "/-/netz")
-	quick("aenderungen", symbolPath("uhr"), "Letzte Änderungen", "/-/aenderungen")
+	quick("legende", "palette", "Globale Legende", "/-/legende")
+	quick("netz", "project-diagram", "Globales Netz", "/-/netz")
+	quick("aenderungen", "history", "Änderungsverlauf", "/-/aenderungen")
 	if v.Who.CanWrite {
-		quick("neu", symbolPath("plus"), "Seite erstellen", "/-/neu")
+		quick("neu", "far-file", "Seite erstellen", "/-/neu")
 	}
 	for _, m := range cfg.Menu {
 		if m.Line {
@@ -149,32 +156,34 @@ func (s *Server) navigate(r *http.Request, v *view) {
 			target = s.pageURL(pages.Clean(target))
 		}
 		add(&v.Menu, m.Title, target)
-		v.Menu[len(v.Menu)-1].Symbol = symbolPath(m.Symbol)
+		v.Menu[len(v.Menu)-1].Symbol = symbolIcon(m.Symbol)
 	}
 	v.Tree = s.tree("")
 }
 
+// settingFolders ersetzt auf den Seiten der Einstellungen das Hauptmenü.
 func (s *Server) settingFolders(v *view, here string) []navFolder {
-	out := []navFolder{{Title: "Persönlicher Bereich", Items: v.MyNav}}
+	out := []navFolder{{Title: "Persönlicher Bereich", Icon: "user", Items: v.MyNav}}
 	if v.Who.Admin {
-		out = append(out, navFolder{Title: "Admin-Bereich", Items: []navItem{
-			{Title: "Benutzer", URL: "/-/benutzer", Hint: "Konten und Gruppen"},
-			{Title: "Rechteanfragen", URL: "/-/anfragen", Count: v.Who.Requests, Hint: "Bearbeitungsrechte erteilen oder ablehnen"},
-			{Title: "Kommentare", URL: "/-/kommentare", Hint: "Neueste Kommentare und solche ohne Seite"},
-			{Title: "Support-Tickets", URL: "/-/tickets", Count: v.Who.Tickets, Hint: "Vertrauliche Gespräche mit Benutzern"},
-			{Title: "Eigenschaften", URL: "/-/eigenschaften", Hint: "Kategorien, Filter im Verzeichnis und Farben im Netz"},
-			{Title: "Seitenleiste", URL: "/-/einstellungen/seitenleiste", Hint: "Schnellzugriffe, eigenes Menü und Seitenbaum"},
-			{Title: "Inhalte und Bearbeitung", URL: "/-/einstellungen/bearbeitung", Hint: "Änderungsnachricht, Seitennamen und Links"},
-			{Title: "Wartung", URL: "/-/wartung", Hint: "Leere Seiten, fehlerhafte Links, fehlende Seiten"},
-			{Title: "Außerhalb geändert", URL: "/-/abweichungen", Count: v.Who.Deviations, Hint: "Dateien, die nicht im Wiki geändert wurden"},
-			{Title: "Herunterladen", URL: "/-/herunterladen", Hint: "Alle Seiten als Textdateien"},
-			{Title: "Statistik", URL: "/-/statistik", Hint: "Aufrufe, Besucher und Ladezeiten"},
-		}}, navFolder{Title: "Server-Bereich", Items: []navItem{
-			{Title: "Anwendung", URL: "/-/einstellungen/anwendung", Hint: "Name, Logo, Startseite und Suchmaschinen"},
-			{Title: "Berechtigungen", URL: "/-/berechtigungen", Hint: "Wer darf lesen, schreiben, hochladen und sich registrieren"},
-			{Title: "E-Mail", URL: "/-/mail", Hint: "Postausgang und Testmail"},
-			{Title: "Sicherungen", URL: "/-/sicherungen", Hint: "Nächtliche Sicherung und Zurückspielen"},
-			{Title: "Sicherheitsprüfung", URL: "/-/sicherheit", Hint: "Einstellungen auf Schwachstellen prüfen"},
+		out = append(out, navFolder{Title: "Admin-Bereich", Icon: "user-shield", Items: []navItem{
+			{Title: "Benutzerverwaltung", URL: "/-/benutzer", Symbol: "users", Hint: "Konten und Gruppen"},
+			{Title: "Rechteanfragen", URL: "/-/anfragen", Symbol: "user-check", Count: v.Who.Requests, Hint: "Bearbeitungsrechte erteilen oder ablehnen"},
+			{Title: "Berechtigungen und Registrierung", URL: "/-/berechtigungen", Symbol: "users-cog", Hint: "Wer darf lesen, schreiben, hochladen und sich registrieren"},
+			{Title: "Seitenleisten-Einstellungen", URL: "/-/einstellungen/seitenleiste", Symbol: "columns", Hint: "Schnellzugriffe, eigenes Menü und Seitenbaum"},
+			{Title: "Eigenschaften und Kartenmodi", URL: "/-/eigenschaften", Symbol: "tags", Hint: "Kategorien, Filter im Verzeichnis und Farben im Netz"},
+			{Title: "Inhalte und Bearbeitung", URL: "/-/einstellungen/bearbeitung", Symbol: "drafting-compass", Hint: "Änderungsnachricht, Seitennamen und Links"},
+			{Title: "Wiki herunterladen", URL: "/-/herunterladen", Symbol: "download", Hint: "Alle Seiten als Textdateien"},
+			{Title: "Offene Tickets", URL: "/-/tickets", Symbol: "ticket-alt", Count: v.Who.Tickets, Hint: "Vertrauliche Gespräche mit Benutzern"},
+			{Title: "Ticket-Archiv", URL: "/-/tickets?archiv", Symbol: "archive", Hint: "Erledigte Gespräche"},
+			{Title: "Kommentarverwaltung", URL: "/-/kommentare", Symbol: "comments", Hint: "Neueste Kommentare und solche ohne Seite"},
+			{Title: "Außerhalb geändert", URL: "/-/abweichungen", Symbol: "exclamation-triangle", Count: v.Who.Deviations, Hint: "Dateien, die nicht im Wiki geändert wurden"},
+			{Title: "Statistik", URL: "/-/statistik", Symbol: "chart-bar", Hint: "Aufrufe, Besucher und Ladezeiten"},
+		}}, navFolder{Title: "Server-Bereich", Icon: "server", Items: []navItem{
+			{Title: "Anwendungseinstellungen", URL: "/-/einstellungen/anwendung", Symbol: "cogs", Hint: "Name, Logo, Startseite und Suchmaschinen"},
+			{Title: "Wartung", URL: "/-/wartung", Symbol: "broom", Hint: "Leere Seiten, fehlerhafte Links, fehlende Seiten"},
+			{Title: "E-Mail-Einstellungen", URL: "/-/mail", Symbol: "envelope", Hint: "Postausgang und Testmail"},
+			{Title: "Sicherungen", URL: "/-/sicherungen", Symbol: "database", Hint: "Nächtliche Sicherung und Zurückspielen"},
+			{Title: "Sicherheitsprüfung", URL: "/-/sicherheit", Symbol: "shield-alt", Hint: "Einstellungen auf Schwachstellen prüfen"},
 		}})
 	}
 	for i := range out {
@@ -182,8 +191,12 @@ func (s *Server) settingFolders(v *view, here string) []navFolder {
 		for j := range f.Items {
 			it := &f.Items[j]
 			it.Current = it.URL == here
-			f.Open = f.Open || it.Current || strings.HasPrefix(here, it.URL+"/")
+			f.Open = f.Open || it.Current || it.URL != "/-/kommentare" && strings.HasPrefix(here, it.URL+"/")
 		}
+		v.InSettings = v.InSettings || f.Open
+	}
+	if here == "/-/einstellungen" {
+		v.InSettings, out[0].Open = true, true
 	}
 	return out
 }

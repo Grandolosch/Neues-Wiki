@@ -8,39 +8,58 @@ export function enhanceMenuEditor(list: HTMLElement) {
   buttons.hidden = false
   const changed = () => list.dispatchEvent(new Event('input', { bubbles: true }))
 
-  const add = (line: boolean) => {
-    const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
-    if (line) {
-      row.classList.add('linie')
-      row.querySelector<HTMLInputElement>('input[name="linie"]')!.value = 'ja'
-    }
-    list.append(row)
+  const input = buttons.querySelector('input')!
+  const put = (row: HTMLElement, before: Node | null = null) => {
+    list.insertBefore(row, before)
     const page = row.querySelector<HTMLInputElement>('input[data-seite]')
     if (page) suggestPage(page)
-    if (!line) row.querySelector<HTMLInputElement>('input[name="titel"]')?.focus()
     changed()
   }
-  buttons.addEventListener('click', (e) => {
-    const kind = (e.target as HTMLElement).dataset.neu
-    if (kind) add(kind === 'linie')
+  const add = (target: string) => {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
+    row.querySelector<HTMLInputElement>('input[name="ziel"]')!.value = target
+    put(row)
+    return row
+  }
+  const take = () => {
+    const row = add(input.value.trim())
+    if (!input.value) row.querySelector<HTMLInputElement>('input[name="ziel"]')!.focus()
+    input.value = ''
+  }
+  buttons.querySelector('button')!.addEventListener('click', take)
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.defaultPrevented) return
+    e.preventDefault()
+    take()
   })
+  if (!list.children.length) add('')
 
   list.addEventListener('click', (e) => {
-    const button = (e.target as HTMLElement).closest<HTMLElement>('[data-tun]')
+    const button = (e.target as Element).closest<HTMLElement>('[data-tun]')
     const row = button?.closest('li')
     if (!button || !row) return
-    const next = row.nextElementSibling
-    if (button.dataset.tun === 'weg') {
-      const neighbour = (next ?? row.previousElementSibling)?.querySelector<HTMLElement>('[data-tun="weg"]')
-      row.remove()
-      ;(neighbour ?? buttons.querySelector('button'))?.focus()
-    } else if (button.dataset.tun === 'hoch') {
-      row.previousElementSibling?.before(row)
-      button.focus()
-    } else {
-      next?.after(row)
-      button.focus()
+    if (button.dataset.tun === 'doppelt') {
+      const copy = template.content.firstElementChild!.cloneNode(true) as HTMLElement
+      const from = row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]')
+      copy.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]').forEach((field, i) => (field.value = from[i]!.value))
+      put(copy, row.nextSibling)
+      return
     }
+    const neighbour = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>('[data-tun="weg"]')
+    row.remove()
+    ;(neighbour ?? input).focus()
+    changed()
+  })
+
+  // Am Griff verschieben auch die Pfeiltasten.
+  list.addEventListener('keydown', (e) => {
+    const grip = (e.target as Element).closest<HTMLElement>('.griff')
+    const row = grip?.closest('li')
+    if (!grip || !row || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+    e.preventDefault()
+    if (e.key === 'ArrowUp') row.previousElementSibling?.before(row)
+    else row.nextElementSibling?.after(row)
+    grip.focus()
     changed()
   })
 

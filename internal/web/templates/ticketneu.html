@@ -1,11 +1,8 @@
 {{template "oben" .}}
-<article>
-<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/tickets">Alle Tickets</a></p></header>
-<form method="post" action="/-/tickets/neu" class="formular" data-warnen>{{if .Data.Other}}<input type="hidden" name="konto" value="{{.Data.Owner.ID}}">{{end}}
-<p class="hilfe">{{if .Data.Other}}{{.Data.Owner.Name}} und alle Admins können dieses Gespräch lesen. Eine E-Mail geht dabei nicht hinaus.{{else}}Nur du und die Admins können das lesen. Die Antwort erscheint hier und als Zahl oben am Kontosymbol.{{end}}</p>
-<label class="feld">Betreff<input type="text" name="betreff" value="{{.Data.Subject}}" required maxlength="{{.Data.MaxSubject}}" autocomplete="off"></label>
-<label class="feld">Nachricht<textarea class="mehrzeilig" name="text" rows="8" required maxlength="{{.Data.Max}}">{{.Data.Text}}</textarea></label>
-<p class="knoepfe"><button class="knopf">Senden</button><a href="/-/tickets">Abbrechen</a></p>
-</form>
+<article class="weit verwaltung">
+<section class="kasten"><h1>{{if .Data.Other}}{{.Title}}{{else}}Neues Ticket erstellen{{end}}</h1>
+<p>{{if .Data.Other}}{{.Data.Owner.Name}} und alle Admins können dieses Gespräch lesen. Eine E-Mail geht dabei nicht hinaus.{{else}}Beschreibe dein Anliegen möglichst genau. Das Ticket ist ausschließlich für dich und die Administration sichtbar.{{end}}</p>
+<form method="post" action="/-/tickets/neu" data-warnen>{{if .Data.Other}}<input type="hidden" name="konto" value="{{.Data.Owner.ID}}">{{end}}
+{{template "ticketfelder" .Data}}</form></section>
 </article>
 {{template "unten" .}}

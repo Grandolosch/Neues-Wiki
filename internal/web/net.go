@@ -49,6 +49,12 @@ func (s *Server) netKinds() []netKind {
 	return out
 }
 
+// mainKind ist die Seitenart ohne eigenen Ordner.
+func (s *Server) mainKind() netKind {
+	kinds := s.netKinds()
+	return kinds[max(0, slices.IndexFunc(kinds, func(k netKind) bool { return k.Main }))]
+}
+
 type netNode struct {
 	Title   string              `json:"title"`
 	URL     string              `json:"url"`
@@ -166,13 +172,14 @@ func (s *Server) net(w http.ResponseWriter, r *http.Request) {
 	n := part.Nodes[0]
 	v := s.newView(r, "Netz: "+n.Title)
 	v.NoIndex = true
-	v.Data = map[string]any{"Path": n.Path, "Title": n.Title, "URL": s.pageURL(n.Path), "Linked": "/-/verlinkt" + pages.URL(n.Path)}
+	v.Data = map[string]any{"Path": n.Path, "Title": n.Title, "URL": s.pageURL(n.Path), "Linked": "/-/verlinkt" + pages.URL(n.Path), "Kind": s.mainKind()}
 	s.render(w, r, http.StatusOK, "netz.html", v)
 }
 
 // netMap ist das globale Netz.
 func (s *Server) netMap(w http.ResponseWriter, r *http.Request) {
 	v := s.newView(r, "Globales Netz")
+	v.Data = s.mainKind()
 	s.render(w, r, http.StatusOK, "karte.html", v)
 }
 

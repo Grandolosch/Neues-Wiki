@@ -1,3 +1,5 @@
+import { icon } from './icons'
+
 export interface Source<T> {
   load: (query: string, signal: AbortSignal) => Promise<T[]>
   /** Text der Zeile und ein kleiner Zusatz dahinter. */
@@ -61,14 +63,15 @@ export function offerSuggestions<T>(input: HTMLInputElement, source: Source<T>):
         row.id = `${id}-${i}`
         row.setAttribute('role', 'option')
         row.setAttribute('aria-selected', 'false')
-        row.append(text)
+        row.append(icon('far-file-alt'), text)
         if (note) {
           const small = document.createElement('small')
           small.textContent = note
           row.append(' ', small)
         }
         row.addEventListener('mousedown', (e) => e.preventDefault()) // das Feld behält den Fokus
-        row.addEventListener('click', (e) => pick(i, e.ctrlKey || e.metaKey))
+        row.addEventListener('mouseenter', () => mark(i))
+        row.addEventListener('click', (e) => pick(i, e.ctrlKey || e.metaKey || e.shiftKey))
         return row
       }),
     )

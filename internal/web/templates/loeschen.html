@@ -1,15 +1,14 @@
 {{template "oben" .}}
-<article>
-<header class="titel"><h1>{{.Title}}</h1></header>
+<article class="kasten"><h1>{{.Title}}</h1>
 <form method="post" class="formular">
 <input type="hidden" name="id" value="{{.Data.ID}}">
-<p>Die Seite verschwindet aus dem Wiki. Ihre Versionen bleiben erhalten, das Löschen lässt sich zurücknehmen.</p>
-{{with .Data.Children}}<label><input type="checkbox" name="unterseiten" value="ja" checked> Auch {{len .}} {{if eq (len .) 1}}Seite{{else}}Seiten{{end}} in Unterordnern löschen</label>
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht<input type="text" name="nachricht" maxlength="500" placeholder="Optionale Nachricht eingeben"></label>{{end}}
+{{with .Data.Children}}<p class="haken"><label><input type="checkbox" name="unterseiten" value="ja" checked> Auch {{len .}} {{if eq (len .) 1}}Seite{{else}}Seiten{{end}} in Unterordnern löschen</label></p>
 <ul>{{range $i, $f := .}}{{if lt $i 20}}<li><a href="{{seite $f.Path}}">{{$f.Path}}</a></li>{{end}}{{end}}</ul>{{if gt (len .) 20}}<p>und weitere</p>{{end}}{{end}}
-{{with .Data}}{{if or .Files .More}}<p><label><input type="checkbox" name="anhaenge" value="ja" checked> Auch die Anhänge löschen</label></p>
-<p class="hilfe">Angehängt {{if eq .Files 1}}ist eine Datei{{else}}sind {{.Files}} Dateien{{end}}{{if .More}}, dazu {{.More}} an Seiten in Unterordnern{{end}}. Ohne Häkchen bleiben sie erhalten und gehören zur Seite, sobald sie wieder angelegt wird.</p>{{end}}{{end}}
-{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
-<p class="knoepfe"><button class="knopf gefahr">Löschen</button><a href="{{seite .Path}}">Abbrechen</a></p>
+{{with .Data}}{{if or .Files .More}}<div class="haken"><label><input type="checkbox" name="anhaenge" value="ja" checked> Alle angehängten Dateien ebenfalls entfernen</label>
+<p class="hilfe">Angehängt {{if eq .Files 1}}ist eine Datei{{else}}sind {{.Files}} Dateien{{end}}{{if .More}}, dazu {{.More}} an Seiten in Unterordnern{{end}}. Ohne Häkchen bleiben sie erhalten und gehören zur Seite, sobald sie wieder angelegt wird.</p></div>{{end}}{{end}}
+<p class="knoepfe"><button class="knopf gefahr">Löschen</button><a class="knopf zweit" href="{{seite .Path}}">Abbrechen</a></p>
+<p class="hilfe"><em>Hinweis: Die Versionen bleiben erhalten, das Löschen lässt sich im Änderungsverlauf zurücknehmen.</em></p>
 </form>
 </article>
 {{template "unten" .}}

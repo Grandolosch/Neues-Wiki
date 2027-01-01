@@ -1,0 +1,27 @@
+{{template "oben" .}}
+<article class="weit verwaltung">
+<header class="titel"><h1>{{.Title}}</h1></header>
+<form method="post" data-warnen>
+{{with .Data.Filters}}<section class="kasten"><h2>Seitenindex-Filter</h2>
+<p>Lege fest, welche Kategorien dir im aufklappbaren Filter des Verzeichnisses angeboten werden.</p>
+<p class="haken">{{range .}}<input type="hidden" name="bekannt" value="{{.Name}}"><label><input type="checkbox" name="filter" value="{{.Name}}"{{if .On}} checked{{end}}> {{.Name}}</label>
+{{end}}</p>
+<p><button class="knopf" name="tun" value="anzeige">Auswahl speichern</button></p></section>{{end}}
+<section class="kasten"><h2>Noch nicht angelegte Seiten im A–Z-Register</h2>
+<p>Schalte die zusätzliche Anzeigeoption für deine Übersicht frei.</p>
+<div class="haken"><label><input type="checkbox" name="fehlende" value="ja"{{if .Data.Display.Missing}} checked{{end}}> Anzeigeoption für noch nicht angelegte Seiten freischalten</label>
+<p class="hilfe">Danach kannst du im Register fehlende Seiten als rote Links einblenden. Bei aktiven Eigenschaftsfiltern bleiben sie ausgeblendet.</p></div>
+<p><button class="knopf" name="tun" value="anzeige">Einstellung speichern</button></p></section>
+<section class="kasten"><h2>Verlinkungen in der Seitenleiste</h2>
+<p>Lege fest, ob ein- und ausgehende Seiten getrennt oder in einer gemeinsamen alphabetischen Liste angezeigt werden.</p>
+<div class="haken"><label><input type="checkbox" name="zusammen" value="ja"{{if .Data.Display.Merge}} checked{{end}}> Ein- und ausgehende Seiten zusammenfassen</label>
+<p class="hilfe">Die Zeichen →, ← und ↔ zeigen die jeweilige Linkrichtung.</p></div>
+<p><button class="knopf" name="tun" value="anzeige">Einstellung speichern</button></p></section>
+{{if .Who.Admin}}<section class="kasten"><h2>Experimentelle Graph-Layouts</h2>
+<p>Administrator-Einstellung. Sie gilt nur für dich und steuert, ob im Netz einer Seite weitere Anordnungen angeboten werden.</p>
+<div class="haken"><label><input type="checkbox" name="modelle" value="ja"{{if .Data.Display.Models}} checked{{end}}> Alternative Layoutmodelle anbieten</label>
+<p class="hilfe">Ausgeschaltet erscheint im Netz nur die klassische Anordnung.</p></div>
+<p><button class="knopf" name="tun" value="anzeige">Einstellung speichern</button></p></section>{{end}}
+</form>
+</article>
+{{template "unten" .}}

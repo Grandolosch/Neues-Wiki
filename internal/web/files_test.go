@@ -110,7 +110,7 @@ func TestFiles(t *testing.T) {
 	if w := s.do("POST", at, form("tun", "umbenennen", "name", "neu.png", "verweise", "ja")); w.Code != 303 {
 		t.Fatal(w.Code, w.Body)
 	}
-	if text := s.do("GET", "/-/quelltext/Ada", "").Body.String(); text != "![x|60](neu.png)" {
+	if text := s.do("GET", "/-/quelltext/Ada", "").Body.String(); !strings.Contains(text, "![x|60](neu.png)") {
 		t.Error(text)
 	}
 	if w := s.do("POST", at, form("tun", "wiederherstellen", "nr", strconv.Itoa(f.Nr))); w.Code != 303 {

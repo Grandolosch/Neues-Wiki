@@ -76,14 +76,25 @@ func (s *Server) maintenance(w http.ResponseWriter, r *http.Request) {
 	})
 	broken := s.brokenLinks(c)
 
+	drafts, err := s.draftRows(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	show := r.URL.Query().Get("analyse")
+	if r.Method == http.MethodPost {
+		show = "leer"
+	}
 	v := s.newView(r, "Wartung")
 	page := pageNumber(r)
 	v.paginateBy(len(broken), page, brokenPerPage)
 	from := min((page-1)*brokenPerPage, len(broken))
+	v.keepQuery(r)
 	v.NoIndex, v.Problem = true, trouble
 	v.Data = map[string]any{
+		"Drafts": drafts, "Show": show,
 		"Empty": empty[:min(len(empty), emptyPagesShow)], "EmptyAll": len(empty),
-		"Wanted": wanted[:min(len(wanted), mostWanted)], "WantedAll": len(wanted), "Page": page,
+		"Wanted": wanted[:min(len(wanted), mostWanted)], "WantedAll": len(wanted),
 		"Broken": broken[from:min(len(broken), from+brokenPerPage)],
 	}
 	s.render(w, r, status, "wartung.html", v)

@@ -1,13 +1,21 @@
 {{template "oben" .}}
 <article>{{$d := .Data}}
-<header class="titel"><h1>Suche</h1></header>
+<section class="kasten buendig"><h1 class="kastentitel">Suche</h1>
 <form class="suchformular" action="/-/suche" role="search" aria-label="Volltextsuche">
-<div class="zeile-eins"><input type="search" name="q" value="{{$d.Query.Text}}" maxlength="500" aria-label="Suchbegriff" autocomplete="off"{{if not $d.Asked}} autofocus{{end}}><button class="knopf">Suchen</button></div>
-<p class="haken quer"><label><input type="checkbox" name="gross" value="1"{{if $d.Query.Case}} checked{{end}}> Groß- und Kleinschreibung beachten</label>
-<label><input type="checkbox" name="muster" value="1"{{if $d.Query.Pattern}} checked{{end}}> Suchmuster</label></p>
-<details class="hilfe"{{if and $d.Query.Pattern (not $d.Asked)}} open{{end}}><summary>So kannst du suchen</summary>
+<p><input type="search" name="q" value="{{$d.Query.Text}}" maxlength="500" placeholder="Suchen" aria-label="Suchbegriff" autocomplete="off"{{if not $d.Asked}} autofocus{{end}}></p>
+<p class="haken"><label><input type="checkbox" name="gross" value="1"{{if $d.Query.Case}} checked{{end}}> Groß-/Kleinschreibung beachten</label>
+<label><input type="checkbox" name="muster" value="1"{{if $d.Query.Pattern}} checked{{end}}> <span>Regulärer Ausdruck <a href="#w-suchhilfe" title="So kannst du suchen">{{icon "info-circle"}}</a></span></label></p>
+<p><button class="knopf">Suchen</button></p>
+</form></section>
+{{if $d.Names}}<h2 class="trefferzahl">Seiten mit diesem Namen</h2><ul class="liste">{{range $d.Names}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
+{{if $d.Asked}}{{if $d.Partial}}<p class="meldung problem">Die Suche dauerte zu lange und wurde nach 2 Sekunden beendet. Das Ergebnis ist unvollständig.</p>{{end}}
+{{if .Total}}<h2 class="trefferzahl">{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}} mit Treffern:</h2>
+<ol class="treffer">{{range $d.Matches}}<li><h3><a href="{{seite .Page.Path}}">{{.Page.Title}}</a> <small>({{.Count}} Treffer)</small></h3>
+{{range .Excerpts}}<p title="Zeile {{.Line}}">{{if not .Start}}[..] {{end}}{{range .Parts}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{if not .End}} [..]{{end}}</p>{{end}}</li>
+{{end}}</ol>{{template "blaettern" .}}{{else}}<h2 class="trefferzahl">Keine Treffer gefunden</h2>{{end}}{{end}}
+<details class="hilfe suchhilfe" id="w-suchhilfe"{{if and $d.Query.Pattern (not $d.Asked)}} open{{end}}><summary>So kannst du suchen</summary>
 <p>Mehrere Wörter müssen alle auf der Seite vorkommen. Wörter in Anführungszeichen gelten als feste Folge, zum Beispiel <code>"Tycho Brahe" Prag</code>.</p>
-<p>Mit „Suchmuster“ beschreibst du, wie ein Treffer aussehen soll (regulärer Ausdruck):</p>
+<p>Mit „Regulärer Ausdruck“ beschreibst du, wie ein Treffer aussehen soll:</p>
 <table><tbody>
 <tr><td><code>.</code></td><td>ein beliebiges Zeichen</td></tr>
 <tr><td><code>\d</code> <code>\w</code> <code>\s</code></td><td>eine Ziffer, ein Buchstabe von a bis z oder eine Ziffer, ein Leerzeichen</td></tr>
@@ -19,13 +27,5 @@
 <tr><td><code>^</code> <code>$</code></td><td>Anfang und Ende einer Zeile</td></tr>
 <tr><td><code>\.</code></td><td>der Punkt selbst, genauso bei allen anderen Sonderzeichen</td></tr>
 </tbody></table></details>
-</form>
-{{if $d.Names}}<section class="abschnitt"><h2>Seiten mit diesem Namen</h2><ul class="liste">{{range $d.Names}}<li><a href="{{.URL}}">{{.Title}}</a> <small>{{.Kind}}</small></li>{{end}}</ul></section>{{end}}
-{{if $d.Asked}}<section class="abschnitt"><h2>Im Text</h2>
-{{if $d.Partial}}<p class="meldung problem">Die Suche dauerte zu lange und wurde nach 2 Sekunden beendet. Das Ergebnis ist unvollständig.</p>{{end}}
-{{if .Total}}<p class="zahl">{{$d.Places}} Treffer auf {{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</p>
-<ol class="treffer">{{range $d.Matches}}<li><h3><a href="{{seite .Page.Path}}">{{.Page.Title}}</a> <small>{{.Kind}}, {{.Count}} Treffer</small></h3>
-{{range .Excerpts}}<p><span class="zeile">Zeile {{.Line}}</span> {{if not .Start}}…{{end}}{{range .Parts}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{if not .End}}…{{end}}</p>{{end}}</li>
-{{end}}</ol>{{template "blaettern" .}}{{else}}<p>Nichts gefunden.</p>{{end}}</section>{{end}}
 </article>
 {{template "unten" .}}

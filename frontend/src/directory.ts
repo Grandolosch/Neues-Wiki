@@ -28,7 +28,7 @@ export function enhanceDirectory(form: HTMLFormElement) {
       if (mine.signal.aborted) return
       if (!page.getElementById('v-ergebnis')) throw new Error('unerwartete Antwort')
       swap(page)
-      for (const name of [...q.keys()]) if (name.startsWith('s.')) q.delete(name)
+      for (const name of [...q.keys()]) if (name.startsWith('s.') || name === 'reiter') q.delete(name)
       history.replaceState(history.state, '', '?' + q)
     } catch {
       if (!mine.signal.aborted) form.submit() // dann eben mit neuer Seite
@@ -38,14 +38,16 @@ export function enhanceDirectory(form: HTMLFormElement) {
   function swap(page: Document) {
     const focused = document.activeElement
     const back = focused instanceof HTMLInputElement && focused.closest('.werte') ? ([focused.name, focused.value] as const) : null
+    const open = [...document.querySelectorAll<HTMLElement>('details.region[open]')].map((d) => d.dataset.region)
     const scroll = [...document.querySelectorAll('.werte')].map((w) => [w.id, w.scrollTop] as const)
-    for (const selector of ['#v-ergebnis', '#v-anzahl', '#v-buchstaben nav', '.werte', '.filter summary b']) {
+    for (const selector of ['#v-ergebnis', '#v-anzahl', '#v-buchstaben nav', '#v-zurueck', '#v-filterknopf', '.werte', '.leeren', '.filter b']) {
       for (const part of page.querySelectorAll(selector)) {
         const old = part.id ? document.getElementById(part.id) : document.querySelector(selector)
         old?.replaceWith(document.adoptNode(part))
       }
     }
     for (const [id, top] of scroll) document.getElementById(id)!.scrollTop = top
+    for (const d of document.querySelectorAll<HTMLDetailsElement>('details.region')) d.open ||= open.includes(d.dataset.region)
     if (back) {
       const [name, value] = back
       ;[...form.querySelectorAll<HTMLInputElement>('.werte input')].find((i) => i.name === name && i.value === value)?.focus()
@@ -59,7 +61,7 @@ export function enhanceDirectory(form: HTMLFormElement) {
   })
   form.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement
-    if (input.type === 'search') return
+    if (input.type === 'search' || input.name === 'reiter') return
     if (input.name === 'verknuepfung') remember('verknuepfung', input.value === 'oder' ? 'oder' : null)
     void refresh()
   })
@@ -78,10 +80,12 @@ export function enhanceDirectory(form: HTMLFormElement) {
     void refresh()
   })
   form.addEventListener('click', (e) => {
-    const reset = (e.target as Element).closest('.werte a')
+    const target = e.target as Element
+    if (target.matches('.umschalter i')) target.closest('.umschalter')!.querySelector<HTMLInputElement>('input:not(:checked)')?.click()
+    const reset = target.closest('.leeren a')
     if (!reset) return
     e.preventDefault()
-    for (const box of reset.closest('.werte')!.querySelectorAll('input')) box.checked = false
+    for (const box of reset.closest('.feldkasten')!.querySelectorAll<HTMLInputElement>('.werte input')) box.checked = false
     void refresh()
   })
 
@@ -94,17 +98,13 @@ export function enhanceDirectory(form: HTMLFormElement) {
         location.assign(list)
       }
     }
-    // Das Ziel kann beim Austauschen schon verschwunden sein.
-    if (target.isConnected && !target.closest('.filter')) closeFilters()
   })
+  // Den ganzen Filterbereich schließt Escape.
   form.addEventListener('keydown', (e) => {
-    const open = form.querySelector<HTMLDetailsElement>('.filter[open]')
-    if (e.key !== 'Escape' || !open) return
+    const box = document.getElementById('v-auf') as HTMLInputElement | null
+    if (e.key !== 'Escape' || !box?.checked) return
     e.preventDefault()
-    open.open = false
-    open.querySelector('summary')?.focus()
+    box.checked = false
+    box.focus()
   })
-  function closeFilters() {
-    for (const f of form.querySelectorAll<HTMLDetailsElement>('.filter[open]')) f.open = false
-  }
 }

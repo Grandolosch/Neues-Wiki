@@ -1,11 +1,12 @@
 {{template "oben" .}}
-<article class="mittel">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "persoenlich" .}}
-{{range .Data}}<section class="datei"><h2><a href="/-/bearbeiten{{seite .Path}}">{{.Path}}</a></h2>
-<p class="wann">Gesichert am {{zeit .Changed}}</p>
-<details class="volltext"><summary>Text ansehen</summary><pre>{{.Text}}</pre></details>
-<form method="post"><input type="hidden" name="seite" value="{{.PageID}}"><input type="hidden" name="pfad" value="{{.Path}}"><button class="knopf zweit">Entwurf löschen</button></form></section>
-{{else}}<p>Du hast keine Entwürfe. Beim Bearbeiten entsteht nach einigen Sekunden von selbst einer. Nach dem Speichern verschwindet er.</p>{{end}}
+<section class="kasten"><h2>Entwürfe</h2>{{template "entwurfsliste" .Data}}</section>
 </article>
 {{template "unten" .}}
+
+{{define "entwurfsliste"}}<p>Hier findest du deine Entwürfe im Wiki. Du kannst sie öffnen und prüfen oder nicht mehr benötigte Entwürfe löschen.</p>
+{{if .}}<form method="post" action="/-/entwuerfe"><div class="breit-tabelle"><table class="versionen"><thead><tr><th><input type="checkbox" data-alle="entwurf" aria-label="Alle auswählen"></th><th>Seite</th><th>Entwurf gesichert</th><th>Version</th><th>Seite zuletzt geändert</th></tr></thead><tbody>
+{{range .}}<tr><td><input type="checkbox" name="entwurf" value="{{.PageID}}/{{.Path}}" aria-label="{{.Path}}"></td><td>{{.Path}} <a href="/-/bearbeiten{{seite .Path}}" aria-label="{{.Path}} bearbeiten" title="Entwurf öffnen">{{icon "far-edit"}}</a><details class="volltext"><summary>Text ansehen</summary><pre>{{.Text}}</pre></details></td><td class="fest">{{zeit .Changed}}</td><td>{{with .Base}}{{.}}{{else}}Neu{{end}}</td><td class="fest">{{if .Saved.IsZero}}–{{else}}{{zeit .Saved}}{{end}}</td></tr>{{end}}</tbody></table></div>
+<p><button class="knopf gefahr">Ausgewählte Entwürfe löschen</button></p></form>
+{{else}}<p class="meldung gelb">Du hast derzeit keine Entwürfe.</p>{{end}}{{end}}

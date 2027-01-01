@@ -30,7 +30,7 @@ type directoryData struct {
 	Letters  []letterView
 	Filtered bool // nach Buchstaben gefiltert
 	Filters  []filterView
-	Chosen   []chosenView
+	Tab      int // geöffneter Reiter
 	Groups   []entryGroup
 	Shown    int // Einträge auf diesem Blatt
 	Headings bool
@@ -38,6 +38,8 @@ type directoryData struct {
 	Offer    bool // Schalter dafür anbieten
 	Blocked  bool // bei aktivem Eigenschaftsfilter ausgeblendet
 	Reset    string
+
+	Conditions int // gewählte Werte und Regionen
 }
 
 type letterView struct {
@@ -64,6 +66,7 @@ type filterView struct {
 type valueGroup struct {
 	Region valueView
 	Values []valueView
+	Open   bool // ein Wert darin ist gewählt
 }
 
 type valueView struct {
@@ -74,8 +77,6 @@ type valueView struct {
 
 	region string
 }
-
-type chosenView struct{ Label, URL string }
 
 type entryGroup struct {
 	Letter  string
@@ -163,7 +164,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			f.Letters = append(f.Letters, b)
 		}
 	}
-	d.Blocked = len(f.Conditions) > 0
+	d.Blocked, d.Conditions = len(f.Conditions) > 0, len(f.Conditions)
 	d.Missing = d.Offer && q.Get("fehlende") != ""
 	f.Missing = d.Missing
 	list := c.List(f, names)
@@ -172,7 +173,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 	with := func(change func(url.Values)) string {
 		n := url.Values{}
 		for k, v := range q {
-			if k != "blatt" && k != "hinweis" && !strings.HasPrefix(k, "s.") {
+			if k != "blatt" && k != "hinweis" && k != "reiter" && !strings.HasPrefix(k, "s.") {
 				n[k] = slices.Clone(v)
 			}
 		}
@@ -205,14 +206,6 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 		fv := filterView{Nr: i, Name: name, Search: strings.TrimSpace(q.Get("s." + strconv.Itoa(i))), Show: slices.Contains(q["werte"], name)}
 		show[i] = fv.Show
 		key := pages.Key(name)
-		drop := func(param string, match func(value string) bool) string {
-			return with(func(n url.Values) {
-				n[param] = slices.DeleteFunc(n[param], func(e string) bool {
-					c, val, _ := strings.Cut(e, ":")
-					return pages.Key(c) == key && match(val)
-				})
-			})
-		}
 		find := pages.Fold(fv.Search)
 		var values []valueView
 		add := func(label, value, region string) {
@@ -223,10 +216,6 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			}
 			if v.On {
 				fv.Chosen++
-				d.Chosen = append(d.Chosen, chosenView{name + ": " + label, drop("e", func(val string) bool {
-					k, _ := resolve(key, catalog.ValueKey(val))
-					return k == value || value == "" && properties.IsNone(val)
-				})})
 			}
 			found := find == "" || strings.Contains(pages.Fold(label), find) || region != "" && strings.Contains(pages.Fold(region), find)
 			if v.On || found && (v.Count > 0 || find != "") {
@@ -241,6 +230,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			done[k] = true
+			fv.Matches++
 			region := ""
 			if e, ok := leg.Groups[cats[i].LegendGroup()][k]; ok {
 				label, region = e.Name, e.Region
@@ -254,7 +244,6 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			v := valueView{Name: r.Name, Value: name + ":" + r.Name, Count: list.Counts[cond], On: slices.Contains(f.Conditions, cond), Swatch: swatch(legend.Style{Hue: r.Hue})}
 			if v.On {
 				fv.Chosen++
-				d.Chosen = append(d.Chosen, chosenView{name + ": " + r.Name, drop("r", func(val string) bool { return pages.Key(val) == cond.Region })})
 			}
 			return v
 		})
@@ -266,6 +255,11 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		d.Filters = append(d.Filters, fv)
+	}
+	// Offen ist der gewählte Reiter, sonst der erste mit einer Auswahl.
+	d.Tab = max(0, slices.IndexFunc(d.Filters, func(fv filterView) bool { return fv.Chosen > 0 }))
+	if n, err := strconv.Atoi(q.Get("reiter")); err == nil && n >= 0 && n < len(d.Filters) {
+		d.Tab = n
 	}
 	if len(f.Conditions) > 0 || d.Filtered {
 		d.Reset = with(func(n url.Values) { n.Del("e"); n.Del("r"); n.Del("b") })
@@ -338,6 +332,7 @@ func (s *Server) grouped(values []valueView, region func(legend.Region) valueVie
 	for _, v := range values {
 		if i, ok := at[pages.Key(v.region)]; ok && v.region != "" {
 			out[i].Values = append(out[i].Values, v)
+			out[i].Open = out[i].Open || v.On
 		} else {
 			rest.Values = append(rest.Values, v)
 		}
@@ -452,12 +447,12 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 	for i, c := range s.wiki.Categories() {
 		list = append(list, categoryView{c, i, used[pages.Key(c.Name)], len(s.wiki.Catalog().Values(c.Name))})
 	}
-	s.form(w, r, status, "Eigenschaften", trouble, "eigenschaften.html", map[string]any{
+	s.form(w, r, status, "Eigenschaften und Kartenmodi", trouble, "eigenschaften.html", map[string]any{
 		"List": list, "Unknown": s.wiki.UnknownCategories(), "Later": s.wiki.FiltersLater(), "Name": r.PostFormValue("name"),
 	})
 }
 
-// display speichert die persönlichen Anzeigeoptionen aus „Mein Konto“.
+// display speichert die persönlichen Anzeigeoptionen aus den Wiki-Einstellungen.
 func (s *Server) display(r *http.Request) accounts.Display {
 	d := accounts.Display{Missing: r.PostFormValue("fehlende") != "", Merge: r.PostFormValue("zusammen") != "", Models: r.PostFormValue("modelle") != ""}
 	for _, name := range r.PostForm["bekannt"] {

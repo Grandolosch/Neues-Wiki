@@ -2,9 +2,9 @@ Alle Einstellungen stehen unter [Einstellungen](/-/einstellungen), geordnet in e
 
 ## Die ersten Schritte
 
-1. Unter **Anwendung** Name, Beschreibung und Logo eintragen.
-2. Unter **Berechtigungen** festlegen, wer lesen, schreiben und sich registrieren darf.
-3. Unter **E-Mail** den Postausgang eintragen. Erst dann funktionieren „Passwort vergessen“ und Benachrichtigungen.
+1. Unter **Anwendungseinstellungen** Name, Beschreibung und Logo eintragen.
+2. Unter **Berechtigungen und Registrierung** festlegen, wer lesen, schreiben und sich registrieren darf.
+3. Unter **E-Mail-Einstellungen** den Postausgang eintragen. Erst dann funktionieren „Passwort vergessen“ und Benachrichtigungen.
 4. Impressum und Datenschutz ausfüllen, wenn das Wiki öffentlich wird.
 5. Die [Sicherheitsprüfung](/-/sicherheit) öffnen und abarbeiten, was dort steht.
 
@@ -14,7 +14,7 @@ In der Benutzerliste setzt du Freigabe und Adminrecht mit einem Klick. Gruppen d
 
 ## Eigenschaften und Legende
 
-Eigenschaften stehen am Anfang einer Seite, zum Beispiel Beruf oder Ort. Unter **Eigenschaften** bestimmst du, welche es gibt, welche im Verzeichnis als Filter dienen und von Anfang an sichtbar sind und welche das Netz einfärben. Farben und Muster änderst du in der [Legende](/-/legende).
+Eigenschaften stehen am Anfang einer Seite, zum Beispiel Beruf oder Ort. Unter **Eigenschaften und Kartenmodi** bestimmst du, welche es gibt, welche im Verzeichnis als Filter dienen und von Anfang an sichtbar sind und welche das Netz einfärben. Farben und Muster änderst du in der [Legende](/-/legende).
 
 ## Seitenleiste
 
@@ -22,7 +22,7 @@ Schnellzugriffe lassen sich ausblenden. Dazu kommt ein eigenes Menü mit Seiten,
 
 ## Wartung
 
-Die [Wartung](/-/wartung) nennt leere Seiten, fehlerhafte Links und die Seiten, die am meisten fehlen. **Außerhalb geändert** zeigt Dateien im Ordner `daten/seiten`, die nicht im Wiki bearbeitet wurden. Du kannst sie als neue Version übernehmen oder verwerfen.
+Die [Wartung](/-/wartung) sucht auf Knopfdruck leere Seiten, fehlerhafte Links und die Seiten, die am meisten fehlen. **Außerhalb geändert** zeigt Dateien im Ordner `daten/seiten`, die nicht im Wiki bearbeitet wurden. Du kannst sie als neue Version übernehmen oder verwerfen.
 
 ## Sicherungen
 

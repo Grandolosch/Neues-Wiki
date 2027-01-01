@@ -1,36 +1,36 @@
 {{template "oben" .}}
 <article class="weit verzeichnis-a-z">{{$d := .Data}}
-<nav class="artreiter" aria-label="Seitenarten">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{with .Symbol}}<svg class="zeichen" viewBox="0 0 20 20" aria-hidden="true"><path d="{{.}}"/></svg>{{end}}{{.Title}}</a>{{end}}</nav>
+<nav class="artreiter" aria-label="Seitenarten">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Symbol}}{{.Title}}</a>{{end}}</nav>
 <header class="titel"><h1>{{.Title}}</h1></header>
 <form id="v-filter" class="tafel" action="/-/alle/{{$d.Nr}}">
-<div class="tafelkopf"><p><strong id="v-anzahl">{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</strong><small>Linksklick: springen · Rechtsklick: filtern</small></p>
+<div class="tafelzahl">{{icon "list-ul"}}<p><strong id="v-anzahl">{{zahl .Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</strong><small>Linksklick: springen · Rechtsklick: filtern</small></p></div>
 <div class="buchstaben" id="v-buchstaben">
-<nav aria-label="Buchstaben">{{range $d.Letters}}{{if .URL}}<a href="{{.URL}}" data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}} title="{{.Count}} {{if eq .Count 1}}Eintrag{{else}}Einträge{{end}}">{{.Letter}}</a>{{else}}<span data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}}>{{.Letter}}</span>{{end}}{{end}}</nav></div></div>
-<details class="wahl"><summary>Nur bestimmte Buchstaben zeigen</summary><p class="hilfe">Schneller geht es mit einem Rechtsklick auf den Buchstaben.</p>
-<p class="kaestchen">{{range $d.Letters}}<label><input type="checkbox" name="b" value="{{.Letter}}"{{if .On}} checked{{end}}> {{.Letter}}</label>{{end}}</p></details>
-{{if $d.Filters}}<div class="filterleiste">
-{{range $d.Filters}}<details name="filter" class="filter" data-nr="{{.Nr}}"><summary>{{.Name}}<b id="v-zahl-{{.Nr}}"{{if not .Chosen}} hidden{{end}}>{{.Chosen}}</b></summary>
-<div class="feldkasten"><input type="search" name="s.{{.Nr}}" value="{{.Search}}" placeholder="Wert suchen" aria-label="{{.Name}}: Wert suchen" autocomplete="off">
-<div class="werte" id="v-werte-{{.Nr}}">{{range .Groups}}{{with .Region}}{{if .Name}}<label class="region"><input type="checkbox" name="r" value="{{.Value}}"{{if .On}} checked{{end}}> <span>{{.Name}}</span> <small>{{.Count}}</small></label>{{end}}{{end}}{{range $v := .Values}}<label{{if $v.InRegion}} class="darin"{{end}}><input type="checkbox" name="e" value="{{$v.Value}}"{{if $v.On}} checked{{end}}>{{with $v.Swatch}} <i class="probe {{.}}"></i>{{end}} <span>{{$v.Name}}</span> <small>{{$v.Count}}</small></label>{{end}}{{end}}
-{{if .Hidden}}<p class="hilfe">{{.Hidden}} seltenere Werte findest du über die Suche.</p>{{end}}
-{{with .Reset}}<p><a href="{{.}}">Auswahl zurücksetzen</a></p>{{end}}</div>
-<p class="haken"><label><input type="checkbox" name="werte" value="{{.Name}}"{{if .Show}} checked{{end}}> Werte hinter den Namen zeigen</label></p></div></details>
+<nav aria-label="Buchstaben">{{range $d.Letters}}{{if .URL}}<a href="{{.URL}}" data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}} title="{{.Count}} {{if eq .Count 1}}Eintrag{{else}}Einträge{{end}}">{{.Letter}}</a>{{else}}<span data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}}>{{.Letter}}</span>{{end}}{{end}}</nav>
+<p hidden>{{range $d.Letters}}<input type="checkbox" name="b" value="{{.Letter}}"{{if .On}} checked{{end}}>{{end}}</p></div>
+<div class="tafelknoepfe"><span id="v-zurueck">{{with $d.Reset}}<a class="filter-weg" href="{{.}}" title="Alle Filter zurücksetzen">{{icon "undo"}}<span>Zurücksetzen</span></a>{{end}}</span>
+{{if $d.Filters}}<input type="checkbox" id="v-auf" class="nurlesen" aria-label="Filter anzeigen"{{if $d.Blocked}} checked{{end}}><label for="v-auf" id="v-filterknopf" class="filterknopf{{if $d.Blocked}} aktiv{{end}}">Filter{{with $d.Conditions}}<b>{{.}}</b>{{end}}{{icon "chevron-down"}}</label>{{end}}</div>
+{{if $d.Filters}}<fieldset class="filterbereich"><legend>Seiten filtern</legend>
+<div class="filterleiste">
+{{range $i, $f := $d.Filters}}<label class="filter"><input type="radio" name="reiter" value="{{.Nr}}"{{if eq .Nr $d.Tab}} checked{{end}}>{{.Name}}<b id="v-zahl-{{.Nr}}"{{if not .Chosen}} hidden{{end}}>{{.Chosen}}</b></label>
+<div class="feldkasten"><div class="feldkopf">{{if or .Search (gt .Matches 12)}}<input type="search" name="s.{{.Nr}}" value="{{.Search}}" placeholder="{{.Name}} suchen …" aria-label="{{.Name}}: Wert suchen" autocomplete="off">{{else}}<span>Mehrfachauswahl möglich</span>{{end}}<span id="v-leeren-{{.Nr}}" class="leeren">{{with .Reset}}<a href="{{.}}">Auswahl löschen</a>{{end}}</span></div>
+<div class="werte" id="v-werte-{{.Nr}}">{{range .Groups}}{{if .Region.Name}}<details class="region" data-region="{{.Region.Value}}"{{if .Open}} open{{end}}><summary><input type="checkbox" name="r" value="{{.Region.Value}}" aria-label="Ganze Region {{.Region.Name}}"{{if .Region.On}} checked{{end}}><strong>{{.Region.Name}}</strong><small>{{zahl .Region.Count}}</small></summary><div class="pillen">{{template "werte" .Values}}</div></details>{{else}}<div class="pillen">{{template "werte" .Values}}</div>{{end}}{{end}}
+{{if .Hidden}}<p class="hilfe">{{.Hidden}} seltenere Werte findest du über die Suche.</p>{{end}}</div>
+<label class="zeigen"><input type="checkbox" name="werte" value="{{.Name}}"{{if .Show}} checked{{end}}> {{.Name}} hinter Namen anzeigen</label></div>
 {{end}}
-<fieldset class="umschalter"><legend class="nur-vorlesen">Verknüpfung</legend><label title="Alle Bedingungen müssen zutreffen"><input type="radio" name="verknuepfung" value="und"{{if not $d.Any}} checked{{end}}><span>UND</span></label><label title="Eine Bedingung genügt"><input type="radio" name="verknuepfung" value="oder"{{if $d.Any}} checked{{end}}><span>ODER</span></label></fieldset>
-</div>{{end}}
-<p class="haken quer"><label><input type="checkbox" name="ueberschriften" value="1"{{if $d.Headings}} checked{{end}}> Überschriften zeigen</label>
-{{if $d.Offer}}<label><input type="checkbox" name="fehlende" value="1"{{if $d.Missing}} checked{{end}}> Noch nicht angelegte Seiten zeigen</label>{{end}}
-<button class="knopf zweit">Anwenden</button></p>
+<fieldset class="umschalter" title="UND: alle Bedingungen müssen zutreffen. ODER: eine Bedingung genügt."><legend class="nurlesen">Filterlogik</legend><strong>Filterlogik</strong><label><input type="radio" name="verknuepfung" value="und"{{if not $d.Any}} checked{{end}}><span>UND</span></label><i aria-hidden="true"></i><label><input type="radio" name="verknuepfung" value="oder"{{if $d.Any}} checked{{end}}><span>ODER</span></label></fieldset>
+</div></fieldset>{{end}}
+<noscript><p><button class="knopf">Anwenden</button></p></noscript>
 </form>
+<div class="tafelhinweis"><p>ⓘ Alt + Linksklick auf einen Namen: Verlinkungen und Fundstellen anzeigen.</p>
+{{if $d.Offer}}<label class="zeigen"><input type="checkbox" name="fehlende" value="1" form="v-filter"{{if $d.Missing}} checked{{end}}> Noch nicht angelegte Seiten anzeigen</label>{{end}}</div>
 <div id="v-ergebnis">
-<p class="auswahl"><span class="zahl{{if and (eq $d.Shown .Total) (not $d.Chosen) (not $d.Filtered)}} nur-vorlesen{{end}}" role="status">{{.Total}} {{if eq .Total 1}}Eintrag{{else}}Einträge{{end}}{{if lt $d.Shown .Total}}, davon {{$d.Shown}} auf diesem Blatt{{end}}</span>
-{{range $d.Chosen}}<a class="wert" href="{{.URL}}" title="Diese Bedingung entfernen">{{.Label}} <span aria-hidden="true">×</span><span class="nur-vorlesen"> entfernen</span></a>{{end}}
-{{range $d.Letters}}{{if .On}}<span class="wert">{{.Letter}}</span>{{end}}{{end}}
-{{with $d.Reset}}<a href="{{.}}">Alles zurücksetzen</a>{{end}}</p>
+<p class="nurlesen" role="status">{{.Total}} {{if eq .Total 1}}Eintrag{{else}}Einträge{{end}}{{if lt $d.Shown .Total}}, davon {{$d.Shown}} auf diesem Blatt{{end}}</p>
 {{if and $d.Missing $d.Blocked}}<p class="hilfe">Noch nicht angelegte Seiten haben keine Eigenschaften und sind deshalb ausgeblendet.</p>{{end}}
-{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}} <small>{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</small></h2><ul class="liste">{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
-{{else}}<p>{{if or $d.Chosen $d.Filtered}}Zu dieser Auswahl passt keine Seite.{{else}}Hier gibt es noch keine Seiten.{{end}}</p>{{end}}
+{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}} <small>{{zahl .Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</small></h2><ul>{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="rolle {{.Swatch}}">{{.Name}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
+{{else}}<p>{{if or $d.Blocked $d.Filtered}}Zu dieser Auswahl passt keine Seite.{{else}}Hier gibt es noch keine Seiten.{{end}}</p>{{end}}
 {{template "blaettern" .}}
 </div>
 </article>
 {{template "unten" .}}
+
+{{define "werte"}}{{range .}}<label class="pille"><input type="checkbox" name="e" value="{{.Value}}"{{if .On}} checked{{end}}>{{with .Swatch}}<i class="probe {{.}}"></i>{{end}}<span>{{.Name}}</span><small>{{zahl .Count}}</small></label>{{end}}{{end}}

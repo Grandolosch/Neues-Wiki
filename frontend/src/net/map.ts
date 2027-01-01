@@ -1,8 +1,9 @@
 import type { Core, NodeSingular } from 'cytoscape'
 import { offerSuggestions } from '../suggest'
+import { icon } from '../icons'
 import { isDark, onThemeChange } from '../theme'
 import { ramp } from './colors'
-import { button, checkbox, colorOf, connections, count, cytoscape, keep, legendBox, make, mark, menu, openPage, outline, remembered, select, shapesFor, slider, stepName, stepOf, steps, wantsNewTab, type Choice, type Kind } from './parts'
+import { button, checkbox, colorOf, connections, count, cytoscape, keep, legendBox, make, mark, openPage, outline, remembered, select, settingsPanel, shapesFor, slider, stepName, stepOf, steps, wantsNewTab, type Choice, type Kind } from './parts'
 
 interface Answer {
   paths: string[]
@@ -28,7 +29,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 export async function showMap(box: HTMLElement) {
   const set = remembered('karte', defaults)
   const bar = make('div', { className: 'netzleiste' })
-  const input = make('input', { type: 'search', placeholder: 'Seite suchen', autocomplete: 'off' })
+  const input = make('input', { type: 'search', placeholder: `${box.dataset.art} suchen`, autocomplete: 'off' })
   input.setAttribute('aria-label', 'Seite im Netz suchen')
   const area = make('div', { className: 'netzflaeche' })
   const drawing = make('div', { className: 'zeichnung' })
@@ -39,13 +40,20 @@ export async function showMap(box: HTMLElement) {
   const tip = make('div', { className: 'netztipp', hidden: true })
   const status = make('p', { className: 'netzstand' })
   status.setAttribute('role', 'status')
-  const [legend, legendList] = legendBox(set.legend, (open) => save('legend', open))
-  const [settings, form] = menu('Einstellungen')
+  const [legend, legendList, legendTitle] = legendBox(set.legend, (open) => save('legend', open))
+  const { gear, panel, form } = settingsPanel()
   const card = make('section', { className: 'steckbrief', hidden: true })
   card.setAttribute('aria-label', 'Steckbrief')
   area.append(lines, drawing, rays, legend, tip, card, hint)
-  bar.append(make('div', { className: 'suchfeld' }, input), settings, button('Ansicht einpassen', () => cy && glide({ fit: { eles: cy.nodes(':visible'), padding: 30 } })))
-  box.replaceChildren(bar, area, status)
+  const fitAll = () => void (cy && glide({ fit: { eles: cy.nodes(':visible'), padding: 30 } }))
+  const find = button(`${box.dataset.art} anzeigen`, () => {
+    const hit = input.value.trim() ? matches(input.value)[0] : undefined
+    if (hit !== undefined) pick(hit, true)
+  }, 'haupt')
+  bar.append(make('div', { className: 'suchfeld' }, input), find, button('Ansicht einpassen', fitAll), gear)
+  const head = box.querySelector<HTMLElement>('.netzkopf')!
+  head.append(bar)
+  box.replaceChildren(head, status, area, panel, make('p', { className: 'netzhilfe', textContent: 'Mausrad: zoomen · Ziehen: verschieben · Linksklick: Steckbrief und Verbindungen · Esc: zurück zur Übersicht · Umschalt + Linksklick oder mittlere Maustaste: separat öffnen' }))
 
   function save<K extends keyof typeof defaults>(key: K, value: (typeof defaults)[K]) {
     set[key] = value
@@ -87,7 +95,7 @@ export async function showMap(box: HTMLElement) {
   const titles = data.paths.map(titleOf)
   const folded = titles.map(fold)
   let grow = 1 // Punkte und Namen wachsen mit der Karte, damit die Übersicht lesbar bleibt
-  const size = (i: number) => (9 + 4.5 * Math.sqrt(near[i]!.length)) * set.size * Math.min(grow, 1.8)
+  const size = (i: number) => (11 + 2 * Math.sqrt(near[i]!.length)) * set.size * Math.min(grow, 1.8)
 
   function prepare() {
     gone = new Set(data.missing)
@@ -124,6 +132,10 @@ export async function showMap(box: HTMLElement) {
     grow = Math.min(2.6, Math.max(1, 0.85 / net.zoom()))
     restyle()
     net.fit(net.nodes(':visible'), 30)
+    if (net.zoom() > 1.4) {
+      net.zoom(1.4)
+      net.center(net.nodes(':visible'))
+    }
   }
 
   function fillForm() {
@@ -134,14 +146,15 @@ export async function showMap(box: HTMLElement) {
       then()
     }
     form.replaceChildren(
-      select('Farben', set.color, [{ id: 'status', name: 'Seitenstatus' }, { id: 'anzahl', name: 'Anzahl der Verbindungen' }], change('color', restyle)),
-      select('Anordnung', set.model, data.models.map((m, i) => ({ id: m.id, name: m.name + (i ? ' (Versuch)' : '') })), (id) => void arrange(id)),
-      checkbox(`Noch nicht angelegte ${others.length ? 'Seiten' : main.plural}`, set.missing, change('missing', restyle)),
-      ...(others.length ? [checkbox(others.join(' und '), set.others, change('others', restyle))] : []),
-      checkbox('Verbindungen', set.edges, change('edges', drawLines)),
-      checkbox('Namen', set.names, change('names', restyle)),
-      slider('Punktgröße', set.size, [0.4, 3, 0.1], change('size', restyle)),
-      slider('Stärke der Linien', set.line, [0.2, 3, 0.1], change('line', drawLines)),
+      select('Layoutmodell', set.model, data.models, (id) => void arrange(id)),
+      select('Farbmodus', set.color, [{ id: 'status', name: 'Vorhanden oder noch nicht angelegt' }, { id: 'anzahl', name: 'Anzahl der Verbindungen' }], change('color', restyle)),
+      ...(others.length ? [checkbox(others.join(' und ') + ' anzeigen', set.others, change('others', restyle))] : []),
+      checkbox(`Nicht angelegte ${main.plural} anzeigen`, set.missing, change('missing', restyle)),
+      checkbox('Verbindungen anzeigen', set.edges, change('edges', drawLines)),
+      checkbox('Namen anzeigen', set.names, change('names', restyle)),
+      slider('Knotengröße', set.size, [0.4, 3, 0.1], change('size', restyle)),
+      slider('Verbindungsstärke', set.line, [0.2, 3, 0.1], change('line', drawLines)),
+      button('Ansicht einpassen', fitAll, 'einpassen', icon('expand-arrows-alt')),
     )
   }
 
@@ -178,29 +191,30 @@ export async function showMap(box: HTMLElement) {
 
   function restyle() {
     const dark = isDark()
-    const { text, ground, link, red, quiet, amounts } = (colors = { text: colorOf('text'), ground: colorOf('flaeche'), link: colorOf('link'), red: colorOf('fehlt'), quiet: colorOf('text-leise'), amounts: ramp(steps.length, dark) })
+    const { text, ground, link, red, quiet, amounts } = (colors = { text: colorOf('text'), ground: colorOf('netz-schild'), link: colorOf('karte-da'), red: colorOf('karte-fehlt'), quiet: colorOf('netz-name'), amounts: ramp(steps.length, dark) })
     hidden = data.paths.map((_, i) => (!set.missing && gone.has(i)) || (!set.others && !data.kinds[data.kind[i]!]!.main))
     net.batch(() => {
       nodes.forEach((n, i) => {
-        n.data({ size: size(i), fill: fillOf(i), shape: shapes[data.kind[i]!], faint: gone.has(i) ? 0.45 : 0.95 })
+        n.data({ size: size(i), fill: fillOf(i), shape: shapes[data.kind[i]!], faint: 0.95 })
         n.toggleClass('weg', hidden[i]!)
       })
     })
     net.style([
-      { selector: 'node', style: { width: 'data(size)', height: 'data(size)', shape: 'data(shape)' as 'ellipse', 'background-color': 'data(fill)', 'background-opacity': 'data(faint)' as unknown as number, label: '', 'font-family': 'system-ui, sans-serif', 'font-size': 12 * grow, 'min-zoomed-font-size': 7, color: text, 'text-outline-color': ground, 'text-outline-width': 1.5, 'text-valign': 'bottom', 'text-margin-y': 2 } },
+      { selector: 'node', style: { width: 'data(size)', height: 'data(size)', shape: 'data(shape)' as 'ellipse', 'background-color': 'data(fill)', 'background-opacity': 'data(faint)' as unknown as number, label: '', 'font-family': 'Helvetica, Arial, sans-serif', 'font-size': 12 * grow, 'min-zoomed-font-size': 7, color: text, 'text-background-color': ground, 'text-background-opacity': 0.9, 'text-background-padding': '2px', 'text-valign': 'bottom', 'text-margin-y': 4 } },
       { selector: '.name', style: { label: 'data(title)' } },
       { selector: '.weg', style: { display: 'none' } },
     ])
     const row = (picture: HTMLCanvasElement, name: string) => make('p', {}, picture, name)
-    const rows = set.color === 'anzahl' ? steps.map((_, i) => row(mark('ellipse', amounts[i]!, dark), `${stepName(i)} Verbindungen`)) : [row(mark('ellipse', link, dark), 'Vorhanden'), ...(gone.size ? [row(mark('ellipse', red, dark, true), 'Noch nicht angelegt')] : [])]
+    const rows = set.color === 'anzahl' ? steps.map((_, i) => row(mark('ellipse', amounts[i]!, dark), `${stepName(i)} Verbindungen`)) : [row(mark('ellipse', link, dark), 'Vorhanden'), row(mark('ellipse', red, dark), 'Noch nicht angelegt')]
     const used = data.kinds.map((_, i) => i).filter((i) => data.kind.includes(i))
     if (used.length > 1) rows.push(make('div', { className: 'formen' }, ...used.map((i) => row(mark(shapes[i]!, quiet, dark), data.kinds[i]!.name))) as HTMLParagraphElement)
+    legendTitle.textContent = set.color === 'anzahl' ? 'Anzahl der Verbindungen' : 'Seitenstatus'
     legendList.replaceChildren(...rows)
     let points = 0
     let edges = 0
     for (const h of hidden) if (!h) points++
     for (let i = 0; i < data.edges.length; i += 2) if (!hidden[data.edges[i]!] && !hidden[data.edges[i + 1]!]) edges++
-    status.textContent = `${count(points, 'Seite', 'Seiten')} · ${connections(edges)}`
+    status.textContent = `${count(points, 'Knoten', 'Knoten')} · ${connections(edges)} · vorbereitete Anordnung`
     drawLines()
   }
 
@@ -374,7 +388,7 @@ export async function showMap(box: HTMLElement) {
     const taken: [number, number, number, number][] = []
     for (const n of [focus, ...[...around].sort((a, b) => near[b]!.length - near[a]!.length).slice(0, 80)]) {
       if (!inside(n)) continue
-      g.font = `${n === focus ? 'bold 15px' : '12px'} system-ui, sans-serif`
+      g.font = `${n === focus ? 'bold 15px' : '12px'} Helvetica, Arial, sans-serif`
       const [px, py] = at(n)
       const top = py + Math.max(3, (size(n) * z) / 2) + 3
       const half = g.measureText(titles[n]!).width / 2 + 2
@@ -384,6 +398,14 @@ export async function showMap(box: HTMLElement) {
       g.strokeText(titles[n]!, px, top)
       g.fillText(titles[n]!, px, top)
     }
+  }
+
+  /** Treffer der Suche, am Anfang des Namens zuerst. */
+  function matches(query: string): number[] {
+    const q = fold(query.trim())
+    const rank = (i: number) => (folded[i]!.startsWith(q) ? 0 : folded[i]!.includes(' ' + q) ? 1 : 2)
+    const hits = folded.flatMap((t, i) => (!hidden[i] && t.includes(q) ? [i] : []))
+    return hits.sort((a, b) => rank(a) - rank(b) || near[b]!.length - near[a]!.length)
   }
 
   // Bedienung
@@ -415,9 +437,10 @@ export async function showMap(box: HTMLElement) {
     card.replaceChildren(
       x,
       make('h2', { textContent: titles[i]! }),
-      make('p', { textContent: `${data.kinds[data.kind[i]!]!.name}, ${gone.has(i) ? 'noch nicht angelegt' : 'vorhanden'}` }),
-      make('p', { textContent: count(near[i]!.length, 'direkter Nachbar', 'direkte Nachbarn') }),
-      make('p', {}, make('a', { href: urlOf(data.paths[i]!), textContent: gone.has(i) ? 'Zur noch leeren Seite' : 'Seite öffnen' }), ' · ', make('a', { href: '/-/netz' + urlOf(data.paths[i]!), textContent: 'Netz dieser Seite' })),
+      make('p', { className: gone.has(i) ? 'seitenstand leer' : 'seitenstand', textContent: gone.has(i) ? 'Seite noch nicht angelegt' : 'Wiki-Seite vorhanden' }),
+      make('a', { className: 'oeffnen', href: urlOf(data.paths[i]!), textContent: 'Wiki-Seite öffnen ↗' }),
+      make('h3', {}, 'Direkte Verbindungen ', make('span', { textContent: String(near[i]!.length) })),
+      make('p', { className: 'leise', textContent: 'Nach Vernetzung sortiert · Klick wechselt den Fokus' }),
       make(
         'ul',
         {},
@@ -474,10 +497,7 @@ export async function showMap(box: HTMLElement) {
   offerSuggestions<number>(input, {
     min: 1,
     load: (query) => {
-      const q = fold(query)
-      const rank = (i: number) => (folded[i]!.startsWith(q) ? 0 : folded[i]!.includes(' ' + q) ? 1 : 2)
-      const hits = folded.flatMap((t, i) => (!hidden[i] && t.includes(q) ? [i] : []))
-      return Promise.resolve(hits.sort((a, b) => rank(a) - rank(b) || near[b]!.length - near[a]!.length).slice(0, 8))
+      return Promise.resolve(matches(query).slice(0, 8))
     },
     label: (i) => [titles[i]!, data.kinds[data.kind[i]!]!.name + (gone.has(i) ? ', noch nicht angelegt' : '')],
     choose: (i, tab) => {

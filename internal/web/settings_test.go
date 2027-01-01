@@ -72,7 +72,7 @@ func TestSettings(t *testing.T) {
 
 	// Seitenleiste
 	menu := form("zeigen", "start", "baum", "alles", "sortierung", "ordner", "tiefe", "2") +
-		"&titel=Karte&ziel=https://example.org&zeichen=ort&linie=&titel=&ziel=&zeichen=&linie=ja&titel=&ziel=Ada&zeichen=&linie=&titel=&ziel=&zeichen=&linie="
+		"&titel=Karte&ziel=https://example.org&zeichen=ort&titel=&ziel=---&zeichen=&titel=&ziel=Ada&zeichen=&titel=&ziel=&zeichen="
 	if w := s.do("POST", "/-/einstellungen/seitenleiste", menu); w.Code != 303 {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -215,8 +215,9 @@ func TestMaintenance(t *testing.T) {
 	s.save("Bob", "[[Fehlt]] [[Doppelt]] [[Ada#Werk]]")
 	s.save("Quellen/A/Doppelt", "x")
 	s.save("Quellen/B/Doppelt", "x")
-	s.expect("/-/wartung", 200, `value="`+itoa(leer)+`"`, `!value="`+itoa(voll)+`"`, "6 Stellen", "nicht eindeutig, 2 Seiten",
-		"Ada#Tod", "Ada#Werk", "!Ada#Leben", "1 Eigenschaft", "verlinkt auf 1 Seite", `href="/Ada#verweis-1"`)
+	s.expect("/-/wartung", 200, "Seiten analysieren", "!6 Stellen", `!name="seite"`)
+	s.expect("/-/wartung?analyse=leer", 200, `value="`+itoa(leer)+`"`, `!value="`+itoa(voll)+`"`, "1 Eigenschaft", "verlinkt auf 1 Seite")
+	s.expect("/-/wartung?analyse=links", 200, "6 Stellen", "nicht eindeutig, 2 Seiten", "Ada#Tod", "Ada#Werk", "!Ada#Leben", `href="/Ada#verweis-1"`)
 	if w := s.do("POST", "/-/wartung", form("seite", itoa(voll))); w.Code != 422 {
 		t.Error("Seite mit Text gelöscht:", w.Code)
 	}

@@ -1,35 +1,35 @@
 {{template "oben" .}}
-<article class="weit">{{$s := .Data.S}}{{$symbols := .Data.Symbols}}
-<header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
+<article class="weit verwaltung">
+{{$s := .Data.S}}{{$symbols := .Data.Symbols}}<section class="kasten"><h1>Einstellungen der Seitenleiste</h1>
 <form method="post" data-warnen>
-<h2>Schnellzugriffe</h2>
-<p class="haken">{{range .Data.Links}}<label><input type="checkbox" name="zeigen" value="{{.Key}}"{{if not ($s.Hidden .Key)}} checked{{end}}> {{.Label}}</label>
+<h3>Schnellzugriffe</h3>
+<p>Schnellzugriffe, die nicht direkt in der Seitenleiste angezeigt werden, sind über das <span class="klein-knopf quadrat">{{icon "ellipsis-v"}}</span>-Menü erreichbar.</p>
+<p class="haken mit-symbol">{{range .Data.Links}}<label><input type="checkbox" name="zeigen" value="{{.Key}}"{{if not ($s.Hidden .Key)}} checked{{end}}> <span class="symbol">{{icon (zugriffssymbol .Key)}}</span> {{.Label}}</label>
 {{end}}</p>
-<p class="hilfe">Ausgeblendete stehen weiter im Menü oben rechts.</p>
-<h2>Eigenes Menü</h2>
-<p class="hilfe">Das Ziel ist ein Seitenname oder eine Webadresse. Ohne Titel gilt der Name der Seite. Die Reihenfolge änderst du mit den Pfeilen oder durch Ziehen am Griff.</p>
+<h3>Benutzerdefiniertes Menü</h3>
+<p>Das Menü ermöglicht den schnellen Zugriff auf einzelne Wiki-Seiten oder externe Links über die Seitenleiste.</p>
+<ul><li>Um eine Wiki-Seite zu verlinken, trage ihren vollständigen Pfad in das Feld <code>Seite/Link</code> ein.</li>
+<li>Trage für externe Links die URL in das Feld <code>Seite/Link</code> und eine Bezeichnung in das Feld <code>Titel</code> ein.</li>
+<li>Um eine Trennlinie zu erstellen, trage im Feld <code>Seite/Link</code> den Wert <code>---</code> ein und lasse die übrigen Felder leer.</li>
+<li>Die Reihenfolge änderst du durch Ziehen am Griff {{icon "arrows-alt"}} oder dort mit den Pfeiltasten.</li></ul>
+<div class="menuekopf" aria-hidden="true"><span></span><b>Seite/Link</b><b>Titel <i>(optional)</i></b><b>Symbol <i>(optional)</i></b><span></span></div>
 <ol class="menuezeilen" id="w-menuezeilen">{{range $s.Menu}}{{template "menuezeile" (menue . $symbols)}}{{end}}</ol>
 <template id="w-menuezeile">{{template "menuezeile" (menue nil $symbols)}}</template>
-<p class="knoepfe" id="w-menueknoepfe" hidden><button type="button" class="knopf zweit" data-neu="eintrag">Eintrag hinzufügen</button><button type="button" class="knopf zweit" data-neu="linie">Trennlinie hinzufügen</button></p>
+<div id="w-menueknoepfe" hidden><label for="w-neueseite">Hinzuzufügende Seite auswählen</label><p class="zeile-eins"><span class="vorschlagsfeld"><input type="text" id="w-neueseite" data-seite autocomplete="off" placeholder="Seite oder https://…"></span><button type="button" class="klein-knopf quadrat" aria-label="Zeile hinzufügen" title="Zeile hinzufügen">{{icon "plus"}}</button></p></div>
 <noscript><p>Zum Bearbeiten des Menüs muss JavaScript eingeschaltet sein.</p></noscript>
-<h2>Seitenbaum</h2>
-<div class="formular">
-<label class="feld">Darstellung<select name="baum"><option value="aus"{{if eq $s.Tree.Show "aus"}} selected{{end}}>Ausgeblendet</option><option value="ordner"{{if eq $s.Tree.Show "ordner"}} selected{{end}}>Nur Ordner</option><option value="alles"{{if eq $s.Tree.Show "alles"}} selected{{end}}>Ordner und Seiten</option></select></label>
+<h3>Seitenindex</h3>
+<label class="feld">Modus<select name="baum"><option value="aus"{{if eq $s.Tree.Show "aus"}} selected{{end}}>Ausgeblendet</option><option value="ordner"{{if eq $s.Tree.Show "ordner"}} selected{{end}}>Nur Ordner</option><option value="alles"{{if eq $s.Tree.Show "alles"}} selected{{end}}>Ordner und Seiten</option></select></label>
 <label class="feld">Ausrichtung<select name="ausrichtung"><option value="alles">Das ganze Wiki</option><option value="hier"{{if $s.Tree.Here}} selected{{end}}>Der Ordner der gezeigten Seite</option></select></label>
 <label class="feld">Sortierung<select name="sortierung"><option value="ordner"{{if eq $s.Tree.Sort "ordner"}} selected{{end}}>Ordner zuerst</option><option value="seiten"{{if eq $s.Tree.Sort "seiten"}} selected{{end}}>Seiten zuerst</option><option value="gemischt"{{if eq $s.Tree.Sort "gemischt"}} selected{{end}}>Gemischt nach Namen</option></select></label>
-<label class="feld">Tiefe<input type="number" name="tiefe" min="1" max="6" value="{{$s.Tree.Depth}}" required></label>
+<label class="feld">Maximale Tiefe<input type="number" name="tiefe" min="1" max="6" value="{{$s.Tree.Depth}}" required></label>
 <p class="hilfe">Je Ordner erscheinen höchstens 40 Einträge, dann folgt ein Link zur ganzen Liste.</p>
-</div>
-<p><button class="knopf">Speichern</button></p>
-</form>
+<p><button class="knopf">Einstellungen speichern</button></p>
+</form></section>
 </article>
 {{template "unten" .}}
 
-{{define "menuezeile"}}<li{{if .Item.Line}} class="linie"{{end}}><span class="griff" aria-hidden="true">⠿</span>
-<input type="hidden" name="linie" value="{{if .Item.Line}}ja{{end}}">
-<span class="strich">Trennlinie</span>
-<input type="text" name="titel" value="{{.Item.Title}}" placeholder="Titel" aria-label="Titel" maxlength="100">
-<input type="text" name="ziel" value="{{.Item.Target}}" placeholder="Seite oder https://…" aria-label="Ziel" maxlength="2000" data-seite autocomplete="off">
-<select name="zeichen" aria-label="Symbol"><option value="">Ohne Symbol</option>{{$now := .Item.Symbol}}{{range .Symbols}}<option value="{{.Key}}"{{if eq .Key $now}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-<span class="knopfreihe"><button type="button" data-tun="hoch" aria-label="Nach oben">↑</button><button type="button" data-tun="runter" aria-label="Nach unten">↓</button><button type="button" data-tun="weg" aria-label="Entfernen">×</button></span></li>{{end}}
+{{define "menuezeile"}}<li><button type="button" class="klein-knopf quadrat griff" aria-label="Verschieben, mit den Pfeiltasten hoch und runter" title="Verschieben">{{icon "arrows-alt"}}</button>
+<input type="text" name="ziel" value="{{if .Item.Line}}---{{else}}{{.Item.Target}}{{end}}" placeholder="…" aria-label="Seite oder Link" maxlength="2000" data-seite autocomplete="off">
+<input type="text" name="titel" value="{{.Item.Title}}" aria-label="Titel" maxlength="100">
+<select name="zeichen" aria-label="Symbol"><option value=""></option>{{$now := .Item.Symbol}}{{range .Symbols}}<option value="{{.Key}}"{{if eq .Key $now}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<span class="fest"><button type="button" class="klein-knopf quadrat" data-tun="doppelt" aria-label="Zeile verdoppeln" title="Verdoppeln">{{icon "clone"}}</button> <button type="button" class="klein-knopf quadrat gefahr" data-tun="weg" aria-label="Zeile entfernen" title="Entfernen">{{icon "trash"}}</button></span></li>{{end}}

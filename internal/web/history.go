@@ -75,7 +75,7 @@ func (v *view) newestFirst(n, page, size int) (from, to int) {
 }
 
 func (s *Server) changes(w http.ResponseWriter, r *http.Request) {
-	v := s.newView(r, "Letzte Änderungen")
+	v := s.newView(r, "Änderungsverlauf")
 	from, to := v.newestFirst(s.wiki.Versions.Head(), pageNumber(r), changesPerPage)
 	var items []changeItem
 	for nr := from; nr > to; nr-- {
@@ -301,7 +301,14 @@ func (s *Server) source(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, pages.Clean(r.PathValue("path")))
 		return
 	}
-	s.writeSource(w, r, f.Hash)
+	text, err := s.wiki.Text(f.Hash)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	v := s.newView(r, "Quelltext von „"+pages.Base(f.Path)+"“")
+	v.Actions, v.Path, v.NoIndex, v.Data = s.pageActions(r, f.Path), f.Path, true, text
+	s.render(w, r, http.StatusOK, "quelltext.html", v)
 }
 
 func (s *Server) oldSource(w http.ResponseWriter, r *http.Request) {

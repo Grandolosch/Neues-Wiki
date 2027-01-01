@@ -1,12 +1,10 @@
 {{template "oben" .}}
-<article class="weit">
-<header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-{{range .Data}}<section class="datei"><h2><a href="/-/benutzer/{{.UserID}}">{{.Name}}</a></h2>
-<p class="wann">{{.Email}}, angefragt am {{zeit .Created}}</p>
-<form method="post" class="formular"><input type="hidden" name="anfrage" value="{{.ID}}">
-<label class="feld">Begründung bei Ablehnung (freiwillig)<input type="text" name="grund" maxlength="500"></label>
-<p class="knoepfe"><button class="knopf" name="tun" value="annehmen">Annehmen</button><button class="knopf zweit" name="tun" value="ablehnen">Ablehnen</button></p></form></section>
-{{else}}<p>Es gibt keine offenen Anfragen.</p>{{end}}
+<article class="weit verwaltung">
+<section class="kasten"><h1>Offene Rechteanfragen</h1>
+{{range .Data}}<div class="anfrage"><p><strong><a href="/-/benutzer/{{.UserID}}">{{.Name}}</a></strong> <span class="leise">{{.Email}} · {{zeit .Created}}</span></p>
+<form method="post"><input type="hidden" name="anfrage" value="{{.ID}}">
+<label class="feld breit-feld">Begründung bei Ablehnung (optional)<input type="text" name="grund" maxlength="500"></label>
+<p class="knoepfe"><button class="knopf" name="tun" value="annehmen">{{icon "user-check"}} Annehmen</button><button class="knopf gefahr" name="tun" value="ablehnen">{{icon "times"}} Ablehnen</button></p></form></div>
+{{else}}<p>Derzeit liegen keine offenen Rechteanfragen vor.</p>{{end}}</section>
 </article>
 {{template "unten" .}}

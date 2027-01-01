@@ -56,28 +56,28 @@ func TestFinding(t *testing.T) {
 	if w := s.do("GET", "/-/api/vorschlaege?suche=k", ""); strings.TrimSpace(w.Body.String()) != "[]" {
 		t.Error(w.Body)
 	}
-	s.expect("/-/suche?q=prag", 200, "<mark>Prag</mark>", "auf 2 Seiten", "Zeile 5")
+	s.expect("/-/suche?q=prag", 200, "<mark>Prag</mark>", "2 Seiten mit Treffern", "Zeile 5")
 	s.expect("/-/suche?q="+url.QueryEscape("<b>"), 200, "<mark>&lt;b&gt;</mark>", "!<b>&")
 	s.expect("/-/suche?muster=1&q=(", 422, "nicht gültig")
 	s.expect("/-/suche", 200, "So kannst du suchen", "!Nichts gefunden")
 
 	// Verzeichnis
 	s.expect("/-/alle/1", 200, ">Tycho</a>", ">Kepler</a>", "!Brief", "Astronom: &lt;b&gt;", "3 Einträge", "!Noch nicht angelegte")
-	s.expect("/-/alle/1?e=Ort:prag&verknuepfung=und", 200, ">Tycho</a>", ">Kepler</a>", "!>Neu</a>", "2 Einträge", "Ort: Prag")
+	s.expect("/-/alle/1?e=Ort:prag&verknuepfung=und", 200, ">Tycho</a>", ">Kepler</a>", "!>Neu</a>", "2 Einträge", `value="Ort:Prag" checked`)
 	s.expect("/-/alle/1?e=Ort:Prag&e=Beruf:unbelegt", 200, ">Tycho</a>", "!>Kepler</a>")
 	s.expect("/-/alle/1?e=Ort:Graz&e=Beruf:Astronom:+%3Cb%3E&verknuepfung=oder", 200, ">Neu</a>", ">Kepler</a>", "!>Tycho</a>")
-	s.expect("/-/alle/1?b=K&werte=Ort", 200, ">Kepler</a>", "!>Tycho</a>", `</i> Prag</span>`)
+	s.expect("/-/alle/1?b=K&werte=Ort", 200, ">Kepler</a>", "!>Tycho</a>", `">Prag</span>`)
 	s.expect("/-/alle/2?e=Ort:Prag", 200, ">Brief</a>", "!Bedingung")
 	s.expect("/-/alle/1?blatt=99", 200, ">Tycho</a>")
 
 	// Verlinkungen, auch auf fehlende Seiten
-	s.expect("/-/verweise/Kepler", 200, "1 Seite, 2 Fundstellen", "Zeile 4", `href="/Tycho#verweis-1"`, `href="/Tycho#verweis-2"`)
-	s.expect("/-/verweise/"+"Niemand", 200, "1 Seite, 1 Fundstelle", "!Seite öffnen", "Seite anlegen")
-	s.expect("/-/verweise/Quellen/Brief", 200, "Seite öffnen")
+	s.expect("/-/verweise/Kepler", 200, "1 verlinkende Seite · 2 Fundstellen", "Zeile 4", `href="/Tycho#verweis-1"`, `href="/Tycho#verweis-2"`)
+	s.expect("/-/verweise/"+"Niemand", 200, "1 verlinkende Seite · 1 Fundstelle", "!Artikel öffnen", "Seite anlegen")
+	s.expect("/-/verweise/Quellen/Brief", 200, "Artikel öffnen")
 
 	// Seitenansicht: Eigenschaften und Seitenleiste
-	body := s.expect("/Tycho", 200, `id="verweis-2"`, `<dt>Ort</dt>`, `href="/-/alle/1?e=Ort%3AHven"`, `/-/verweise/Tycho`)
-	for _, want := range []string{"Seiten →", "Seiten ←", "Quellen", "↔", `class="fehlt"`} {
+	body := s.expect("/Tycho", 200, `id="verweis-2"`, "Ort:", `href="/-/alle/1?e=Ort%3AHven"`, `/-/verweise/Tycho`)
+	for _, want := range []string{"Ausgehend verlinkte Seiten", "Eingehend verlinkte Seiten", "Quellen", "↔", `class="fehlt"`} {
 		if !strings.Contains(body[strings.Index(body, `class="verlinkt"`):strings.Index(body, "<main")], want) {
 			t.Errorf("%s fehlt in der Seitenleiste", want)
 		}
@@ -92,13 +92,13 @@ func TestFinding(t *testing.T) {
 	}
 
 	// Persönliche Anzeige
-	if w := s.do("POST", "/-/konto", "tun=anzeige&bekannt=Ort&bekannt=Beruf&filter=Beruf&fehlende=ja&zusammen=ja"); w.Code != 303 {
+	if w := s.do("POST", "/-/wiki-einstellungen", "tun=anzeige&bekannt=Ort&bekannt=Beruf&filter=Beruf&fehlende=ja&zusammen=ja"); w.Code != 303 {
 		t.Fatal(w.Code, w.Body)
 	}
 	s.expect("/-/alle/1", 200, "!Ort", "Beruf", "Noch nicht angelegte")
 	s.expect("/-/alle/1?fehlende=1", 200, "Niemand", `class="fehlt"`)
 	s.expect("/-/alle/1?fehlende=1&e=Beruf:unbelegt", 200, "!Niemand", "deshalb ausgeblendet")
-	if body := s.expect("/Tycho", 200); strings.Contains(body, "Seiten →") {
+	if body := s.expect("/Tycho", 200); strings.Contains(body, "Ausgehend verlinkte") {
 		t.Error("Links sind nicht zusammengefasst")
 	}
 
@@ -154,11 +154,11 @@ func TestFiltersOnDemand(t *testing.T) {
 		t.Fatal(w.Body)
 	}
 	for _, s.who = range []string{"", "reg"} {
-		s.expect("/-/alle/1", 200, "<summary>Beruf", "!<summary>Ort")
-		s.expect("/-/alle/1?e=Ort:London", 200, "<summary>Ort", "1 Eintrag") // Klick auf einen Wert
+		s.expect("/-/alle/1", 200, ">Beruf<b id", "!>Ort<b id")
+		s.expect("/-/alle/1?e=Ort:London", 200, ">Ort<b id", "1 Eintrag") // Klick auf einen Wert
 	}
-	s.do("POST", "/-/konto", form("tun", "anzeige", "filter", "Ort")+"&bekannt=Ort&bekannt=Beruf")
-	s.expect("/-/alle/1", 200, "!<summary>Beruf", "<summary>Ort")
+	s.do("POST", "/-/wiki-einstellungen", form("tun", "anzeige", "filter", "Ort")+"&bekannt=Ort&bekannt=Beruf")
+	s.expect("/-/alle/1", 200, "!>Beruf<b id", ">Ort<b id")
 	if !s.svc.FiltersLater() {
 		t.Error("neue Filter müssten warten")
 	}

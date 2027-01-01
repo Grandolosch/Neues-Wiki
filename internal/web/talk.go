@@ -446,15 +446,18 @@ func (s *Server) allComments(w http.ResponseWriter, r *http.Request) {
 			err = s.talk.Move(r.Context(), from, target.ID)
 		}
 		if err == nil {
-			s.redirect(w, r, "/-/kommentare", "zugeordnet")
+			s.redirect(w, r, "/-/kommentare?ohne-seite", "zugeordnet")
 			return
 		}
 		trouble, status = problem(r, err)
 	}
 	var orphans []orphan
+	lost := 0
 	for _, id := range s.talk.Pages() {
 		if path, live := s.wiki.Versions.PagePath(id); !live {
-			orphans = append(orphans, orphan{id, path, s.talk.State(id).Count})
+			n := s.talk.State(id).Count
+			orphans = append(orphans, orphan{id, path, n})
+			lost += n
 		}
 	}
 	page := pageNumber(r)
@@ -463,10 +466,11 @@ func (s *Server) allComments(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	v := s.newView(r, "Kommentare")
+	v := s.newView(r, "Kommentarverwaltung")
 	v.paginateBy(total, page, latestPerPage)
 	v.NoIndex, v.Problem = true, trouble
-	v.Data = map[string]any{"List": s.commentList(r, list), "Orphans": orphans, "Target": r.PostFormValue("ziel"), "From": r.PostFormValue("von")}
+	v.Data = map[string]any{"List": s.commentList(r, list), "Orphans": orphans, "OrphanTotal": lost, "Lost": r.URL.Query().Has("ohne-seite") || r.Method == http.MethodPost,
+		"Total": total, "Sheet": page, "SheetCount": (total + latestPerPage - 1) / latestPerPage, "Target": r.PostFormValue("ziel"), "From": r.PostFormValue("von")}
 	s.render(w, r, status, "allekommentare.html", v)
 }
 
@@ -475,8 +479,11 @@ func (s *Server) tickets(w http.ResponseWriter, r *http.Request) {
 	archive := r.URL.Query().Has("archiv")
 	page := pageNumber(r)
 	title := "Support-Tickets"
-	if archive {
-		title = "Archiv der Support-Tickets"
+	switch {
+	case archive:
+		title = "Ticket-Archiv"
+	case a.Admin:
+		title = "Offene Tickets"
 	}
 	list, total, err := s.talk.Tickets(r.Context(), a.User, archive, ticketsPerPage, (page-1)*ticketsPerPage)
 	if err != nil {
@@ -486,14 +493,13 @@ func (s *Server) tickets(w http.ResponseWriter, r *http.Request) {
 	v := s.newView(r, title)
 	v.paginateBy(total, page, ticketsPerPage)
 	if archive {
-		if v.Prev != "" {
-			v.Prev += "&archiv"
-		}
-		if v.Next != "" {
-			v.Next += "&archiv"
+		for _, link := range v.pagingLinks() {
+			if *link != "" {
+				*link += "&archiv"
+			}
 		}
 	}
-	v.NoIndex, v.Data = true, map[string]any{"List": list, "Archive": archive}
+	v.NoIndex, v.Data = true, map[string]any{"List": list, "Archive": archive, "Subject": "", "Text": "", "MaxSubject": talk.MaxSubject, "Max": talk.MaxText}
 	s.render(w, r, http.StatusOK, "tickets.html", v)
 }
 

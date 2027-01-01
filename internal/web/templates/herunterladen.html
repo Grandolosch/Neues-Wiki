@@ -1,13 +1,10 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-<p>Du bekommst eine ZIP-Datei mit allen {{.Data.Pages}} Seiten als Markdown-Textdateien, geordnet wie im Wiki.</p>
-<form method="post" class="formular">
-<p class="haken"><label><input type="checkbox" name="kommentare" value="ja"> Mit Kommentaren ({{.Data.Comments}})</label></p>
-<p class="hilfe">Die Kommentare liegen dann je Seite als lesbarer Text bei und zusammen in <code>kommentare.json</code> für andere Programme. Von gelöschten Kommentaren bleibt nur der Hinweis.</p>
-<p><button class="knopf">Herunterladen</button></p>
-</form>
-<p>Anhänge, Entwürfe und frühere Versionen sind nicht dabei. Eine vollständige Kopie des Wikis ist die <a href="/-/sicherungen">Sicherung</a>.</p>
+<section class="kasten"><h2>Wiki-Seiten als Markdown</h2><p>Lade alle {{.Data.Pages}} Seiten als ZIP-Datei mit Markdown-Textdateien herunter, geordnet wie im Wiki.</p>
+<form method="post"><p><button class="knopf">{{icon "download"}} Wiki als Markdown herunterladen</button></p></form></section>
+<section class="kasten"><h2>Wiki-Seiten mit Kommentaren</h2><p>Zusätzlich liegen die {{.Data.Comments}} Kommentare je Seite als lesbarer Text bei und zusammen in <code>kommentare.json</code> für andere Programme. Von gelöschten Kommentaren bleibt nur der Hinweis.</p>
+<form method="post"><input type="hidden" name="kommentare" value="ja"><p><button class="knopf">{{icon "comments"}} Wiki mit Kommentaren herunterladen</button></p></form></section>
+<p class="leise">Anhänge, Entwürfe und frühere Versionen sind nicht enthalten. Eine vollständige Kopie des Wikis ist die <a href="/-/sicherungen">Sicherung</a>.</p>
 </article>
 {{template "unten" .}}

@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { enhance } from './enhance'
 import { enableCopying, enableUploads } from './files'
-import { addPasswordToggles, guardForms, submitAtOnce } from './forms'
+import { addPasswordToggles, enableQuestions, enableSmallHelpers, guardForms, submitAtOnce } from './forms'
 import { Header } from './Header'
 import { enablePanel } from './net/panel'
 import { enableSearch, revealTarget, suggestPage } from './search'
@@ -14,12 +14,14 @@ import './verwaltung.css'
 const menu = document.getElementById('w-menue')
 const sidebarSlot = document.getElementById('w-leiste-knopf')
 if (menu && sidebarSlot) {
-  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '', submit: 'senden' in a.dataset, first: 'gruppe' in a.dataset, count: a.dataset.zahl ?? '' }))
+  const links = [...menu.querySelectorAll('a')].map((a) => ({ url: a.href, label: a.textContent ?? '', submit: 'senden' in a.dataset, first: 'gruppe' in a.dataset, count: a.dataset.zahl ?? '', icon: a.querySelector('svg')?.outerHTML ?? '', design: 'designKnopf' in a.dataset }))
   createRoot(menu).render(<Header sidebarSlot={sidebarSlot} links={links} />)
 }
 followHeadings()
 listenForShortcuts()
 addPasswordToggles()
+enableSmallHelpers()
+enableQuestions()
 guardForms()
 submitAtOnce()
 toggleContents()
@@ -54,7 +56,8 @@ else if (net) enablePanel(net)
 const map = document.getElementById('w-karte')
 if (map) void import('./net/map').then((m) => m.showMap(map))
 
-if (document.querySelector('.legende')) void import('./legend').then((m) => m.enhanceLegend())
+const legend = document.getElementById('w-legende')
+if (legend) void import('./legend').then((m) => m.enhanceLegend(legend))
 
 for (const input of document.querySelectorAll<HTMLInputElement>('input[data-seite]')) suggestPage(input)
 

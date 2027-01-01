@@ -169,7 +169,7 @@ export default class WikiSync extends Plugin {
       }
       this.lastRefused = refused
       const mine = this.manifest.version
-      if (!silent && r.state.plugin && r.state.plugin !== mine) new Notice(`Im Wiki liegt die Fassung ${r.state.plugin} dieser Erweiterung, hier läuft ${mine}. Du findest sie dort unter „Mein Konto“ und „Obsidian“.`, 15000)
+      if (!silent && r.state.plugin && r.state.plugin !== mine) new Notice(`Im Wiki liegt die Fassung ${r.state.plugin} dieser Erweiterung, hier läuft ${mine}. Du findest sie dort im persönlichen Bereich unter „Obsidian“.`, 15000)
     } catch (err) {
       notice?.hide()
       const text = err instanceof Error ? err.message : String(err)
@@ -543,7 +543,7 @@ class Tab extends PluginSettingTab {
       })
     new Setting(el)
       .setName('Schlüssel')
-      .setDesc('Gibt es im Wiki unter „Mein Konto“ und „Obsidian“. Er bleibt auf diesem Gerät.')
+      .setDesc('Gibt es im Wiki im persönlichen Bereich unter „Obsidian“. Er bleibt auf diesem Gerät.')
       .addText((t) => {
         t.inputEl.type = 'password'
         t.setValue(plugin.secret()).onChange((v) => plugin.app.saveLocalStorage(secretKey, v.trim() || null))

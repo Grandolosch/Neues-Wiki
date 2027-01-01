@@ -62,6 +62,7 @@ func Default() Config {
 			ExternalNewTab: true,
 			MessageMode:    "freiwillig",
 			DefaultMessage: "{aktion}",
+			HiddenLinks:    []string{"aenderungen"}, // steht im Menü oben rechts
 			Tree:           Tree{Show: TreeOff, Sort: "ordner", Depth: 2},
 		},
 		LocalName:   "Lokal",

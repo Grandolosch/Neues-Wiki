@@ -1,6 +1,6 @@
 {{template "oben" .}}
 <article class="weit">{{$d := .Data}}
-<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/anhaenge{{seite $d.Page}}">Alle Anhänge von „{{$d.Page}}“</a></p></header>
+{{template "krumen" $d.Page}}<header class="titel"><h1>{{.Title}}</h1><p class="zahl"><a href="/-/anhaenge{{seite $d.Page}}">Alle Anhänge</a></p></header>
 {{if $d.Exists}}{{with $d.File}}<div class="fassungen"><div>{{template "fassung" .}}<p><a href="{{.URL}}">Öffnen</a> <a href="{{.URL}}&amp;laden">Herunterladen</a> <span class="wann">{{groesse .Size}}{{if .Width}}, {{.Width}} × {{.Height}}{{end}}</span></p></div></div>{{end}}
 <h2>Verweise zum Einfügen</h2>
 <ul class="verweisliste">{{range $d.Refs}}<li><code>{{.Text}}</code> <button type="button" class="klein-knopf" data-kopieren="{{.Text}}" hidden>Kopieren</button></li>{{end}}</ul>
@@ -14,15 +14,15 @@
 <td class="fest">{{if .Info.Hash}}<a href="/-/fassung/{{$d.ID}}/{{.Nr}}/{{.Info.Name}}">Ansehen</a>{{if and $d.MayUpload (or (not $d.Exists) (ne .Info.Hash $d.File.Hash))}}<form method="post"><input type="hidden" name="nr" value="{{.Nr}}"><button class="klein-knopf" name="tun" value="wiederherstellen">Wiederherstellen</button></form>{{end}}{{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{if and $d.MayUpload $d.Exists}}
-<form method="post" enctype="multipart/form-data" class="formular" data-hochladen><h2>Durch neue Fassung ersetzen</h2>
-<label class="feld">Neue Datei<input type="file" name="datei" required></label>
-{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
+<form method="post" enctype="multipart/form-data" class="kasten buendig" data-hochladen><h2>Datei ersetzen</h2>
+<label class="feld breit-feld">Neue Datei<input type="file" name="datei" required></label>
+{{if ne .Config.MessageMode "aus"}}<label class="feld breit-feld">Commit-Nachricht<input type="text" name="nachricht" maxlength="500"></label>{{end}}
 <p class="knoepfe"><button class="knopf">Ersetzen</button><span class="hilfe" role="status">Name und Verweise bleiben gleich.</span></p></form>
-<form method="post" class="formular"><h2>Umbenennen</h2>
-<label class="feld">Neuer Name<input type="text" name="name" value="{{$d.File.Name}}" required maxlength="200" autocomplete="off"></label>
-{{if $d.MayWrite}}<p><label><input type="checkbox" name="verweise" value="ja" checked> Verweise in Texten anpassen</label></p>{{end}}
+<form method="post" class="kasten buendig"><h2>Umbenennen</h2>
+<label class="feld breit-feld">Neuer Name<input type="text" name="name" value="{{$d.File.Name}}" required maxlength="200" autocomplete="off"></label>
+{{if $d.MayWrite}}<p class="haken"><label><input type="checkbox" name="verweise" value="ja" checked> Verweise in Texten anpassen</label></p>{{end}}
 <p><button class="knopf" name="tun" value="umbenennen">Umbenennen</button></p></form>
-<form method="post" class="formular"><h2>Löschen</h2>
+<form method="post" class="kasten buendig"><h2>Löschen</h2>
 <p>Die Fassungen bleiben erhalten, das Löschen lässt sich zurücknehmen.</p>
 <p><button class="knopf gefahr" name="tun" value="loeschen">Anhang löschen</button></p></form>{{end}}
 </article>

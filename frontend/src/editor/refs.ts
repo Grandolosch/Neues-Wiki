@@ -21,8 +21,8 @@ export function linkTarget(name: string): string {
   return /[ ()%&\\]/.test(name) ? '<' + name.replace(/%/g, '%25').replace(/\\/g, '\\\\') + '>' : name
 }
 
-export function fileRef(name: string, kind: FileKind, as: RefKind, width = 0): string {
-  const target = linkTarget(name)
+export function fileRef(name: string, kind: FileKind, as: RefKind, width = 0, folder = ''): string {
+  const target = linkTarget(folder + name)
   const stem = name.replace(/(.)\.[^.]*$/, '$1').replace(/[[\]|]/g, '')
   switch (as) {
     case 'bild':

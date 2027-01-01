@@ -5,12 +5,12 @@
 {{range .Data.Files}}<section class="datei"><h2>{{template "betroffen" .}}</h2>
 {{if or .Old .New}}{{if .Old}}<div class="koepfe"><p>Vorher</p><p>Nachher</p></div>{{end}}<div class="fassungen">{{if .Old}}<div>{{template "fassung" .Old}}<a href="/-/fassung/{{.ID}}/{{.OldNr}}/{{.Old.Name}}">{{.Old.Name}}</a> <span class="wann">{{groesse .Old.Size}}</span></div>{{end}}<div>{{if .New}}{{template "fassung" .New}}<a href="/-/fassung/{{.ID}}/{{$c.Nr}}/{{.New.Name}}">{{.New.Name}}</a> <span class="wann">{{groesse .New.Size}}</span>{{else}}<p>Gelöscht</p>{{end}}</div></div>{{else if .Rows}}{{template "vergleich" .Rows}}{{else if eq .Action "umbenannt"}}<p>Der Text ist unverändert.</p>{{else}}<p>Der Text ist leer.</p>{{end}}</section>{{end}}
 {{template "blaettern" .}}
-{{if .Who.CanWrite}}<form method="post" class="formular zuruecknehmen">
+{{if .Who.CanWrite}}<form method="post" class="formular zuruecknehmen" id="zuruecknehmen">
 <h2>Zurücknehmen</h2>
 <p>Stellt den Stand vor dieser Änderung wieder her. Spätere Änderungen an anderen Stellen bleiben erhalten.</p>
-{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" maxlength="500"></label>{{end}}
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht<input type="text" name="nachricht" placeholder="Optionale Nachricht eingeben" maxlength="500"></label>{{end}}
 <p><button class="knopf">Änderung zurücknehmen</button></p>
 </form>{{end}}
-<nav class="blaettern" aria-label="Benachbarte Änderungen">{{if gt $c.Nr 1}}<a href="/-/aenderung/{{plus $c.Nr -1}}">Vorige Änderung</a>{{end}}{{if lt $c.Nr .Data.Head}}<a href="/-/aenderung/{{plus $c.Nr 1}}">Nächste Änderung</a>{{end}}</nav>
+<nav class="blaettern" aria-label="Benachbarte Änderungen">{{if gt $c.Nr 1}}<a class="knopf zweit" href="/-/aenderung/{{plus $c.Nr -1}}">Vorige Änderung</a>{{end}}{{if lt $c.Nr .Data.Head}}<a class="knopf zweit" href="/-/aenderung/{{plus $c.Nr 1}}">Nächste Änderung</a>{{end}}</nav>
 </article>
 {{template "unten" .}}

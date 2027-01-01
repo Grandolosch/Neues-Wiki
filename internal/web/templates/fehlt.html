@@ -1,14 +1,14 @@
 {{template "oben" .}}
-<article>
-<header class="titel"><h1>{{.Title}}</h1></header>
+<article><div class="kasten buendig fehlseite">{{icon "far-file" | gross}}
+<h1>{{if .Path}}{{if .Data.Gone}}{{if .Data.NewPath}}Seite umbenannt{{else}}Seite gelöscht{{end}}{{else}}Seite noch nicht vorhanden{{end}}{{else}}{{.Title}}{{end}}</h1>
 {{if .Path}}{{with .Data}}
-{{if and .Gone .NewPath}}<p>Diese Seite heißt jetzt <a href="{{seite .NewPath}}">{{.NewPath}}</a>.</p>
-{{else if .Gone}}<p>Diese Seite wurde gelöscht ({{template "wann" .Gone}}). <a href="/-/aenderung/{{.Gone.Nr}}">Löschung ansehen{{if $.Who.CanWrite}} und zurücknehmen{{end}}</a></p>
-{{else}}<p>Diese Seite ist noch nicht vorhanden.</p>{{end}}
+{{if and .Gone .NewPath}}<p class="vorspann">Diese Seite heißt jetzt <a href="{{seite .NewPath}}">{{.NewPath}}</a>.</p>
+{{else if .Gone}}<p class="vorspann">Die Seite „{{$.Title}}“ wurde gelöscht.</p><p>{{template "wann" .Gone}}. <a href="/-/aenderung/{{.Gone.Nr}}">Löschung ansehen{{if $.Who.CanWrite}} und zurücknehmen{{end}}</a></p>
+{{else}}<p class="vorspann">Die Seite „{{$.Title}}“ wurde noch nicht angelegt.</p>{{end}}
 {{with .FilesURL}}<p><a href="{{.}}">Vorhandene Anhänge ansehen</a></p>{{end}}
 {{if .References}}<p><a href="{{.Backlinks}}">{{.References}} {{if eq .References 1}}Seite verweist{{else}}Seiten verweisen{{end}} schon darauf</a></p>{{end}}
-{{if .CreateURL}}<p><a class="knopf" href="{{.CreateURL}}" data-taste="e">Seite anlegen</a></p>{{else if not $.Who.ID}}<p><a class="knopf" href="/-/anmelden?weiter={{$.Login}}">Anmelden und anlegen</a></p>{{end}}
-{{end}}{{else}}<p>Unter dieser Adresse gibt es nichts.</p>{{end}}
-<p><a href="/">Zur Startseite</a></p>
-</article>
+<p>{{if .CreateURL}}Du besitzt die erforderliche Berechtigung und kannst diese Seite jetzt anlegen.{{else if not $.Who.ID}}Melde dich an, falls du ein Konto für dieses Wiki besitzt.{{else}}Zum Anlegen fehlt dir die Berechtigung.{{end}}</p>
+{{end}}{{else}}<p class="vorspann">Unter dieser Adresse gibt es nichts.</p>{{end}}
+<p class="knoepfe">{{if .Path}}{{with .Data.CreateURL}}<a class="knopf" href="{{.}}" data-taste="e">{{icon "plus"}}Seite anlegen</a>{{end}}{{end}}{{if not .Who.ID}}<a class="knopf" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">{{icon "sign-in-alt"}}Anmelden</a>{{end}}<a class="knopf gold" href="/">{{icon "home"}}Zur Startseite</a><a class="knopf gold" href="/" data-zurueck hidden>{{icon "arrow-left"}}Zurück</a></p>
+</div></article>
 {{template "unten" .}}

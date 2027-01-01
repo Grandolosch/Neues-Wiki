@@ -1,24 +1,21 @@
 {{template "oben" .}}
-<article class="weit">{{$s := .Data.Set}}
-<header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-<form method="post" class="formular" data-warnen>
-<label class="feld">Wer darf lesen?<select name="lesen"><option value="0"{{if eq $s.Read 0}} selected{{end}}>Alle</option><option value="1"{{if eq $s.Read 1}} selected{{end}}>Registrierte</option><option value="2"{{if eq $s.Read 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Read 3}} selected{{end}}>Nur Admins</option></select></label>
+<article class="weit verwaltung">
+{{$s := .Data.Set}}<section class="kasten"><h1>Berechtigungs- und Registrierungseinstellungen</h1>
+<p>Lesen, Schreiben und Hochladen richten sich nach den Stufen Alle, Registrierte, Freigegebene und Admins. Freigaben erteilst du einzelnen Benutzern in der <a href="/-/benutzer">Benutzerverwaltung</a>.</p>
+<form method="post" data-warnen>
+<label class="feld">Lesezugriff<i class="pflicht"></i><select name="lesen"><option value="0"{{if eq $s.Read 0}} selected{{end}}>Alle</option><option value="1"{{if eq $s.Read 1}} selected{{end}}>Registrierte</option><option value="2"{{if eq $s.Read 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Read 3}} selected{{end}}>Nur Admins</option></select></label>
 <p class="hilfe">Seiten aus der Fußzeile, etwa Impressum und Datenschutz, bleiben für alle lesbar.</p>
-<label class="feld">Wer darf Seiten anlegen und bearbeiten?<select name="schreiben"><option value="2"{{if le $s.Write 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Write 3}} selected{{end}}>Nur Admins</option></select></label>
-<label class="feld">Wer darf Anhänge hochladen, ersetzen, umbenennen und löschen?<select name="hochladen"><option value="2"{{if le $s.Upload 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Upload 3}} selected{{end}}>Nur Admins</option></select></label>
-<h2>Registrierung</h2>
-<p class="haken"><label><input type="checkbox" name="registrierung" value="ja"{{if $s.Registration}} checked{{end}}> Neue Konten dürfen sich selbst registrieren</label>
-<label><input type="checkbox" name="sofort" value="ja"{{if $s.AutoApprove}} checked{{end}}> Neue Konten sind sofort freigegeben</label>
-<label><input type="checkbox" name="bestaetigen" value="ja"{{if $s.Confirm}} checked{{end}}{{if and (not .Data.Mail) (not $s.Confirm)}} disabled{{end}}> Neue Konten müssen ihre E-Mail-Adresse bestätigen</label></p>
-{{if not .Data.Mail}}<p class="hilfe">Bestätigungen und Benachrichtigungen brauchen einen <a href="/-/mail">eingerichteten E-Mail-Versand</a>.</p>{{end}}
-<h2>Benachrichtigungen per E-Mail</h2>
-<p class="haken"><label><input type="checkbox" name="mail_neu" value="ja"{{if $s.MailNew}} checked{{end}}> Neue Registrierung</label>
-<label><input type="checkbox" name="mail_anfrage" value="ja"{{if $s.MailRequest}} checked{{end}}> Neue Rechteanfrage</label>
-<label><input type="checkbox" name="mail_freigabe" value="ja"{{if $s.MailApproved}} checked{{end}}> Konto wurde freigegeben (geht an das Konto)</label></p>
-<label class="feld">Empfänger für Registrierungen und Anfragen<textarea name="empfaenger" rows="3" class="mehrzeilig">{{.Data.Recipients}}</textarea></label>
+<label class="feld">Schreibzugriff<i class="pflicht"></i><select name="schreiben"><option value="2"{{if le $s.Write 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Write 3}} selected{{end}}>Nur Admins</option></select></label>
+<label class="feld">Anhangsverwaltung / Hochladen<i class="pflicht"></i><select name="hochladen"><option value="2"{{if le $s.Upload 2}} selected{{end}}>Freigegebene</option><option value="3"{{if eq $s.Upload 3}} selected{{end}}>Nur Admins</option></select></label>
+<div class="haken"><label><input type="checkbox" name="registrierung" value="ja"{{if $s.Registration}} checked{{end}}> Registrierung erlauben</label><p class="hilfe">Ist die Registrierung abgeschaltet, können sich keine neuen Benutzer anmelden. Dies ist für öffentliche Wikis mit einem geschlossenen Bearbeiterkreis sinnvoll.</p></div>
+<div class="haken"><label><input type="checkbox" name="bestaetigen" value="ja"{{if $s.Confirm}} checked{{end}}{{if and (not .Data.Mail) (not $s.Confirm)}} disabled{{end}}> Registrierung erfordert eine E-Mail-Bestätigung</label><p class="hilfe">Ist diese Einstellung aktiv, müssen Benutzer ihre E-Mail-Adresse bestätigen, bevor das Konto nutzbar ist.{{if not .Data.Mail}} Dafür braucht das Wiki einen <a href="/-/mail">eingerichteten E-Mail-Versand</a>.{{end}}</p></div>
+<div class="haken"><label><input type="checkbox" name="sofort" value="ja"{{if $s.AutoApprove}} checked{{end}}> Neu registrierte Benutzer automatisch freigeben</label><p class="hilfe">Ist diese Einstellung aktiviert, werden neu registrierte Benutzer automatisch freigegeben.</p></div>
+<div class="haken"><label><input type="checkbox" name="mail_neu" value="ja"{{if $s.MailNew}} checked{{end}}> E-Mail bei neuen Registrierungen senden</label><p class="hilfe">Die unten festgelegten Empfänger erhalten eine E-Mail bei neuen Registrierungen.</p></div>
+<div class="haken"><label><input type="checkbox" name="mail_anfrage" value="ja"{{if $s.MailRequest}} checked{{end}}> E-Mail bei neuen Rechteanfragen senden</label></div>
+<label class="feld">Empfänger für Registrierungen und Rechteanfragen<textarea name="empfaenger" rows="3" class="mehrzeilig">{{.Data.Recipients}}</textarea></label>
 <p class="hilfe">Eine Adresse je Zeile. Ohne Angabe bekommen alle Admins die Mails.</p>
-<p><button class="knopf">Speichern</button></p>
-</form>
+<div class="haken"><label><input type="checkbox" name="mail_freigabe" value="ja"{{if $s.MailApproved}} checked{{end}}> Benutzer über die Freigabe benachrichtigen</label><p class="hilfe">Benutzer erhalten eine E-Mail, sobald ihr Konto freigegeben ist.</p></div>
+<p><button class="knopf">Einstellungen speichern</button></p>
+</form></section>
 </article>
 {{template "unten" .}}

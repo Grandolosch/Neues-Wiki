@@ -1,8 +1,8 @@
 {{template "oben" .}}
-<article class="weit">{{$d := .Data}}
-<header class="titel"><h1>{{.Title}}</h1>{{if $d.New.Exists}}<p class="zahl"><a href="/-/verlauf{{seite $d.New.Path}}">Alle Versionen</a></p>{{end}}</header>
-<div class="koepfe"><p>{{if $d.Old.NewHash}}<a href="/-/version/{{$d.Old.ID}}/{{$d.Before.Nr}}">Version {{$d.Before.Nr}}</a>{{else}}Version {{$d.Before.Nr}} (gelöscht){{end}}<br><span class="wann">{{template "wann" $d.Before}}</span></p>
-<p>{{if $d.New.NewHash}}<a href="/-/version/{{$d.New.ID}}/{{$d.After.Nr}}">Version {{$d.After.Nr}}</a>{{else}}Version {{$d.After.Nr}} (gelöscht){{end}}<br><span class="wann">{{template "wann" $d.After}}</span></p></div>
+<article class="weit">{{$d := .Data}}{{if $d.New.Exists}}{{template "krumen" $d.New.Path}}{{end}}
+<header class="titel"><h1>{{.Title}}</h1></header>
+<p>Vergleich von {{if $d.Old.NewHash}}<a class="chip" href="/-/version/{{$d.Old.ID}}/{{$d.Before.Nr}}">{{$d.Before.Nr}}</a>{{else}}<span class="chip">{{$d.Before.Nr}}</span> (gelöscht){{end}} <span class="wann">{{template "wann" $d.Before}}</span> mit {{if $d.New.NewHash}}<a class="chip" href="/-/version/{{$d.New.ID}}/{{$d.After.Nr}}">{{$d.After.Nr}}</a>{{else}}<span class="chip">{{$d.After.Nr}}</span> (gelöscht){{end}} <span class="wann">{{template "wann" $d.After}}</span></p>
 {{if $d.Same}}<p>Der Text ist in beiden Versionen gleich.</p>{{else}}{{template "vergleich" $d.Rows}}{{end}}
+{{if $d.New.Exists}}<p class="nach-tabelle"><a class="knopf zweit" href="/-/verlauf{{seite $d.New.Path}}">Versionsverlauf</a></p>{{end}}
 </article>
 {{template "unten" .}}

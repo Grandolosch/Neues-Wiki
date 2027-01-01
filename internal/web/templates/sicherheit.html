@@ -1,11 +1,10 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-<p>{{if .Data.Bad}}{{.Data.Bad}} {{if eq .Data.Bad 1}}Punkt verdient{{else}}Punkte verdienen{{end}} einen Blick, das Wichtigste steht oben.{{else}}Es gibt nichts zu beanstanden.{{end}}</p>
+<section class="kasten"><h2>Ergebnis</h2><p>{{if .Data.Bad}}{{.Data.Bad}} {{if eq .Data.Bad 1}}Punkt verdient{{else}}Punkte verdienen{{end}} einen Blick, das Wichtigste steht oben.{{else}}Es gibt nichts zu beanstanden.{{end}}</p>
 <ul class="befunde">{{range .Data.List}}<li class="befund-{{.Level}}"><strong class="stufe">{{if eq .Level "gut"}}✓ In Ordnung{{else if eq .Level "hoch"}}Hoch{{else if eq .Level "mittel"}}Mittel{{else}}Gering{{end}}</strong>
 <div><p><strong>{{.Title}}</strong></p>{{with .Text}}<p>{{.}}</p>{{end}}{{with .URL}}<p><a href="{{.}}">Ansehen</a></p>{{end}}</div></li>
 {{end}}</ul>
-<p class="hilfe">Geprüft werden nur Einstellungen, die das Wiki selbst kennt. Ob Betriebssystem und Docker aktuell sind, sieht es nicht.</p>
+<p class="hilfe">Geprüft werden nur Einstellungen, die das Wiki selbst kennt. Ob Betriebssystem und Docker aktuell sind, sieht es nicht.</p></section>
 </article>
 {{template "unten" .}}

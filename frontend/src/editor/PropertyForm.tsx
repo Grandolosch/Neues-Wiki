@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { loadJSON, offerSuggestions } from '../suggest'
 import { addValue, same, type Property } from './head'
+import { Sign } from './Toolbar'
 
 interface Props {
   rows: Property[]
@@ -11,22 +12,14 @@ interface Props {
 
 /** Je Kategorie eine Zeile mit entfernbaren Marken und einem Eingabefeld. */
 export function PropertyForm({ rows, canAdd, onChange }: Props) {
-  // Am Handy soll das Schreibfeld nicht unter dem Formular verschwinden.
-  const [open] = useState(() => matchMedia('(min-width: 700px)').matches)
-  const filled = rows.filter((r) => r.values.length > 0).length
   return (
-    <details className="eigenschaften formular-kasten" open={open}>
-      <summary>
-        Eigenschaften{' '}
-        <span className="zahl">
-          {filled} von {rows.length}
-        </span>
-      </summary>
+    <section className="eigenschaftsfelder" aria-labelledby="w-eigenschaften">
+      <h2 id="w-eigenschaften">Eigenschaften</h2>
       {rows.map((row) => (
         <Row key={row.name} row={row} onChange={(values) => onChange(rows.map((r) => (r === row ? { ...r, values } : r)))} />
       ))}
       {canAdd && <NewCategory rows={rows} onAdd={(name) => onChange([...rows, { name, values: [] }])} />}
-    </details>
+    </section>
   )
 }
 
@@ -59,8 +52,12 @@ function Row({ row, onChange }: { row: Property; onChange: (values: string[]) =>
 
   return (
     <div className="eigenschaft" role="group" aria-label={row.name}>
-      <span className="name">{row.name}</span>
+      <span className="name">
+        <Sign name="list-ul" />
+        {row.name}
+      </span>
       <div className="marken">
+        {row.values.length === 0 && <span className="wert">unbelegt</span>}
         {row.values.map((v) => (
           <span key={v} className="wert">
             {v}
@@ -83,7 +80,7 @@ function Row({ row, onChange }: { row: Property; onChange: (values: string[]) =>
             maxLength={200}
             autoComplete="off"
             aria-label={`${row.name}: Wert hinzufügen`}
-            placeholder={row.values.length ? 'weiterer Wert' : 'unbelegt'}
+            placeholder="Wert ergänzen …"
             onBlur={(e) => add(e.target.value)}
             onKeyDown={(e) => {
               const text = e.currentTarget.value
@@ -108,8 +105,8 @@ function NewCategory({ rows, onAdd }: { rows: Property[]; onAdd: (name: string) 
   const [error, setError] = useState('')
   if (name === null) {
     return (
-      <button type="button" className="klein-knopf" onClick={() => setName('')}>
-        Neue Kategorie
+      <button type="button" className="ergaenzen" onClick={() => setName('')}>
+        <span aria-hidden="true">＋</span>Eigenschaft hinzufügen
       </button>
     )
   }
@@ -129,7 +126,7 @@ function NewCategory({ rows, onAdd }: { rows: Property[]; onAdd: (name: string) 
         maxLength={60}
         autoFocus
         aria-label="Name der neuen Kategorie"
-        placeholder="Name der neuen Kategorie"
+        placeholder="Kategorie neu anlegen …"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {

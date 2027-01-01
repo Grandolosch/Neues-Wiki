@@ -1,20 +1,16 @@
 {{template "oben" .}}
-<article class="weit">{{$s := .Data.S}}
-<header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-<form method="post" class="formular" data-warnen>
-<label class="feld">Änderungsnachricht beim Speichern<select name="nachricht"><option value="pflicht"{{if eq $s.MessageMode "pflicht"}} selected{{end}}>Pflicht</option><option value="freiwillig"{{if eq $s.MessageMode "freiwillig"}} selected{{end}}>Freiwillig</option><option value="aus"{{if eq $s.MessageMode "aus"}} selected{{end}}>Nicht abfragen</option></select></label>
-<label class="feld">Text, wenn niemand etwas einträgt<input type="text" name="standard" value="{{$s.DefaultMessage}}" required maxlength="300"></label>
-<p class="hilfe"><code>{aktion}</code> steht für die Art der Änderung, <code>{seite}</code> für den Namen der Seite.</p>
-<h2>Seitennamen</h2>
-<p class="haken"><label><input type="checkbox" name="gross" value="ja"{{if $s.Capitalize}} checked{{end}}> Neue Seitennamen immer mit großem Anfangsbuchstaben</label>
-<label><input type="checkbox" name="unterstriche" value="ja"{{if $s.Underscores}} checked{{end}}> Unterstriche gelten als Leerzeichen</label></p>
-<p class="hilfe">Vorhandene Seiten behalten ihren Namen. Mit der zweiten Einstellung führen Links und Adressen wie <code>Tycho_Brahe</code> zur Seite „Tycho Brahe“.</p>
-<h2>Wiki-Links</h2>
-<label class="feld">Schreibweise<select name="reihenfolge"><option value="seite"{{if not $s.LabelFirst}} selected{{end}}>[[Seite|Text]]</option><option value="text"{{if $s.LabelFirst}} selected{{end}}>[[Text|Seite]]</option></select></label>
-<p class="hilfe">Diese Einstellung ändert nur, wie Links gelesen werden. Vorhandene Links mit eigenem Text zeigen nach dem Umstellen auf andere Seiten, bis sie umgeschrieben sind.</p>
-<p><button class="knopf">Speichern</button></p>
-<p class="hilfe">Ändern sich Unterstriche oder Schreibweise, bereitet das Wiki alle {{.Data.Pages}} Seiten neu auf. Das kann einige Sekunden dauern.</p>
-</form>
+<article class="weit verwaltung">
+{{$s := .Data.S}}<section class="kasten"><h1>Inhalts- und Bearbeitungseinstellungen</h1>
+<form method="post" data-warnen>
+<label class="feld">Commit-Nachricht<i class="pflicht"></i><select name="nachricht"><option value="pflicht"{{if eq $s.MessageMode "pflicht"}} selected{{end}}>Erforderlich</option><option value="freiwillig"{{if eq $s.MessageMode "freiwillig"}} selected{{end}}>Optional</option><option value="aus"{{if eq $s.MessageMode "aus"}} selected{{end}}>Deaktiviert</option></select></label>
+<p class="hilfe">Legt fest, ob beim Speichern einer Seite eine Nachricht zur Änderung verlangt wird.</p>
+<label class="feld breit-feld">Standardmäßige Commit-Nachricht<i class="pflicht"></i><input type="text" name="standard" value="{{$s.DefaultMessage}}" required maxlength="300"></label>
+<p class="hilfe">Gilt, wenn niemand etwas einträgt. <code>{aktion}</code> steht für die Art der Änderung, <code>{seite}</code> für den Namen der Seite.</p>
+<div class="haken"><label><input type="checkbox" name="gross" value="ja"{{if $s.Capitalize}} checked{{end}}> Neue Seitennamen immer mit großem Anfangsbuchstaben</label><p class="hilfe">Vorhandene Seiten behalten ihren Namen.</p></div>
+<div class="haken"><label><input type="checkbox" name="unterstriche" value="ja"{{if $s.Underscores}} checked{{end}}> Unterstriche als Leerzeichen behandeln</label><p class="hilfe">Links und Adressen wie <code>Tycho_Brahe</code> führen dann zur Seite „Tycho Brahe“.</p></div>
+<label class="feld">Darstellung der WikiLinks<i class="pflicht"></i><select name="reihenfolge"><option value="seite"{{if not $s.LabelFirst}} selected{{end}}>[[Seite|Titel]]</option><option value="text"{{if $s.LabelFirst}} selected{{end}}>[[Titel|Seite]]</option></select></label>
+<p class="hilfe">Diese Einstellung ändert nur, wie Links gelesen werden. Vorhandene Links mit eigenem Text zeigen nach dem Umstellen auf andere Seiten, bis sie umgeschrieben sind. Ändern sich Unterstriche oder Darstellung, bereitet das Wiki alle {{.Data.Pages}} Seiten neu auf. Das kann einige Sekunden dauern.</p>
+<p><button class="knopf">Einstellungen speichern</button></p>
+</form></section>
 </article>
 {{template "unten" .}}

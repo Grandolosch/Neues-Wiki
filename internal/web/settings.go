@@ -253,9 +253,9 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 }
 
 var settingParts = map[string]struct{ title, template string }{
-	"anwendung":    {"Anwendung", "anwendung.html"},
+	"anwendung":    {"Anwendungseinstellungen", "anwendung.html"},
 	"bearbeitung":  {"Inhalte und Bearbeitung", "bearbeitung.html"},
-	"seitenleiste": {"Seitenleiste", "seitenleiste.html"},
+	"seitenleiste": {"Seitenleisten-Einstellungen", "seitenleiste.html"},
 }
 
 func (s *Server) settingsPart(w http.ResponseWriter, r *http.Request) {
@@ -325,16 +325,19 @@ func (s *Server) readSettings(r *http.Request, part string) (func(*config.Settin
 		}, nil
 	}
 	_ = r.ParseForm()
-	titles, targets, icons, lines := r.PostForm["titel"], r.PostForm["ziel"], r.PostForm["zeichen"], r.PostForm["linie"]
-	if len(titles) != len(targets) || len(titles) != len(icons) || len(titles) != len(lines) {
+	titles, targets, icons := r.PostForm["titel"], r.PostForm["ziel"], r.PostForm["zeichen"]
+	if len(titles) != len(targets) || len(titles) != len(icons) {
 		return nil, wiki.UserError("Das Menü kam unvollständig an.")
 	}
 	menu := []config.MenuItem{}
 	for i := range titles {
-		if lines[i] == "" && strings.TrimSpace(titles[i]+targets[i]) == "" {
-			continue // leere Zeile
+		target := strings.TrimSpace(targets[i])
+		switch {
+		case target == "---":
+			menu = append(menu, config.MenuItem{Line: true})
+		case strings.TrimSpace(titles[i]) != "" || target != "": // sonst leere Zeile
+			menu = append(menu, config.MenuItem{Title: titles[i], Target: targets[i], Symbol: icons[i]})
 		}
-		menu = append(menu, config.MenuItem{Title: titles[i], Target: targets[i], Symbol: icons[i], Line: lines[i] != ""})
 	}
 	hidden := []string{}
 	for _, l := range config.QuickLinks {

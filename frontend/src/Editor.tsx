@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { post, message } from './editor/api'
 import { Field, type Status, type Writer } from './editor/Field'
-import { Helper, type Panel } from './editor/Helper'
+import { Helper } from './editor/Helper'
+import { MarkdownHelp } from './editor/MarkdownHelp'
 import { headOf, rowsOf, type Property } from './editor/head'
 import { PropertyForm } from './editor/PropertyForm'
-import { Toolbar } from './editor/Toolbar'
+import { Sign, Toolbar } from './editor/Toolbar'
 import { UploadDialog } from './editor/UploadDialog'
 import { remember } from './cookie'
 import { enhance } from './enhance'
@@ -93,7 +95,8 @@ function Start({ page }: { page: PageData }) {
     }
   }
   return (
-    <section aria-labelledby="w-entwurf">
+    <section aria-labelledby="w-entwurf" className="bearbeitung">
+      <h1>{nameOf(page.path)}</h1>
       <div className="meldung">
         <h2 id="w-entwurf">Du hast hier noch einen Entwurf</h2>
         <p>
@@ -125,7 +128,8 @@ function Start({ page }: { page: PageData }) {
   )
 }
 
-const wide = matchMedia('(min-width: 1100px)')
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+const header = document.getElementById('w-werkzeuge')!
 
 function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; cursor?: number; fromDraft?: boolean }) {
   const original = { head: page.head.head, props: page.head.props ?? [] }
@@ -140,13 +144,14 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>({ undo: false, redo: false, table: false })
-  const [panel, setPanel] = useState<Panel | null>(() => (wide.matches && document.documentElement.dataset.verzeichnis !== 'zu' ? 'anhaenge' : null))
+  const [side, setSide] = useState(document.documentElement.dataset.verzeichnis !== 'zu')
+  const [help, setHelp] = useState(false)
   const [incoming, setIncoming] = useState<File[]>([])
   const [filesChanged, setFilesChanged] = useState(0)
   const writer = useRef<Writer>(null)
   const tools = useRef<HTMLDivElement>(null)
   const previewBox = useRef<HTMLDivElement>(null)
-  const noteField = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
   const scroll = useRef(0)
   const leaving = useRef(false)
   const dirty = text !== page.saved
@@ -214,9 +219,18 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     if (preview && previewBox.current) enhance(previewBox.current)
   }, [preview])
 
-  function choosePanel(next: Panel | null) {
-    setPanel(next)
-    if (wide.matches) remember('verzeichnis', next ? null : 'zu')
+  function toggleSide() {
+    remember('verzeichnis', side ? 'zu' : null)
+    setSide(!side)
+  }
+
+  /** Vor dem Speichern fragt ein Fenster nach der Nachricht zur Änderung. */
+  function ask() {
+    if (busy || conflict) return
+    if (page.messageMode === 'aus') return void save()
+    setError('')
+    dialog.current?.showModal()
+    dialog.current?.querySelector('input')?.focus()
   }
 
   async function togglePreview() {
@@ -238,12 +252,6 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
   /** over nennt den Stand, den die eigene Fassung bewusst ersetzt. */
   async function save(over?: Conflict) {
     if (busy) return
-    if (page.messageMode === 'pflicht' && !note.trim()) {
-      setPreview(null)
-      setError('Bitte beschreibe kurz, was du geändert hast.')
-      noteField.current?.focus()
-      return
-    }
     setError('')
     setBusy(true)
     // Ein Entwurf, der noch unterwegs ist, käme sonst nach dem Speichern an.
@@ -254,6 +262,7 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
       const target = over ? { id: over.id, base: over.base } : { id: page.id, base: page.base }
       const { status, data } = await post('/-/api/speichern', { ...target, path: page.path, text, message: note })
       if (status === 409) {
+        dialog.current?.close()
         if (editing) scroll.current = window.scrollY
         setPreview(null)
         stored.current = text // der Server hat ihn als Entwurf gesichert
@@ -273,14 +282,14 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === ']' && isShortcut(e) && editing) choosePanel(panel ? null : 'anhaenge')
+      if (e.key === ']' && isShortcut(e) && editing) toggleSide()
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
       if (e.key === 's') {
         e.preventDefault()
-        if (!conflict) void save()
+        if (!dialog.current?.open) ask()
       } else if (e.key === 'p') {
         e.preventDefault()
-        if (!conflict && !busy) void togglePreview()
+        if (!conflict && !busy && !dialog.current?.open) void togglePreview()
       } else if (e.key === 'f' && editing && !e.defaultPrevented) {
         e.preventDefault()
         writer.current?.search()
@@ -296,102 +305,109 @@ function Editor({ page, cursor = 0, fromDraft = false }: { page: PageData; curso
     </p>
   )
 
+  const askOpen = () => dialog.current?.open
   return (
     <>
-      {conflict && (
+      {createPortal(
         <>
-          {problem}
-          <ConflictView conflict={conflict} own={text} busy={busy} onBack={() => setConflict(null)} onReplace={() => void save(conflict)} />
-        </>
-      )}
-    <form
-      hidden={!!conflict}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      {page.oldVersion > 0 && (
-        <p className="meldung">Du bearbeitest Version {page.oldVersion}. Beim Speichern wird sie zur neuen aktuellen Version.</p>
-      )}
-      {preview && (
-        <div className="vorschau" ref={previewBox}>
-          <p className="hilfe">Vorschau, noch nicht gespeichert</p>
-          {preview.headings.length > 1 && (
-            <details className="verzeichnis klein immer">
-              <summary>Auf dieser Seite</summary>
-              <ol>
-                {preview.headings.map((h) => (
-                  <li key={h.id}>
-                    <a href={'#' + encodeURIComponent(h.id)}>{h.text}</a>
-                  </li>
-                ))}
-              </ol>
-            </details>
+          <Toolbar writer={writer} status={status} off={!editing} />
+          <span className="rechts" />
+          {!conflict && (
+            <>
+              <a className="symbol gefahr" href={page.cancelURL} aria-label="Abbrechen" title="Abbrechen">
+                <Sign name="window-close" />
+              </a>
+              <button type="button" className="symbol gut" disabled={busy} aria-label="Speichern" title="Speichern (Strg + S)" onClick={ask}>
+                <Sign name="save" />
+              </button>
+              <button type="button" className="symbol haupt" disabled={busy} aria-label={preview ? 'Bearbeiten' : 'Vorschau'} title={(preview ? 'Bearbeiten' : 'Vorschau') + ' (Strg + P)'} onClick={() => void togglePreview()}>
+                <Sign name={preview ? 'pencil-alt' : 'far-eye'} />
+              </button>
+            </>
           )}
-          {/* Der Server hat gefährliche Bestandteile schon entfernt. */}
-          <div dangerouslySetInnerHTML={{ __html: preview.props }} />
-          <div className="text" dangerouslySetInnerHTML={{ __html: preview.html }} />
-        </div>
+        </>,
+        header,
       )}
-      <div hidden={!!preview}>
-        {page.head.problem && <p className="meldung">{page.head.problem}</p>}
-        {showForm && <PropertyForm rows={rows} canAdd={page.addCategory} onChange={setRows} />}
-        <div className="werkzeuge">
-          <Toolbar writer={writer} status={status} panel={panel} onPanel={choosePanel} />
-          <div ref={tools} className="suche" />
-        </div>
-        <div className="schreibbereich">
-          <Field
-            ref={writer}
-            text={body}
-            cursor={Math.max(0, cursor - original.head.length)}
-            nonce={page.nonce}
-            tools={tools}
-            onText={setBody}
-            onStatus={setStatus}
-            onFiles={page.upload ? setIncoming : undefined}
-          />
-          {panel && (
-            <Helper
-              panel={panel}
-              path={page.path}
-              labelFirst={page.labelFirst}
-              changed={filesChanged}
-              writer={writer}
-              onPanel={choosePanel}
+      {!askOpen() && problem}
+      {conflict && <ConflictView conflict={conflict} own={text} busy={busy} onBack={() => setConflict(null)} onReplace={() => void save(conflict)} />}
+      <div hidden={!!conflict}>
+        {page.oldVersion > 0 && (
+          <p className="meldung">Du bearbeitest Version {page.oldVersion}. Beim Speichern wird sie zur neuen aktuellen Version.</p>
+        )}
+        {preview && (
+          <div className="vorschau" ref={previewBox}>
+            <div>
+              <h1>{nameOf(page.path)}</h1>
+              {/* Der Server hat gefährliche Bestandteile schon entfernt. */}
+              <div dangerouslySetInnerHTML={{ __html: preview.props }} />
+              <div className="text" dangerouslySetInnerHTML={{ __html: preview.html }} />
+            </div>
+            {preview.headings.length > 1 && (
+              <details className="verzeichnis klein immer" open>
+                <summary>Auf dieser Seite</summary>
+                <ol>
+                  {preview.headings.map((h) => (
+                    <li key={h.id} className={'e' + h.level}>
+                      <a href={'#' + encodeURIComponent(h.id)}>{h.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </div>
+        )}
+        <div className={side ? 'bearbeitung zweispaltig' : 'bearbeitung'} hidden={!!preview}>
+          <div>
+            <h1>{nameOf(page.path)}</h1>
+            {page.head.problem && <p className="meldung">{page.head.problem}</p>}
+            {showForm && <PropertyForm rows={rows} canAdd={page.addCategory} onChange={setRows} />}
+            <div ref={tools} className="suche" />
+            <Field
+              ref={writer}
+              text={body}
+              cursor={Math.max(0, cursor - original.head.length)}
+              nonce={page.nonce}
+              tools={tools}
+              onText={setBody}
+              onStatus={setStatus}
               onFiles={page.upload ? setIncoming : undefined}
             />
+            <p className="schreibfuss">
+              <button type="button" className="klein-knopf" aria-expanded={help} onClick={() => setHelp(!help)}>
+                <Sign name="markdown" /> Markdown-Syntax
+              </button>
+              <span className="hilfe" role="status">
+                {draftState}
+              </span>
+            </p>
+            {help && <MarkdownHelp labelFirst={page.labelFirst} onClose={() => setHelp(false)} />}
+          </div>
+          {side && (
+            <Helper path={page.path} id={page.id} labelFirst={page.labelFirst} changed={filesChanged} writer={writer} onFiles={page.upload ? setIncoming : undefined} />
           )}
         </div>
       </div>
-      <div className="speicherleiste">
-        {problem}
-        {page.messageMode !== 'aus' && (
-          <input
-            ref={noteField}
-            type="text"
-            value={note}
-            maxLength={500}
-            aria-label="Änderungsnachricht"
-            placeholder={page.messageMode === 'pflicht' ? 'Was hast du geändert?' : 'Was hast du geändert? (freiwillig)'}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        )}
-        <div className="knoepfe">
-          <button className="knopf" disabled={busy} title="Speichern (Strg + S)">
+      <dialog ref={dialog} className="dialog speichern" aria-labelledby="w-speichern" onClose={() => !busy && writer.current?.focus()}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <button type="button" className="schliessen" aria-label="Schließen" onClick={() => dialog.current?.close()}>
+            ×
+          </button>
+          <h2 id="w-speichern">{nameOf(page.path)} speichern</h2>
+          {problem}
+          <label className="feld">
+            Commit-Nachricht
+            <input type="text" value={note} maxLength={500} required={page.messageMode === 'pflicht'} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button className="knopf" disabled={busy}>
             Speichern
           </button>
-          <button type="button" className="knopf zweit" disabled={busy} title="Vorschau (Strg + P)" onClick={() => void togglePreview()}>
-            {preview ? 'Weiter bearbeiten' : 'Vorschau'}
-          </button>
-          <a href={page.cancelURL}>Abbrechen</a>
-          <span className="hilfe" role="status">
-            {draftState}
-          </span>
-        </div>
-      </div>
-    </form>
+        </form>
+      </dialog>
       {incoming.length > 0 && (
         <UploadDialog
           files={incoming}

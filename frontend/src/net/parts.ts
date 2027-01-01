@@ -1,4 +1,5 @@
 import cytoscape from 'cytoscape'
+import { icon } from '../icons'
 import { paint, type Style } from './colors'
 
 // Cytoscape legt sonst eigene Stilangaben in die Seite, was die Schutzregel des
@@ -53,14 +54,16 @@ export function keep(name: string, value: object) {
 export function checkbox(label: string, on: boolean, change: (on: boolean) => void): HTMLLabelElement {
   const input = make('input', { type: 'checkbox', checked: on })
   input.addEventListener('change', () => change(input.checked))
-  return make('label', {}, input, label)
+  return make('label', { className: 'schaltzeile' }, label, input)
 }
 
 export function slider(label: string, value: number, [min, max, step]: readonly [number, number, number], change: (value: number) => void, show?: (value: number) => string): HTMLLabelElement {
   const input = make('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) })
-  const text = make('span', { textContent: show ? show(value) : label })
+  const text = make('span', {}, label)
+  const number = make('output', { textContent: show?.(value) ?? '' })
+  if (show) text.append(number)
   input.addEventListener('input', () => {
-    if (show) text.textContent = show(input.valueAsNumber)
+    if (show) number.textContent = show(input.valueAsNumber)
     change(input.valueAsNumber)
   })
   return make('label', {}, text, input)
@@ -69,37 +72,53 @@ export function slider(label: string, value: number, [min, max, step]: readonly 
 export function select(label: string, value: string, choices: Choice[], change: (id: string) => void): HTMLLabelElement {
   const box = make('select', {}, ...choices.map((c) => make('option', { value: c.id, textContent: c.name, selected: c.id === value })))
   box.addEventListener('change', () => change(box.value))
-  return make('label', {}, label, box)
+  return make('label', {}, make('span', {}, label), box)
 }
 
-/** Aufklappbares Feld in der Leiste. Escape und ein Klick daneben schließen es. */
-export function menu(label: string): [HTMLDetailsElement, HTMLDivElement] {
-  const inside = make('div')
-  const box = make('details', { className: 'netzmenue' }, make('summary', { textContent: label }), inside)
-  document.addEventListener('pointerdown', (e) => {
-    if (box.open && !box.contains(e.target as Node)) box.open = false
+/** Rundes Zahnrad und das Feld mit den Einstellungen. Escape schließt es. */
+export function settingsPanel(): { gear: HTMLButtonElement; panel: HTMLElement; form: HTMLDivElement } {
+  const gear = make('button', { type: 'button', className: 'netzrad', title: 'Graph-Einstellungen' }, icon('cog'))
+  gear.setAttribute('aria-label', 'Graph-Einstellungen')
+  const form = make('div')
+  const x = make('button', { type: 'button' }, icon('times'))
+  x.setAttribute('aria-label', 'Einstellungen schließen')
+  const panel = make('section', { className: 'netzmenue', hidden: true }, make('header', {}, make('strong', { textContent: 'Graph-Einstellungen' }), x), form)
+  panel.setAttribute('aria-label', 'Graph-Einstellungen')
+  const show = (open: boolean) => {
+    panel.hidden = !open
+    gear.setAttribute('aria-expanded', String(open))
+  }
+  show(false)
+  gear.addEventListener('click', () => show(!!panel.hidden))
+  x.addEventListener('click', () => {
+    show(false)
+    gear.focus()
   })
-  box.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !box.open) return
+  panel.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
     e.stopPropagation()
-    box.open = false
-    box.querySelector('summary')?.focus()
+    show(false)
+    gear.focus()
   })
-  return [box, inside]
+  return { gear, panel, form }
 }
 
-export function button(label: string, click: () => void): HTMLButtonElement {
-  const b = make('button', { type: 'button', className: 'klein-knopf', textContent: label })
+export function button(label: string, click: () => void, className = '', picture?: Node): HTMLButtonElement {
+  const b = make('button', { type: 'button', className })
+  if (picture) b.append(picture, ' ')
+  b.append(label)
   b.addEventListener('click', click)
   return b
 }
 
-/** Klappbarer Kasten unten links, der sich merkt, ob er offen ist. */
-export function legendBox(open: boolean, change: (open: boolean) => void): [HTMLDetailsElement, HTMLDivElement] {
+/** Klappbarer Kasten unten rechts, der sich merkt, ob er offen ist. */
+export function legendBox(open: boolean, change: (open: boolean) => void): [HTMLDetailsElement, HTMLDivElement, HTMLElement] {
   const inside = make('div')
-  const box = make('details', { className: 'netzlegende', open }, make('summary', { textContent: 'Legende' }), inside)
+  const title = make('strong', { textContent: 'Legende' })
+  const box = make('details', { className: 'netzlegende', open }, make('summary', {}, title), inside)
   box.addEventListener('toggle', () => change(box.open))
-  return [box, inside]
+  return [box, inside, title]
 }
 
 /** Löst eine Farbe des Stylesheets auf, damit die Zeichenfläche sie versteht. */

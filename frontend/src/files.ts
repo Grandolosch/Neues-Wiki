@@ -12,7 +12,7 @@ export function enableCopying() {
   }
 }
 
-async function copy(text: string) {
+export async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text)
     return true

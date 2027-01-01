@@ -1,13 +1,13 @@
 {{template "oben" .}}
-<article class="weit">
-<header class="titel"><h1>{{.Title}}</h1></header>
+<article class="weit">{{$write := .Who.CanWrite}}
+<header class="kopfreihe titel"><h1>{{.Title}}</h1><div class="feedzeile">{{template "blaettern" .}}<p>{{icon "rss"}} <a href="/-/aenderungen.rss">rss</a> | <a href="/-/aenderungen.atom">atom</a></p></div></header>
 {{if .Data}}<div class="breit-tabelle"><table class="versionen">
-<thead><tr><th>Datum</th><th>Autor</th><th>Seiten</th><th>Nachricht</th></tr></thead>
+<thead><tr><th>Datum</th><th>Autor</th><th>Dateien</th><th>Nachricht</th></tr></thead>
 <tbody>{{range .Data}}<tr>
-<td class="fest"><time datetime="{{iso .Time}}">{{zeit .Time}}</time></td>
+<td class="fest"><time datetime="{{iso .Time}}">{{zeit .Time}}</time> <a class="chip" href="/-/aenderung/{{.Nr}}">{{.Nr}}</a>{{if $write}}<a class="zurueckholen" href="/-/aenderung/{{.Nr}}#zuruecknehmen" title="Änderung zurücknehmen" aria-label="Änderung {{.Nr}} zurücknehmen">{{icon "undo"}}</a>{{end}}</td>
 <td>{{.Author}}</td>
-<td><ul>{{range .Shown}}<li>{{template "betroffen" .}}</li>{{end}}{{if .More}}<li>und {{.More}} weitere</li>{{end}}</ul></td>
-<td><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a></td>
+<td><ul>{{range .Shown}}<li>{{if .Exists}}<a href="{{.URL}}" title="{{.Action}}">{{.Label}}</a>{{else}}<span title="{{.Action}}">{{.Label}}</span>{{end}}</li>{{end}}{{if .More}}<li>und {{.More}} weitere</li>{{end}}</ul></td>
+<td>{{or .Message "-/-"}}</td>
 </tr>{{end}}</tbody></table></div>{{else}}<p>Es gibt noch keine Änderungen.</p>{{end}}
 {{template "blaettern" .}}
 </article>

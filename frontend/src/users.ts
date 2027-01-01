@@ -1,4 +1,4 @@
-/** Benutzerliste: Häkchen, Gruppe und Ziehen mit der Maus speichern sofort. */
+/** Benutzerliste: Häkchen und Ziehen mit der Maus speichern sofort. */
 
 interface Saved {
   approved: boolean
@@ -22,7 +22,7 @@ async function store(row: HTMLElement, change: { field: string; on?: boolean; gr
     })
     const data = (await response.json().catch(() => null)) as (Saved & { error?: string }) | null
     if (response.ok && data) {
-      say('Gespeichert: ' + (row.querySelector('a')?.textContent ?? ''))
+      say('Gespeichert: ' + (row.querySelector('[data-name]')?.textContent ?? ''))
       return data
     }
     say(data?.error ?? `Das Wiki meldet einen Fehler (${response.status}).`, true)
@@ -34,27 +34,18 @@ async function store(row: HTMLElement, change: { field: string; on?: boolean; gr
 
 export function mountUsers(list: HTMLElement) {
   const box = (row: HTMLElement, name: string) => row.querySelector<HTMLInputElement>(`input[name="${name}"]`)
-  const groupField = (row: HTMLElement) => row.querySelector<HTMLSelectElement>('select[name="gruppe"]')
 
   async function move(row: HTMLElement, group: number) {
-    const from = row.closest<HTMLElement>('[data-gruppe]')
     const saved = await store(row, { field: 'gruppe', group })
-    const now = saved ? String(saved.group) : (from?.dataset.gruppe ?? '0')
-    const field = groupField(row)
-    if (field) field.value = now
     if (!saved) return
-    const target = list.querySelector(`[data-gruppe="${now}"] tbody`)
-    if (!target) return location.reload() // „Ohne Gruppe“ war leer und fehlt deshalb
-    const focused = row.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null
-    target.append(row)
-    focused?.focus()
+    list.querySelector(`[data-gruppe="${saved.group}"]`)?.append(row)
+    for (const part of list.querySelectorAll('[data-gruppe]')) part.querySelector('small')!.textContent = String(part.querySelectorAll('[data-konto]').length)
   }
 
   list.addEventListener('change', (e) => {
-    const field = e.target as HTMLInputElement | HTMLSelectElement
+    const field = e.target as HTMLInputElement
     const row = field.closest<HTMLElement>('[data-konto]')
     if (!row) return
-    if (field instanceof HTMLSelectElement) return void move(row, Number(field.value))
     const on = field.checked
     void store(row, { field: field.name, on }).then((saved) => {
       if (!saved) {
@@ -76,7 +67,7 @@ export function mountUsers(list: HTMLElement) {
   }
   list.addEventListener('dragstart', (e) => {
     dragged = (e.target as HTMLElement).closest<HTMLElement>('[data-konto]')
-    if (dragged) e.dataTransfer?.setData('text/plain', dragged.querySelector('a')?.textContent ?? '')
+    if (dragged) e.dataTransfer?.setData('text/plain', dragged.querySelector('[data-name]')?.textContent ?? '')
   })
   list.addEventListener('dragover', (e) => {
     if (!dragged || !section(e)) return

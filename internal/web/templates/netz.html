@@ -1,6 +1,6 @@
 {{template "oben" .}}
-<article class="weit netzansicht">
-<header class="titel"><p class="art"><a href="{{.Data.URL}}">Zur Seite „{{.Data.Title}}“</a></p><h1>{{.Title}}</h1></header>
-<div class="netzkasten" id="w-netz" data-netz-seite="{{.Data.Path}}" data-allein><noscript><p>Das Netz braucht JavaScript. Dieselben Verbindungen stehen als <a href="{{.Data.Linked}}">Liste der verlinkten Seiten</a> bereit.</p></noscript></div>
-</article>
+<section class="weit netzkasten" id="w-netz" data-netz-seite="{{.Data.Path}}" data-allein data-art="{{.Data.Kind.Name}}">
+<header class="netzkopf"><div><h1>Graph von {{.Data.Title}}</h1><p>Direkte und weitere Verbindungen von <a href="{{.Data.URL}}">{{.Data.Title}}</a>.</p></div></header>
+<noscript><p>Das Netz braucht JavaScript. Dieselben Verbindungen stehen als <a href="{{.Data.Linked}}">Liste der verlinkten Seiten</a> bereit.</p></noscript>
+</section>
 {{template "unten" .}}

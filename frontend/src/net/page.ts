@@ -1,9 +1,10 @@
 import type { Core, ElementDefinition, NodeSingular } from 'cytoscape'
 import { remember } from '../cookie'
+import { icon } from '../icons'
 import { loadJSON, offerSuggestions } from '../suggest'
 import { isDark, onThemeChange } from '../theme'
 import { picture, ramp, type Style } from './colors'
-import { button, checkbox, colorOf, connections, count, cytoscape, keep, legendBox, make, mark, menu, openPage, remembered, select, shapesFor, slider, stepName, stepOf, steps, wantsNewTab, type Choice, type Kind, type Shape } from './parts'
+import { button, checkbox, colorOf, connections, count, cytoscape, keep, legendBox, make, mark, openPage, remembered, select, settingsPanel, shapesFor, slider, stepName, stepOf, steps, wantsNewTab, type Choice, type Kind, type Shape } from './parts'
 
 interface Node {
   title: string
@@ -27,6 +28,12 @@ interface Answer {
   models: Choice[]
 }
 
+interface Hit {
+  title: string
+  path: string
+  kind: string
+}
+
 const defaults = {
   levels: 1,
   edges: true,
@@ -44,7 +51,7 @@ const defaults = {
 const none = 'ohne Angabe'
 
 /** Zeichnet das Netz einer Seite in box, neben dem Text oder als eigene Ansicht. */
-export function showPageNet(box: HTMLElement, close?: () => void) {
+export function showPageNet(box: HTMLElement) {
   const path = box.dataset.netzSeite ?? ''
   const address = path.split('/').map(encodeURIComponent).join('/')
   const alone = 'allein' in box.dataset
@@ -56,39 +63,41 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
   const hidden = new Set<string>() // ausgeblendete Werte im Farbmodus einer Eigenschaft
 
   // Aufbau der Ansicht
+  const head = box.querySelector<HTMLElement>('.netzkopf') ?? make('header', { className: 'netzkopf' }, make('h2', { textContent: 'Graph von ' + path.slice(path.lastIndexOf('/') + 1) }))
   const bar = make('div', { className: 'netzleiste' })
   const area = make('div', { className: 'netzflaeche' })
   const drawing = make('div', { className: 'zeichnung' })
-  const hint = make('p', { className: 'netzhinweis', textContent: 'Lädt …' })
+  const hint = make('p', { className: 'netzhinweis', textContent: 'Beziehungen werden geladen …' })
   const tip = make('div', { className: 'netztipp', hidden: true })
   const status = make('p', { className: 'netzstand' })
   status.setAttribute('role', 'status')
-  const [legend, legendList] = legendBox(set.legend, (open) => save('legend', open))
-  const [settings, form] = menu('Einstellungen')
+  const [legend, legendList, legendTitle] = legendBox(set.legend, (open) => save('legend', open))
+  const { gear, panel, form } = settingsPanel()
   area.append(drawing, hint, tip, legend)
   if (alone) {
-    const input = make('input', { type: 'search', placeholder: 'Netz einer anderen Seite', autocomplete: 'off' })
+    const input = make('input', { type: 'search', placeholder: `${box.dataset.art} suchen`, autocomplete: 'off' })
     input.setAttribute('aria-label', 'Netz einer anderen Seite öffnen')
-    bar.append(make('div', { className: 'suchfeld' }, input))
-    offerSuggestions<{ title: string; path: string; kind: string }>(input, {
-      min: 2,
-      load: (q, signal) => loadJSON('/-/api/vorschlaege?suche=' + encodeURIComponent(q), signal),
-      label: (hit) => [hit.title, hit.kind],
-      choose: (hit, tab) => openPage('/-/netz/' + hit.path.split('/').map(encodeURIComponent).join('/'), tab),
+    const open = (to: string, tab: boolean) => openPage('/-/netz/' + to.split('/').map(encodeURIComponent).join('/'), tab)
+    const look = (q: string, signal?: AbortSignal) => loadJSON<Hit[]>('/-/api/vorschlaege?suche=' + encodeURIComponent(q), signal)
+    offerSuggestions<Hit>(input, { min: 2, load: look, label: (hit) => [hit.title, hit.kind], choose: (hit, tab) => open(hit.path, tab) })
+    const levels = make('select', {}, ...[1, 2, 3, 4, 5].map((n) => make('option', { value: String(n), textContent: count(n, 'Ebene', 'Ebenen'), selected: n === set.levels })))
+    levels.setAttribute('aria-label', 'Umkreis')
+    levels.addEventListener('change', () => {
+      save('levels', Number(levels.value))
+      if (data) fillForm(data)
+      void load()
     })
-  } else {
-    bar.append(make('strong', { textContent: 'Netz' }))
+    const go = button('Umgebung anzeigen', () => {
+      const q = input.value.trim()
+      if (q) void look(q).then((hits) => hits[0] && open(hits[0].path, false))
+    }, 'haupt')
+    bar.append(make('div', { className: 'suchfeld' }, input), levels, go, button('Ansicht einpassen', () => fit(true)))
   }
-  bar.append(settings, button('Ansicht einpassen', () => fit(true)))
-  if (!alone) {
-    bar.append(make('a', { className: 'klein-knopf', href: '/-/netz/' + address, textContent: 'Groß' }))
-    const x = make('button', { type: 'button', className: 'schliessen', textContent: '×', title: 'Netz schließen (n)' })
-    x.setAttribute('aria-label', 'Netz schließen')
-    x.addEventListener('click', () => close?.())
-    bar.append(x)
-  }
-  box.replaceChildren(bar, area, status)
-  if (!alone) box.append(divider())
+  bar.append(gear)
+  head.append(bar)
+  box.replaceChildren(head, status, area, panel)
+  if (alone) box.append(make('p', { className: 'netzhilfe', textContent: 'Mausrad: zoomen · Ziehen: verschieben · Linksklick: Seite öffnen · Umschalt + Linksklick oder mittlere Maustaste: separat öffnen' }))
+  else box.append(divider())
 
   function save<K extends keyof typeof defaults>(key: K, value: (typeof defaults)[K]) {
     set[key] = value
@@ -103,32 +112,28 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
       then()
     }
     const colors: Choice[] = [
-      { id: 'status', name: 'Seitenstatus' },
+      { id: 'status', name: 'Vorhanden oder noch nicht angelegt' },
       ...d.colors.map((c) => ({ id: 'e:' + c, name: c })),
-      { id: 'entfernung', name: 'Entfernung' },
+      { id: 'entfernung', name: 'Entfernung zur Hauptseite' },
       { id: 'anzahl', name: 'Anzahl der Verbindungen' },
     ]
     if (!colors.some((c) => c.id === set.color)) set.color = 'status'
+    const percent = (n: number) => `${Math.round(n)} %`
     form.replaceChildren(
-      slider('', set.levels, [1, 5, 1], change('levels', () => void load()), (n) => `Umkreis: ${count(n, 'Ebene', 'Ebenen')}`),
-      select('Farben', set.color, colors, (id) => {
+      slider('Umkreis', set.levels, [1, 5, 1], change('levels', () => void load()), String),
+      ...(d.models.length > 1 ? [select('Layoutmodell', set.model, d.models, change('model', () => void load(true)))] : []),
+      select('Ansichtsmodus', set.color, colors, (id) => {
         hidden.clear()
         change('color', restyle)(id)
       }),
-      ...(d.models.length > 1 ? [select('Anordnung', set.model, d.models, change('model', () => void load(true)))] : []),
-      checkbox('Verbindungen', set.edges, change('edges', restyle)),
-      checkbox('Richtungspfeile', set.arrows, change('arrows', restyle)),
-      checkbox('Alle Namen', set.names, change('names', restyle)),
-      ...(others.length ? [checkbox(others.join(' und '), set.others, change('others', () => void load()))] : []),
+      ...(others.length ? [checkbox(others.join(' und ') + ' anzeigen', set.others, change('others', () => void load()))] : []),
       checkbox(`Noch nicht angelegte ${main.plural}`, set.missing, change('missing', () => void load())),
-      slider('Punktgröße', set.size, [0.5, 2, 0.1], change('size', restyle)),
-      slider('Abstand', set.distance, [0.5, 2.5, 0.1], change('distance', spread)),
-      button('Auf Vorgaben zurücksetzen', () => {
-        Object.assign(set, defaults, { legend: set.legend })
-        keep('netz', set)
-        hidden.clear()
-        void load(true)
-      }),
+      checkbox('Verbindungen anzeigen', set.edges, change('edges', restyle)),
+      checkbox('Verbindungsrichtung anzeigen', set.arrows, change('arrows', restyle)),
+      checkbox('Alle Namen anzeigen', set.names, change('names', restyle)),
+      slider('Knotengröße', set.size * 100, [30, 300, 5], (n) => change('size', restyle)(n / 100), percent),
+      slider('Knotenabstand', set.distance * 50, [15, 100, 5], (n) => change('distance', spread)(n / 50), percent),
+      button('Ansicht einpassen', () => fit(true), 'einpassen', icon('expand-arrows-alt')),
     )
   }
 
@@ -144,7 +149,7 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
       const first = !data
       data = d
       shapes = shapesFor(d.kinds)
-      if (first || !settings.open) fillForm(d)
+      if (first || panel.hidden) fillForm(d)
       hint.hidden = true
       build()
       if (refit) {
@@ -163,7 +168,7 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
   function build() {
     const d = data!
     const elements: ElementDefinition[] = d.nodes.map((n, i) => ({ data: { id: String(i), title: n.title }, position: { x: n.x * set.distance, y: n.y * set.distance } }))
-    d.edges.forEach(([a, b, both], i) => elements.push({ data: { id: `e${i}`, source: String(a), target: String(b), both } }))
+    d.edges.forEach(([a, b, both], i) => elements.push({ data: { id: `e${i}`, source: String(a), target: String(b), both }, classes: a === 0 || b === 0 ? 'eigen' : '' }))
     tip.hidden = true
     if (cy) {
       cy.batch(() => {
@@ -209,10 +214,13 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
     const d = data
     const dark = isDark()
     const text = colorOf('text')
-    const quiet = colorOf('text-leise')
-    const ground = colorOf('flaeche')
-    const link = colorOf('link')
-    const gone = colorOf('fehlt')
+    const soft = colorOf('netz-name')
+    const ground = colorOf('netz-schild')
+    const quiet = colorOf('netz-linie')
+    const own = colorOf('netz-linie-mitte')
+    const link = colorOf('netz-da')
+    const gone = colorOf('netz-fehlt')
+    const root = colorOf('netz-mitte')
     const levels = ramp(set.levels + 1, dark).reverse()
     const amounts = ramp(steps.length, dark)
     const shown = visible()
@@ -221,40 +229,43 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
       if (set.color === 'entfernung') return levels[n.level] ?? quiet
       if (set.color === 'anzahl') return amounts[stepOf(n.degree)]!
       if (category()) return quiet
-      return n.missing ? gone : link
+      return n.level === 0 ? root : n.missing ? gone : link
     }
     cy.batch(() => {
       cy!.nodes().forEach((e) => {
         const i = Number(e.id())
         const n = d.nodes[i]!
         const styles = category() ? valuesOf(n).filter((v) => !hidden.has(v)).flatMap((v) => d.styles[category()]?.[v] ?? []) : []
-        e.data({ fill: fill(n), shape: shapes[n.kind], size: (i === 0 ? 34 : 22) * set.size * grow, picture: styles.length ? picture(styles, dark) : '', faint: n.missing ? 0.45 : 1 })
+        e.data({ fill: fill(n), shape: shapes[n.kind], size: (i === 0 ? 27 : 18 + Math.min(6, 2 * (n.degree - 1))) * set.size * grow, picture: styles.length ? picture(styles, dark) : '', faint: 1 })
         e.toggleClass('weg', !shown.has(i)).toggleClass('mitte', i === 0).toggleClass('bild', styles.length > 0).toggleClass('stumm', !set.names && i !== 0)
       })
     })
-    const base = { 'font-family': 'system-ui, sans-serif', 'font-size': 11 * grow, color: text, 'text-outline-color': ground, 'text-outline-width': 2 }
+    const base = { 'font-family': 'Helvetica, Arial, sans-serif', 'font-size': 12 * grow, color: soft, 'text-background-color': ground, 'text-background-opacity': 0.85, 'text-background-padding': '4px' }
     cy.style([
-      { selector: 'node', style: { ...base, label: 'data(title)', 'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'wrap', 'text-max-width': `${110 * grow}px`, 'min-zoomed-font-size': 6, shape: 'data(shape)' as 'ellipse', width: 'data(size)', height: 'data(size)', 'background-color': 'data(fill)', 'background-opacity': 'data(faint)' as unknown as number, 'border-width': 1.5, 'border-color': ground } },
+      { selector: 'node', style: { ...base, label: 'data(title)', 'text-valign': 'bottom', 'text-margin-y': 9, 'text-wrap': 'wrap', 'text-max-width': `${240 * grow}px`, 'min-zoomed-font-size': 6, shape: 'data(shape)' as 'ellipse', width: 'data(size)', height: 'data(size)', 'background-color': 'data(fill)', 'background-opacity': 'data(faint)' as unknown as number, 'border-width': 0 } },
       { selector: '.bild', style: { 'background-image': 'data(picture)', 'background-fit': 'cover', 'background-image-opacity': 'data(faint)' as unknown as number } },
-      { selector: '.mitte', style: { 'border-width': 3, 'border-color': text, 'font-weight': 'bold', 'font-size': 13 * grow } },
+      { selector: '.mitte', style: { color: text, 'font-weight': 'bold', 'font-size': 14 * grow } },
       { selector: '.stumm', style: { label: '' } },
-      { selector: 'edge', style: { width: 1.2, 'line-color': quiet, opacity: 0.5, 'curve-style': 'straight', 'target-arrow-shape': set.arrows ? 'triangle' : 'none', 'source-arrow-shape': set.arrows ? ('none' as const) : 'none', 'target-arrow-color': quiet, 'source-arrow-color': quiet, 'arrow-scale': 0.9, display: set.edges ? 'element' : 'none' } },
+      { selector: 'edge', style: { width: 1, 'line-color': quiet, 'curve-style': 'straight', 'target-arrow-shape': set.arrows ? 'triangle' : 'none', 'source-arrow-shape': set.arrows ? ('none' as const) : 'none', 'target-arrow-color': quiet, 'source-arrow-color': quiet, 'arrow-scale': 0.9, display: set.edges ? 'element' : 'none' } },
+      { selector: 'edge.eigen', style: { width: 1.5, 'line-color': own, 'target-arrow-color': own, 'source-arrow-color': own } },
       ...(set.arrows ? [{ selector: 'edge[both = 1]', style: { 'source-arrow-shape': 'triangle' as const } }] : []),
       { selector: '.blass', style: { opacity: 0.13 } },
       { selector: '.nah', style: { label: 'data(title)', 'z-index': 10 } },
       { selector: 'edge.nah', style: { label: '', opacity: 1, width: 2, 'line-color': link, 'target-arrow-color': link, 'source-arrow-color': link } },
       { selector: '.weg', style: { display: 'none' } },
     ])
-    fillLegend(dark, { link, gone, quiet, levels, amounts })
+    fillLegend(dark, { link, gone, root, quiet: soft, levels, amounts })
     fillStatus(shown)
   }
 
-  function fillLegend(dark: boolean, c: { link: string; gone: string; quiet: string; levels: string[]; amounts: string[] }) {
+  const main = () => data!.kinds.find((k) => k.main)!
+
+  function fillLegend(dark: boolean, c: { link: string; gone: string; root: string; quiet: string; levels: string[]; amounts: string[] }) {
     const d = data!
     const round: Shape = 'ellipse'
     const rows: HTMLElement[] = []
     const row = (picture: HTMLCanvasElement, text: string) => rows.push(make('p', {}, picture, text))
-    legendList.classList.remove('viele')
+    legendTitle.textContent = category() || (set.color === 'entfernung' ? 'Entfernung zur Hauptseite' : set.color === 'anzahl' ? 'Anzahl der Verbindungen' : 'Seitenstatus')
     if (set.color === 'entfernung') {
       for (let i = 0; i <= set.levels; i++) row(mark(round, c.levels[i]!, dark), i === 0 ? 'Diese Seite' : count(i, 'Schritt entfernt', 'Schritte entfernt'))
     } else if (set.color === 'anzahl') {
@@ -263,28 +274,28 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
       const amount = new Map<string, number>()
       for (const n of d.nodes) for (const v of valuesOf(n)) amount.set(v, (amount.get(v) ?? 0) + 1)
       const names = [...amount.keys()].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b, 'de'))
-      legendList.classList.toggle('viele', names.length > 12)
       for (const name of names) {
-        const label = checkbox('', !hidden.has(name), (on) => {
-          if (on) hidden.delete(name)
-          else hidden.add(name)
+        const b = make('button', { type: 'button', className: hidden.has(name) ? 'wert aus' : 'wert', title: hidden.has(name) ? 'Einblenden' : 'Ausblenden' }, mark(round, d.styles[category()]?.[name] ?? c.quiet, dark), name, make('small', { textContent: String(amount.get(name)) }))
+        b.setAttribute('aria-pressed', String(!hidden.has(name)))
+        b.addEventListener('click', () => {
+          if (!hidden.delete(name)) hidden.add(name)
           restyle()
         })
-        label.append(mark(round, d.styles[category()]?.[name] ?? c.quiet, dark), `${name} `, make('small', { textContent: String(amount.get(name)) }))
-        rows.push(make('p', {}, label))
+        rows.push(b)
       }
     } else {
-      row(mark(round, c.link, dark), 'Vorhanden')
-      if (d.nodes.some((n) => n.missing)) row(mark(round, c.gone, dark, true), 'Noch nicht angelegt')
+      row(mark(round, c.link, dark), `Vorhandene ${main().name}`)
+      row(mark(round, c.root, dark), 'Ausgangsseite')
+      row(mark(round, c.gone, dark), 'Noch nicht angelegt')
     }
     const used = d.kinds.map((_, i) => i).filter((i) => d.nodes.some((n) => n.kind === i))
     if (used.length > 1) {
       const box = make('div', { className: 'formen' }, ...used.map((i) => make('p', {}, mark(shapes[i]!, c.quiet, dark), d.kinds[i]!.name)))
       rows.push(box)
     }
-    const focused = document.activeElement instanceof HTMLInputElement ? [...legendList.querySelectorAll('input')].indexOf(document.activeElement) : -1
+    const focused = document.activeElement instanceof HTMLButtonElement ? [...legendList.querySelectorAll('button')].indexOf(document.activeElement) : -1
     legendList.replaceChildren(...rows)
-    if (focused >= 0) legendList.querySelectorAll('input')[focused]?.focus()
+    if (focused >= 0) legendList.querySelectorAll('button')[focused]?.focus()
   }
 
   function fillStatus(shown: Set<number>) {
@@ -379,7 +390,7 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
   /** Trennlinie zwischen Text und Netz, mit Maus, Finger oder Pfeiltasten. */
   function divider(): HTMLElement {
     const root = document.documentElement
-    const line = make('div', { className: 'netzgriff', tabIndex: 0, title: 'Breite ändern' })
+    const line = make('div', { className: 'netzgriff', tabIndex: 0, title: 'Breite ändern, Doppelklick teilt die Ansicht in der Mitte' })
     line.setAttribute('role', 'separator')
     line.setAttribute('aria-orientation', 'vertical')
     line.setAttribute('aria-label', 'Breite des Netzes')
@@ -408,6 +419,11 @@ export function showPageNet(box: HTMLElement, close?: () => void) {
       }
       line.addEventListener('pointermove', move)
       line.addEventListener('lostpointercapture', end, { once: true })
+    })
+    line.addEventListener('dblclick', () => {
+      const left = document.querySelector('main')!.getBoundingClientRect().left
+      width(((innerWidth - left) / 2 / innerWidth) * 100)
+      fit()
     })
     line.addEventListener('keydown', (e) => {
       const step = e.key === 'ArrowLeft' ? 2 : e.key === 'ArrowRight' ? -2 : 0

@@ -93,6 +93,8 @@ func (s *Server) routes() []route {
 		{"GET /-/einstellungen", signedIn, s.settings},
 		{"GET /-/konto", signedIn, s.account},
 		{"POST /-/konto", signedIn, s.account},
+		{"GET /-/wiki-einstellungen", signedIn, s.account},
+		{"POST /-/wiki-einstellungen", signedIn, s.account},
 		{"GET /-/meine-kommentare", toComment, s.myComments},
 		{"GET /-/meine-aenderungen", toComment, s.myChanges},
 		{"GET /-/tickets", signedIn, s.tickets},
@@ -236,7 +238,7 @@ func (s *Server) identify(next http.Handler) http.Handler {
 				return
 			}
 			if a == nil {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Dieser Schlüssel gilt nicht mehr. Erstelle im Wiki unter „Mein Konto“ und „Obsidian“ einen neuen."})
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Dieser Schlüssel gilt nicht mehr. Erstelle im Wiki unter „Obsidian“ einen neuen."})
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, a)))

@@ -241,7 +241,7 @@ func (s *Server) edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := s.newView(r, title)
-	v.NoIndex = true
+	v.NoIndex, v.Editor = true, true
 	d.Nonce = rand.Text()
 	w.Header().Set("Content-Security-Policy", strings.Replace(contentSecurityPolicy, "style-src 'self'", "style-src 'self' 'nonce-"+d.Nonce+"'", 1))
 	v.Data = d

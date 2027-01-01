@@ -133,9 +133,18 @@ func clip(text string, limit int) string {
 	return text
 }
 
+// pagingLinks sind alle Adressen zum Blättern, leere eingeschlossen.
+func (v *view) pagingLinks() []*string {
+	links := []*string{&v.Prev, &v.Next}
+	for i := range v.Sheets {
+		links = append(links, &v.Sheets[i].URL)
+	}
+	return links
+}
+
 // keepQuery behält beim Blättern die übrigen Angaben der Adresse.
 func (v *view) keepQuery(r *http.Request) {
-	for _, link := range []*string{&v.Prev, &v.Next} {
+	for _, link := range v.pagingLinks() {
 		if *link == "" {
 			continue
 		}
@@ -161,6 +170,7 @@ type placeView struct {
 type backlinksData struct {
 	Exists    bool
 	URL       string
+	Register  navItem // Verzeichnis der Seitenart
 	CreateURL string
 	List      []referenceView
 	Places    int
@@ -179,6 +189,10 @@ func (s *Server) backlinks(w http.ResponseWriter, r *http.Request) {
 	}
 	c := s.wiki.Catalog()
 	d := backlinksData{}
+	if kind, ok := s.cfg().KindOf(path); ok {
+		at := slices.Index(s.cfg().Kinds, kind)
+		d.Register = navItem{Title: "Zum Register: " + kind.Plural, URL: "/-/alle/" + strconv.Itoa(at+1)}
+	}
 	if p := c.Find(path); p != nil {
 		path, d.Exists, d.URL = p.Path, true, s.pageURL(p.Path)
 	} else if s.mayEdit(r, path) {
@@ -304,10 +318,10 @@ func (s *Server) linked(path string, merge bool, limit int) []linkGroup {
 			continue
 		}
 		if n.Out {
-			add(groupKey{kind: n.Kind}, title+" →", n)
+			add(groupKey{kind: n.Kind}, "Ausgehend verlinkte "+title, n)
 		}
 		if n.In {
-			add(groupKey{n.Kind, true}, title+" ←", n)
+			add(groupKey{n.Kind, true}, "Eingehend verlinkte "+title, n)
 		}
 	}
 	var out []linkGroup

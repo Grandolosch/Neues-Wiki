@@ -1,13 +1,12 @@
 {{template "oben" .}}
-<article class="kasten">
-<header class="titel"><h1>{{.Title}}</h1></header>
-<form method="post" action="/-/registrieren" class="formular">
+<article class="kasten"><h1>{{.Title}}</h1>
+<form method="post" action="/-/registrieren" class="formular zeilen">
 <input type="hidden" name="weiter" value="{{.Data.Next}}">
-<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="80" autocomplete="name" autofocus></label>
-<p class="hilfe">Er steht bei allen deinen Änderungen und ist für alle Leser sichtbar.</p>
-<label class="feld">E-Mail-Adresse<input type="email" name="email" value="{{.Data.Email}}" required maxlength="254" autocomplete="username"></label>
+<label class="feld"><span class="pflicht">E-Mail</span><input type="email" name="email" value="{{.Data.Email}}" required maxlength="254" placeholder="E-Mail" autocomplete="username" autofocus></label>
 {{template "neuespasswort" "Passwort"}}
-<p class="knoepfe"><button class="knopf">Konto anlegen</button><a href="/-/anmelden?weiter={{.Data.Next}}">Ich habe schon ein Konto</a></p>
+<label class="feld"><span class="pflicht">Name</span><input type="text" name="name" value="{{.Data.Name}}" required maxlength="80" placeholder="Name" autocomplete="name"></label>
+<p class="hilfe neben">Er steht bei allen deinen Änderungen und ist für alle Leser sichtbar.</p>
+<p class="knoepfe neben"><button class="knopf">Registrieren</button><a class="knopf blass" href="/-/anmelden?weiter={{.Data.Next}}">Anmelden</a></p>
 </form>
 </article>
 {{template "unten" .}}

@@ -1,7 +1,7 @@
 {{template "oben" .}}
-<article class="weit">{{$kinds := .Config.Kinds}}
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
+{{$kinds := .Config.Kinds}}<section class="kasten"><h2>Eigenschaften und Kartenmodi im lokalen Netzwerk</h2>
 <p>Eigenschaften sind Angaben am Anfang einer Seite, zum Beispiel Profession oder Schauplatz. Hier legst du fest, welche Kategorien es gibt.</p>
 {{if .Data.List}}<form method="post" data-warnen>
 <div class="breit-tabelle"><table class="versionen"><thead><tr><th>Kategorie</th><th>Im Formular bei</th><th>Verwendung</th><th>Kommt vor</th><th></th></tr></thead><tbody>
@@ -9,25 +9,25 @@
 <td class="haken">{{range $kinds}}<label><input type="checkbox" name="art:{{$c.Name}}" value="{{.Folder}}"{{if $c.For .Folder}} checked{{end}}> {{.Plural}}</label> {{end}}</td>
 <td class="haken"><label><input type="checkbox" name="filter:{{.Name}}" value="ja"{{if .Filter}} checked{{end}}> Als Filter im Verzeichnis</label>
 <label><input type="checkbox" name="gleich:{{.Name}}" value="ja"{{if not .Later}} checked{{end}}> Filter von Anfang an zeigen</label>
-<label><input type="checkbox" name="farbe:{{.Name}}" value="ja"{{if .Color}} checked{{end}}> Als Farbmodus im Netz</label>
+<label><input type="checkbox" name="farbe:{{.Name}}" value="ja"{{if .Color}} checked{{end}}> Als Kartenmodus anbieten</label>
 <label><input type="checkbox" name="orte:{{.Name}}" value="ja"{{if .Places}} checked{{end}}> Werte sind Orte</label></td>
 <td>{{.Pages}} {{if eq .Pages 1}}Seite{{else}}Seiten{{end}}, {{.Values}} {{if eq .Values 1}}Wert{{else}}Werte{{end}}</td>
 <td><button class="klein-knopf" name="tun" value="loeschen:{{.Name}}">Löschen</button></td></tr>
 {{end}}</tbody></table></div>
-<p><button class="knopf" name="tun" value="speichern">Speichern</button></p>
-<p class="hilfe">Filter, die nicht von Anfang an erscheinen, schaltet jeder unter „Mein Konto“ für sich ein. Besucher ohne Konto sehen sie nicht.</p>
+<p><button class="knopf" name="tun" value="speichern">Einstellungen speichern</button></p>
+<p class="hilfe">Filter, die nicht von Anfang an erscheinen, schaltet jeder in den <a href="/-/wiki-einstellungen">Wiki-Einstellungen</a> für sich ein. Besucher ohne Konto sehen sie nicht.</p>
 <p class="hilfe">Alle Kategorien mit Orten stehen in der <a href="/-/legende">Legende</a> gemeinsam und lassen sich dort Regionen zuordnen.</p>
 <p class="hilfe">Beim Löschen verschwindet nur die Kategorie aus Formular und Filter. Die Angaben in den Seiten bleiben stehen.</p>
-</form>{{else}}<p>Noch gibt es keine Kategorien.</p>{{end}}
-{{if .Data.Unknown}}<section class="abschnitt"><h2>In Seiten gefunden, aber nicht festgelegt</h2>
+</form>{{else}}<p>Noch gibt es keine Kategorien.</p>{{end}}</section>
+{{if .Data.Unknown}}<section class="kasten"><h2>In Seiten gefunden, aber nicht festgelegt</h2>
 <form method="post"><ul>{{range .Data.Unknown}}<li>{{.Name}} ({{.Pages}} {{if eq .Pages 1}}Seite{{else}}Seiten{{end}}) <button class="klein-knopf" name="tun" value="aufnehmen:{{.Name}}">Aufnehmen</button></li>{{end}}</ul></form></section>{{end}}
-<section class="abschnitt"><h2>Neue Kategorie</h2>
-<form method="post" class="formular">
-<label class="feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="60"></label>
+<section class="kasten"><h2>Neue Kategorie</h2>
+<form method="post">
+<label class="feld breit-feld">Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="60"></label>
 <p class="haken">{{range $i, $k := $kinds}}<label><input type="checkbox" name="art" value="{{.Folder}}"{{if eq .Folder ""}} checked{{end}}> Im Formular bei {{.Plural}} anbieten</label>
 {{end}}<label><input type="checkbox" name="filter" value="ja" checked> Im Verzeichnis als Filter anbieten</label>
 <label><input type="checkbox" name="gleich" value="ja"{{if not .Data.Later}} checked{{end}}> Diesen Filter von Anfang an zeigen</label>
-<label><input type="checkbox" name="farbe" value="ja" checked> Im Netz als Farbmodus anbieten</label>
+<label><input type="checkbox" name="farbe" value="ja" checked> Als Kartenmodus anbieten</label>
 <label><input type="checkbox" name="orte" value="ja"> Die Werte sind Orte</label></p>
 <p><button class="knopf" name="tun" value="anlegen">Anlegen</button></p>
 </form></section>

@@ -1,15 +1,14 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
-{{$d := .Data}}{{with $d.Orphans}}<section class="abschnitt"><h2>Kommentare ohne Seite</h2>
-<p>Diese Seiten gibt es nicht mehr. Ihre Kommentare kannst du einer anderen Seite zuordnen. Wird die Seite wiederhergestellt, erscheinen sie von selbst wieder dort.</p>
-{{range .}}<form method="post" class="zuordnen"><input type="hidden" name="von" value="{{.ID}}">
-<span><strong>{{.Path}}</strong> <span class="hilfe">{{.Count}} {{if eq .Count 1}}Kommentar{{else}}Kommentare{{end}}</span></span>
-<span class="vorschlagsfeld"><input type="text" name="ziel" data-seite required autocomplete="off" placeholder="Vorhandene Seite" aria-label="Neue Seite für die Kommentare von {{.Path}}"{{if eq $d.From (print .ID)}} value="{{$d.Target}}"{{end}}></span>
-<button class="knopf zweit">Zuordnen</button></form>{{end}}</section>{{end}}
-<section class="abschnitt">{{if $d.Orphans}}<h2>Neueste Kommentare</h2>{{end}}
-{{range $d.List}}{{template "aufseite" .}}{{else}}<p>Es gibt noch keine Kommentare.</p>{{end}}</section>
-{{template "blaettern" .}}
+{{$d := .Data}}<p class="knoepfe"><a class="knopf{{if $d.Lost}} zweit{{end}}" href="/-/kommentare">Neueste Kommentare ({{$d.Total}})</a> <a class="knopf{{if not $d.Lost}} zweit{{end}}" href="/-/kommentare?ohne-seite">Ohne Zielseite ({{$d.OrphanTotal}})</a></p>
+{{if $d.Lost}}<p>Diese Seiten gibt es nicht mehr. Ihre Kommentare kannst du einer anderen Seite zuordnen. Wird die Seite wiederhergestellt, erscheinen sie von selbst wieder dort.</p>
+{{range $d.Orphans}}<section class="kasten"><h2>{{.Path}}</h2><p class="leise">{{.Count}} {{if eq .Count 1}}Kommentar{{else}}Kommentare{{end}}</p>
+<form method="post" action="/-/kommentare?ohne-seite" class="zuordnen"><input type="hidden" name="von" value="{{.ID}}"><label for="w-ziel{{.ID}}">Neue Zielseite</label>
+<div><span class="vorschlagsfeld"><input type="text" name="ziel" id="w-ziel{{.ID}}" data-seite required autocomplete="off" placeholder="Vorhandene Seite"{{if eq $d.From (print .ID)}} value="{{$d.Target}}"{{end}}></span><button class="knopf">Kommentare zuordnen</button></div></form></section>{{else}}<p class="meldung">Alle Kommentare haben eine Seite.</p>{{end}}
+{{else}}<p>Neueste Kommentare zuerst. Antworten sind als solche gekennzeichnet.{{with .Sheets}} Seite {{$d.Sheet}} von {{$d.SheetCount}}.{{end}}</p>
+{{range $d.List}}<section class="kasten eintrag"><p><strong>{{or .Author "Gelöscht"}}</strong> <time datetime="{{iso .Created}}">{{zeit .Created}}</time>{{if .Parent}} <span class="leise">Antwort</span>{{end}}</p><p>{{template "seitenname" .}}</p>
+{{if .Deleted}}<p class="leise">Dieser Kommentar wurde gelöscht.</p>{{else}}<div class="beitrag">{{.HTML}}</div>{{end}}{{with .Link}}<p><a href="{{.}}">Zum Kommentar →</a></p>{{end}}</section>{{else}}<p class="meldung">Es gibt noch keine Kommentare.</p>{{end}}
+{{template "blaettern" .}}{{end}}
 </article>
 {{template "unten" .}}

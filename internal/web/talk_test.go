@@ -57,15 +57,15 @@ func TestComments(t *testing.T) {
 		t.Error("alter Stand trotz neuem Kommentar:", w.Code)
 	}
 	s.has("/Ada", true, "Hallo &lt;b&gt;Welt&lt;/b&gt;\nsiehe", `<a href="/Quellen/Brief">den Brief</a>`, `href="/Fehlt#a-b" class="fehlt"`,
-		`<a href="https://example.com/a?b=1&amp;c=2" rel="nofollow ugc noopener" target="_blank">https://example.com/a?b=1&amp;c=2</a>.`, `Kommentare <span class="zahl">1</span>`)
+		`<a href="https://example.com/a?b=1&amp;c=2" rel="nofollow ugc noopener" target="_blank">https://example.com/a?b=1&amp;c=2</a>.`, `Kommentare <span>1</span>`)
 	s.has("/Ada", false, "Antworten", "Ändern")
 
 	// admin hat die Seite geschrieben und erfährt davon, frei nicht.
 	s.as("admin").has("/", true, "Neue Kommentare: 1")
 	s.as("frei").has("/", false, "Neue Kommentare")
-	s.as("admin").has("/-/meine-aenderungen", true, "Hallo &lt;b&gt;", `class="marke-neu"`, `<a href="/Ada">Ada</a>`)
+	s.as("admin").has("/-/meine-aenderungen", true, "Hallo &lt;b&gt;", `class="nachricht neu"`, `<a href="/Ada">Ada</a>`)
 	s.has("/", false, "Neue Kommentare")
-	s.has("/-/meine-aenderungen", false, `class="marke-neu"`)
+	s.has("/-/meine-aenderungen", false, `class="nachricht neu"`)
 
 	// Antworten: der Beantwortete und der Erste der Gruppe erfahren davon.
 	second := s.as("frei").write(page, num(first), "Antwort eins")
@@ -108,7 +108,7 @@ func TestComments(t *testing.T) {
 		t.Error("ohne Bestätigung gelöscht")
 	}
 	post(first, "tun", "loeschen", "sicher", "ja")
-	s.has("/Ada", true, "Dieser Kommentar ist gelöscht", "Antwort eins", `Kommentare <span class="zahl">2</span>`)
+	s.has("/Ada", true, "Dieser Kommentar wurde gelöscht", "Antwort eins", `Kommentare <span>2</span>`)
 	s.has("/Ada", false, "Neuer Text")
 	if w := post(first, "tun", "antworten", "text", "x"); w.Code != 422 {
 		t.Error("Antwort auf gelöschten Kommentar:", w.Code)
@@ -143,10 +143,10 @@ func TestCommentsFollowTheirPage(t *testing.T) {
 	if w := s.do("GET", "/-/kommentar/"+id, ""); w.Header().Get("Location") != "/Ordner/Ada%20L#k-"+id {
 		t.Error(w.Header())
 	}
-	s.as("admin").has("/-/kommentare", false, "Kommentare ohne Seite")
+	s.as("admin").has("/-/kommentare", true, "Ohne Zielseite (0)")
 	s.do("POST", "/-/loeschen/x", form("id", itoa(page)))
 	head := s.svc.Versions.Head()
-	s.has("/-/kommentare", true, "Kommentare ohne Seite", "Ordner/Ada L")
+	s.has("/-/kommentare?ohne-seite", true, "Ohne Zielseite (1)", "Ordner/Ada L")
 	s.as("reg").has("/-/meine-kommentare", true, "Seite gibt es nicht mehr", "bleibt")
 	if w := s.do("GET", "/-/kommentar/"+id, ""); w.Code != 404 {
 		t.Error(w.Code)
@@ -163,7 +163,7 @@ func TestCommentsFollowTheirPage(t *testing.T) {
 	}
 	s.do("POST", "/-/kommentare", form("von", itoa(page), "ziel", "ziel"))
 	s.has("/Ziel", true, "bleibt")
-	s.has("/-/kommentare", false, "Kommentare ohne Seite")
+	s.has("/-/kommentare", true, "Ohne Zielseite (0)")
 	if n := s.srv.talk.State(other).Count; n != 1 {
 		t.Error(n)
 	}
@@ -249,8 +249,8 @@ func TestTickets(t *testing.T) {
 
 	// Admins bekommen es angezeigt und schreiben eine Notiz.
 	s.as("admin").has("/", true, "Support-Tickets: 1")
-	s.has("/-/tickets", true, "Zugang &lt;x&gt;", "reg", "1 neu")
-	s.has("/-/tickets/1", true, "4711", "Notizen sehen nur Admins")
+	s.has("/-/tickets", true, "Zugang &lt;x&gt;", "reg", `<b class="marke-neu">1</b>`)
+	s.has("/-/tickets/1", true, "4711", "Interne Notiz speichern")
 	s.has("/", false, "Support-Tickets: ")
 	post("/-/tickets/1", "tun", "notiz", "text", "Vorsicht, intern")
 	s.has("/-/tickets/1", true, "Vorsicht, intern")

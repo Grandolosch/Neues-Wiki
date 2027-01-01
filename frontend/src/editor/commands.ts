@@ -73,7 +73,13 @@ function selectedLines(state: EditorState) {
   return Array.from({ length: last - state.doc.lineAt(from).number + 1 }, (_, i) => state.doc.line(last - i)).reverse()
 }
 
-export type LineKind = 'punkte' | 'nummern' | 'aufgaben' | 'zitat' | 1 | 2 | 3 | 4
+export type LineKind = 'punkte' | 'nummern' | 'aufgaben' | 'zitat' | 1 | 2 | 3 | 4 | 5 | 6
+
+/** Jeder Druck macht die Überschrift eine Stufe kleiner, nach der letzten ist die Zeile wieder Text. */
+export function nextHeading(view: EditorView) {
+  const level = /^(#{1,6})\s/.exec(view.state.doc.lineAt(view.state.selection.main.from).text)?.[1]?.length ?? 0
+  setLines(view, Math.min(level + 1, 6) as LineKind)
+}
 
 /** Macht aus Zeilen eine Liste, ein Zitat oder eine Überschrift und zurück. */
 export function setLines(view: EditorView, kind: LineKind) {

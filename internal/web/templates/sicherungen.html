@@ -1,17 +1,16 @@
 {{template "oben" .}}
-<article class="weit">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
 {{with .Data.Failure}}<p class="meldung problem">Die letzte Sicherung ist gescheitert ({{zeit .Time}}): {{.Text}}</p>{{end}}
-<p>Das Wiki sichert jede Nacht alle Versionen, Konten, Einstellungen und Entwürfe und spielt jede Sicherung zur Probe zurück. War der Rechner nachts aus, geschieht das nach dem nächsten Start. Aufgehoben werden 30 Tage.</p>
+<section class="kasten"><h2>Sicherung</h2><p>Das Wiki sichert jede Nacht alle Versionen, Konten, Einstellungen und Entwürfe und spielt jede Sicherung zur Probe zurück. War der Rechner nachts aus, geschieht das nach dem nächsten Start. Aufgehoben werden 30 Tage.</p>
 <p>Die Sicherungen liegen im Ordner <code>sicherungen</code>. Kopiere ihn ab und zu auf einen anderen Datenträger, sonst sind bei einem Festplattenschaden beide weg. Er enthält auch Adressen der Benutzer und das Passwort des Postausgangs.</p>
-{{if .Data.Running}}<p class="meldung">Gerade läuft eine Sicherung.</p>{{else}}<form method="post"><p><button class="knopf">Jetzt sichern</button></p></form>{{end}}
-{{if .Data.List}}<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Name</th><th>Zeitpunkt</th><th>Änderungen</th><th>Fassungen</th><th>Konten</th></tr></thead><tbody>
-{{range .Data.List}}<tr><td class="fest"><code>{{.Name}}</code></td><td class="fest">{{zeit .Time}}</td><td>{{.Changes}}</td><td>{{.Contents}}</td><td>{{.Users}}</td></tr>{{end}}</tbody></table></div>
-<h2>Zurückspielen</h2>
+{{if .Data.Running}}<p class="meldung">Gerade läuft eine Sicherung.</p>{{else}}<form method="post"><p><button class="knopf">Jetzt sichern</button></p></form>{{end}}</section>
+<section class="kasten"><h2>Vorhandene Sicherungen</h2>{{if .Data.List}}<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Name</th><th>Zeitpunkt</th><th>Änderungen</th><th>Fassungen</th><th>Konten</th></tr></thead><tbody>
+{{range .Data.List}}<tr><td class="fest"><code>{{.Name}}</code></td><td class="fest">{{zeit .Time}}</td><td>{{.Changes}}</td><td>{{.Contents}}</td><td>{{.Users}}</td></tr>{{end}}</tbody></table></div></section>
+<section class="kasten"><h2>Zurückspielen</h2>
 <p>Das geht nur bei angehaltenem Wiki, im Ordner des Wikis. Der bisherige Stand wird dabei in <code>daten/vorher-…</code> aufgehoben.</p>
 <pre><code>docker compose stop wiki
 docker compose run --rm wiki zurueckspielen {{(index .Data.List 0).Name}}
-docker compose up -d</code></pre>{{else}}<p>Es gibt noch keine Sicherung.</p>{{end}}
+docker compose up -d</code></pre>{{else}}<p>Es gibt noch keine Sicherung.</p>{{end}}</section>
 </article>
 {{template "unten" .}}

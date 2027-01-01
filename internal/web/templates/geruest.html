@@ -12,7 +12,7 @@
 <link rel="icon" href="{{.Look.Icon}}" type="{{.Look.IconType}}">
 {{with .Look.Apple}}<link rel="apple-touch-icon" href="{{.}}">
 {{end}}<link rel="manifest" href="/-/manifest.webmanifest">
-{{if .Who.CanRead}}<link rel="alternate" type="application/atom+xml" title="Letzte Änderungen" href="/-/aenderungen.atom">
+{{if .Who.CanRead}}<link rel="alternate" type="application/atom+xml" title="Änderungsverlauf" href="/-/aenderungen.atom">
 {{end}}<link rel="stylesheet" href="{{.Assets.CSS}}">
 {{with .Look.CSS}}<link rel="stylesheet" href="{{.}}">{{end}}
 <script type="module" src="{{.Assets.JS}}"></script>
@@ -23,23 +23,24 @@
 <header class="kopf">
 <div id="w-leiste-knopf" class="platz"></div>
 <a class="wikiname" href="/" aria-label="{{.Config.Name}}">{{if .Look.Ship}}<span class="schiff"></span>{{else}}{{with .Look.Logo}}<img src="{{.}}" alt="">{{end}}{{end}}<span>{{.Config.Name}}</span></a>
-{{if .Who.CanRead}}<form class="suchfeld" id="w-suche" role="search" action="/-/suche"><input type="search" name="q" value="{{.Search}}" placeholder="Suchen" aria-label="Suchen" title="Suchen (/)" maxlength="500" autocomplete="off"></form>
+{{if .Editor}}<div id="w-werkzeuge"></div><div id="w-menue" hidden></div>
+{{else}}{{if .Who.CanRead}}<form class="suchfeld" id="w-suche" role="search" action="/-/suche"><input type="search" name="q" value="{{.Search}}" placeholder="Suchen" aria-label="Suchen" title="Suchen (/)" maxlength="500" autocomplete="off"></form>
 {{else}}<span class="rechts"></span>{{end}}
 {{if .Who.CanAsk}}<form method="post" action="/-/konto" class="anfordern"><button class="knopf zweit" name="tun" value="rechte">Rechte anfordern</button></form>{{end}}
-{{with .Actions.Edit}}<a class="symbol" href="{{.}}" data-taste="e" aria-label="Bearbeiten" title="Bearbeiten (e)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.4L13.4 4a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1L7.4 15.2z"/></svg></a>{{end}}
-{{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Replies}}/-/meine-kommentare{{else if .Who.OnPages}}/-/meine-aenderungen{{else if .Who.Tickets}}/-/tickets{{else if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Mein Konto{{with .Who.Count}}, Neues: {{.}}{{end}}" title="{{.Who.Name}}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"/></svg>{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>
-{{else}}<a class="symbol" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}" aria-label="Anmelden" title="Anmelden"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h8M8 6.5l3.5 3.5L8 13.5M12 4h4v12h-4"/></svg></a>{{end}}
+{{with .Actions.Edit}}<a class="symbol haupt" href="{{.}}" data-taste="e" aria-label="Seite bearbeiten" title="Seite bearbeiten (e)">{{icon "pencil-alt"}}</a>{{end}}
+{{if and .OnPage (not .Who.ID)}}<a class="symbol" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}" aria-label="Anmelden" title="Anmelden">{{icon "sign-in-alt"}}</a>{{end}}
 <div id="w-menue" class="platz"><nav hidden>
-{{with .Actions}}{{with .Files}}<a href="{{.}}">Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
-{{if .Who.ID}}{{range $i, $m := .MyNav}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}{{with .Count}} data-zahl="{{.}}"{{end}}>{{.Title}}</a>{{end}}<a href="/-/einstellungen">Einstellungen</a>{{end}}
-{{range $i, $m := .Extra}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}>{{.Title}}</a>{{end}}
-{{if .Who.Admin}}<a href="/-/statistik" data-gruppe>Statistik</a>{{end}}
-{{if not .Config.HideHelp}}<a href="/-/hilfe" data-gruppe>Hilfe</a><a href="/-/hilfe/ueber">Über</a>{{end}}
-{{if .Who.ID}}<a href="/-/abmelden" data-senden>Abmelden</a>{{end}}
-</nav></div>
+{{with .Actions}}{{with .Files}}<a href="{{.}}">{{icon "paperclip"}}Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">{{icon "far-file-alt"}}Versionsverlauf</a>{{end}}{{with .Blame}}<a href="{{.}}">{{icon "people-arrows"}}Zeilenherkunft</a>{{end}}{{if not .Edit}}{{with .Source}}<a href="{{.}}">{{icon "markdown"}}Quelltext anzeigen</a>{{end}}{{end}}{{with .Rename}}<a href="{{.}}">{{icon "far-edit"}}Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">{{icon "far-trash-alt"}}Löschen</a>{{end}}{{end}}
+{{range $i, $m := .Extra}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}>{{icon .Symbol}}{{.Title}}</a>{{end}}
+<a data-design-knopf data-gruppe>{{icon "far-moon"}}Dunkelmodus umschalten</a>
+{{if .Who.Admin}}<a href="/-/statistik">{{icon "chart-bar"}}Statistik</a>{{end}}
+{{if .Who.ID}}<a href="/-/abmelden" data-senden>{{icon "sign-out-alt"}}Abmelden</a>{{else}}<a href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">{{icon "sign-in-alt"}}Anmelden</a>{{end}}
+</nav></div>{{end}}
+{{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Replies}}/-/meine-kommentare{{else if .Who.OnPages}}/-/meine-aenderungen{{else if .Who.Tickets}}/-/tickets{{else if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Benutzerkonto und Einstellungen{{with .Who.Count}}, Neues: {{.}}{{end}}" title="Benutzerkonto und Einstellungen">{{icon "user"}}{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>{{end}}
 </header>
 <nav class="leiste" id="w-leiste" aria-label="Hauptmenü">
-{{template "nav" .Nav}}
+<div class="leistenkopf"><strong>Menü</strong><button type="button" id="w-leiste-zu" class="symbol" aria-label="Menü schließen" title="Menü schließen">×</button></div>
+{{if .InSettings}}{{template "ordner" .}}{{else}}{{template "nav" .Nav}}
 {{with .Who}}{{if .Deviations}}<p class="abweichung"><a href="/-/abweichungen">Außerhalb geändert: {{.Deviations}}</a></p>{{end}}
 {{if .Replies}}<p class="abweichung"><a href="/-/meine-kommentare">Neue Antworten: {{.Replies}}</a></p>{{end}}
 {{if .OnPages}}<p class="abweichung"><a href="/-/meine-aenderungen">Neue Kommentare: {{.OnPages}}</a></p>{{end}}
@@ -47,8 +48,9 @@
 {{if .Requests}}<p class="abweichung"><a href="/-/anfragen">Rechteanfragen: {{.Requests}}</a></p>{{end}}
 {{if .NoBackup}}<p class="abweichung"><a href="/-/sicherungen">Sicherung gescheitert</a></p>{{end}}{{end}}
 {{with .Menu}}<hr>{{template "nav" .}}{{end}}
+{{with .Headings}}<details class="verzeichnis klein" open><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
 {{with .Tree}}<hr><section class="baum" aria-label="Seitenbaum">{{template "baum" .}}</section>{{end}}
-{{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten">{{template "verlinkt" .Linked}}</section>{{end}}
+{{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten">{{template "verlinkt" .Linked}}</section>{{end}}{{end}}
 <div class="fuss">{{if .Look.Ship}}<span class="schiff"></span>{{else}}{{with .Look.Logo}}<img class="logo" src="{{.}}" alt="">{{end}}{{end}}{{with .Footer}}{{template "nav" .}}{{end}}</div>
 </nav>
 <main id="w-inhalt" tabindex="-1">
@@ -57,30 +59,34 @@
 {{with .Problem}}<p class="meldung problem" role="alert">{{.}}</p>{{end}}
 {{end}}
 
-{{define "blaettern"}}{{if or .Prev .Next}}<nav class="blaettern" aria-label="Blättern">{{with .Prev}}<a href="{{.}}" rel="prev">Zurück</a>{{end}}{{with .Next}}<a href="{{.}}" rel="next">Weiter</a>{{end}}</nav>{{end}}{{end}}
+{{define "blaettern"}}{{if or .Prev .Next}}<nav class="blaettern" aria-label="Blättern"><span class="knopfgruppe">{{with .Prev}}<a href="{{.}}" rel="prev" aria-label="Zurück" title="Zurück">{{icon "angle-left"}}</a>{{else}}<span class="aus">{{icon "angle-left"}}</span>{{end}}{{range .Sheets}}{{if .URL}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{else}}<span>{{.Title}}</span>{{end}}{{end}}{{with .Next}}<a href="{{.}}" rel="next" aria-label="Weiter" title="Weiter">{{icon "angle-right"}}</a>{{else}}<span class="aus">{{icon "angle-right"}}</span>{{end}}</span></nav>{{end}}{{end}}
+
+{{/* Weg zurück zur Seite, Punkt ist ihr Name */}}
+{{define "krumen"}}{{if .}}<nav aria-label="Brotkrumen"><ul class="krumen"><li><a href="/" aria-label="Startseite">{{icon "home"}}</a></li><li><a href="{{seite .}}">{{.}}</a></li></ul></nav>{{end}}{{end}}
 
 {{/* Punkt ist eine Liste von textdiff.Row */}}
 {{define "vergleich"}}<div class="vergleich">{{range .}}{{if .Skipped}}<div class="luecke">{{.Skipped}} unveränderte {{if eq .Skipped 1}}Zeile{{else}}Zeilen{{end}}</div>
-{{else if .Same}}<div class="gleich">{{template "zelle" .Old}}{{template "zelle" .New}}</div>
-{{else}}<div class="anders"><div class="alt{{if not .Old}} leer{{end}}">{{with .Old}}<i>{{.Nr}}</i><span>{{range .Parts}}{{if .Changed}}<del>{{.Text}}</del>{{else}}{{.Text}}{{end}}{{end}}</span>{{end}}</div><div class="neu{{if not .New}} leer{{end}}">{{with .New}}<i>{{.Nr}}</i><span>{{range .Parts}}{{if .Changed}}<ins>{{.Text}}</ins>{{else}}{{.Text}}{{end}}{{end}}</span>{{end}}</div></div>
-{{end}}{{end}}</div>{{end}}
-
-{{define "zelle"}}<div><i>{{.Nr}}</i><span>{{range .Parts}}{{.Text}}{{end}}</span></div>{{end}}
+{{else if .Same}}<div><i>{{.Old.Nr}}</i><i>{{.New.Nr}}</i><b></b><span>{{range .New.Parts}}{{.Text}}{{end}}</span></div>
+{{else}}{{with .Old}}<div class="alt"><i>{{.Nr}}</i><i></i><b>-</b><span>{{range .Parts}}{{if .Changed}}<del>{{.Text}}</del>{{else}}{{.Text}}{{end}}{{end}}</span></div>
+{{end}}{{with .New}}<div class="neu"><i></i><i>{{.Nr}}</i><b>+</b><span>{{range .Parts}}{{if .Changed}}<ins>{{.Text}}</ins>{{else}}{{.Text}}{{end}}{{end}}</span></div>
+{{end}}{{end}}{{end}}</div>{{end}}
 
 {{define "wann"}}<time datetime="{{iso .Time}}">{{zeit .Time}}</time>, {{.Author}}{{end}}
 
-{{define "nav"}}<ul>{{range .}}{{if .Line}}<li><hr></li>{{else}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{with .Symbol}}<svg class="zeichen" viewBox="0 0 20 20" aria-hidden="true"><path d="{{.}}"/></svg>{{end}}{{.Title}}</a></li>{{end}}{{end}}</ul>{{end}}
+{{define "nav"}}<ul>{{range .}}{{if .Line}}<li><hr></li>{{else}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{with .Symbol}}<span class="zeichen">{{icon .}}</span>{{end}}{{.Title}}</a></li>{{end}}{{end}}</ul>{{end}}
 
 {{define "baum"}}<ul>{{range .}}<li>{{if .Items}}<details{{if .Open}} open{{end}}><summary><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></summary>{{template "baum" .Items}}{{with .More}}<a class="mehr" href="{{.}}">Alle anzeigen</a>{{end}}</details>{{else}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</li>{{end}}</ul>{{end}}
 
 {{/* Punkt ist eine Liste von Gruppen */}}
-{{define "verlinkt"}}{{range .}}<details open><summary>{{.Title}} <span class="zahl">{{.Total}}</span></summary>
-<ul>{{range .List}}<li><a href="{{.URL}}"{{if .Missing}} class="fehlt" title="Seite noch nicht vorhanden"{{end}}>{{with .Mark}}<span class="richtung" aria-hidden="true">{{.}}</span>{{end}}{{.Title}}{{with .Hint}}<span class="nur-vorlesen"> ({{.}})</span>{{end}}</a></li>{{end}}</ul>
+{{define "verlinkt"}}{{range .}}<details open><summary><span>{{.Title}}</span> <span class="zahl">{{.Total}}</span></summary>
+<ul>{{range .List}}<li><a href="{{.URL}}"{{if .Missing}} class="fehlt" title="Seite noch nicht vorhanden"{{end}}>{{.Title}}{{with .Mark}}<span class="richtung" aria-hidden="true">{{.}}</span>{{end}}{{with .Hint}}<span class="nur-vorlesen"> ({{.}})</span>{{end}}</a></li>{{end}}</ul>
 {{with .More}}<p><a href="{{.}}">Alle anzeigen</a></p>{{end}}</details>
 {{end}}{{end}}
 
 {{/* Punkt ist eine Liste von Kategorien mit ihren Werten */}}
-{{define "angaben"}}{{if .}}<details class="eigenschaften"><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</a>{{else}}<span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
+{{define "angaben"}}{{if .}}<details class="eigenschaften"><summary>Eigenschaften</summary><pre>{{range $i, $p := .}}{{if $i}}
+{{end}}{{.Name}}:{{range .Values}}
+  - {{if .URL}}<a href="{{.URL}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{end}}{{end}}</pre></details>{{end}}{{end}}
 
 {{define "toc"}}<ol>{{range .}}<li class="tiefe{{.Depth}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol>{{end}}
 
@@ -91,10 +97,12 @@
 </html>
 {{end}}
 
-{{/* Menü der Verwaltung, Punkt ist die ganze Ansicht */}}
-{{define "verwaltung"}}<nav class="ordner" aria-label="Einstellungen">{{range .Folders}}<details{{if .Open}} open{{end}}><summary>{{.Title}}{{with .Count}} <b>{{.}}</b>{{end}}</summary><div class="reiter">{{template "reiter" .Items}}</div></details>{{end}}</nav>{{end}}
+{{/* Bereiche der Einstellungen in der Seitenleiste, Punkt ist die ganze Ansicht */}}
+{{define "ordner"}}{{if gt (len .Folders) 1}}<div class="ordner">{{range .Folders}}<details name="bereich"{{if .Open}} open{{end}}><summary>{{icon .Icon}}<span>{{.Title}}{{with .Count}} <b class="marke-neu">{{.}}</b>{{end}}</span>{{icon "chevron-down"}}</summary>{{template "bereich" .Items}}</details>{{end}}</div>{{else}}<div class="ordner">{{range .Folders}}{{template "bereich" .Items}}{{end}}</div>{{end}}{{end}}
+
+{{define "bereich"}}<ul>{{range .}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}><span class="zeichen">{{icon .Symbol}}</span><span>{{.Title}}{{with .Count}} <b class="marke-neu">{{.}}</b>{{end}}</span></a></li>{{end}}</ul>{{end}}
 
 {{/* Punkt ist die Beschriftung */}}
-{{define "neuespasswort"}}<label class="feld">{{.}}<input type="password" name="passwort" required minlength="8" maxlength="200" autocomplete="new-password"></label>
-<label class="feld">{{.}} wiederholen<input type="password" name="wiederholung" required maxlength="200" autocomplete="new-password"></label>
-<p class="hilfe">Mindestens 8 Zeichen.</p>{{end}}
+{{define "neuespasswort"}}<label class="feld"><span class="pflicht">{{.}}</span><input type="password" name="passwort" required minlength="8" maxlength="200" placeholder="Passwort" autocomplete="new-password"></label>
+<p class="hilfe neben">Das Passwort muss mindestens 8 Zeichen lang sein.</p>
+<label class="feld"><span class="pflicht">Passwort bestätigen</span><input type="password" name="wiederholung" required maxlength="200" placeholder="Passwort bestätigen" autocomplete="new-password"></label>{{end}}

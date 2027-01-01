@@ -1,48 +1,49 @@
-/** Legende: Seiten je Wert aufklappen und in den Werten suchen. */
-export function enhanceLegend() {
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-aufklappen]')) {
-    link.setAttribute('role', 'button')
-    link.setAttribute('aria-expanded', 'false')
-  }
-  document.addEventListener('click', (e) => {
-    const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-aufklappen]')
-    if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return
+/** Legende: Beim Aufklappen laden die Seiten und für Admins die Formulare eines Werts nach. */
+export function enhanceLegend(box: HTMLElement) {
+  box.addEventListener(
+    'toggle',
+    (e) => {
+      const details = e.target as HTMLDetailsElement
+      if (!details.open) return
+      if (details.dataset.laden) void fill(details)
+      for (const part of details.querySelectorAll<HTMLElement>(':scope > .einzelheiten > [data-laden]')) void fill(part)
+    },
+    true,
+  )
+  box.addEventListener('click', (e) => {
+    const more = (e.target as Element).closest<HTMLAnchorElement>('.personen a[href^="/-/legende/seiten"]')
+    if (!more || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
-    void toggle(link)
+    void load(more.href).then((list) => more.closest('li')!.replaceWith(...list.children), () => location.assign(more.href))
   })
-
-  const search = document.getElementById('l-suche')
-  const input = search?.querySelector('input')
-  if (!search || !input) return
-  const rows = [...document.querySelectorAll<HTMLElement>('.legendenliste > li')]
-  search.hidden = rows.length < 12
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase()
-    for (const row of rows) row.classList.toggle('nicht-da', !(row.querySelector('span')?.textContent ?? '').toLowerCase().includes(q))
-    for (const part of document.querySelectorAll('.legendenteil')) part.classList.toggle('nicht-da', q !== '' && !part.querySelector('.legendenliste > li:not(.nicht-da)'))
-  })
+  const jump = () => {
+    const at = document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    if (!at) return
+    for (let d: Element | null = at; d; d = d.parentElement) if (d instanceof HTMLDetailsElement) d.open = true
+    at.scrollIntoView({ block: 'center' })
+  }
+  addEventListener('hashchange', jump)
+  jump()
 }
 
-async function toggle(link: HTMLAnchorElement) {
-  const row = link.closest('li')!
-  const open = link.getAttribute('aria-expanded') === 'true'
-  link.setAttribute('aria-expanded', String(!open))
-  const list = row.querySelector('ul')
-  if (list) {
-    list.hidden = open
-    return
-  }
+async function load(url: string): Promise<Element> {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(String(r.status))
+  const part = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('[data-teil]')
+  if (!part) throw new Error('unerwartete Antwort')
+  return document.adoptNode(part)
+}
+
+/** Ersetzt den Link, der ohne JavaScript zur eigenen Seite führt. */
+async function fill(part: HTMLElement) {
+  const url = part.dataset.laden
+  if (!url) return
+  delete part.dataset.laden
   try {
-    const r = await fetch(link.href)
-    if (!r.ok) throw new Error(String(r.status))
-    const page = new DOMParser().parseFromString(await r.text(), 'text/html')
-    const found = page.getElementById('l-seiten')
-    if (!found) throw new Error('unerwartete Antwort')
-    found.removeAttribute('id')
-    found.className = ''
-    for (const more of found.querySelectorAll<HTMLAnchorElement>('a[href^="?"]')) more.href = '/-/legende/seiten' + more.getAttribute('href')
-    row.append(document.adoptNode(found))
+    const found = await load(url)
+    const link = part.querySelector(':scope > p')
+    if (link) link.replaceWith(found)
   } catch {
-    location.assign(link.href)
+    part.dataset.laden = url // der Link bleibt stehen
   }
 }

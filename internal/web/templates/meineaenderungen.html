@@ -1,12 +1,10 @@
 {{template "oben" .}}
-<article class="mittel">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "persoenlich" .}}
-{{with .Data.Comments}}<section class="abschnitt"><h2>Kommentare auf Seiten, die du bearbeitet hast</h2>{{range .}}{{template "aufseite" .}}{{end}}</section>{{end}}
-<section class="abschnitt"><h2>Zuletzt bearbeitete Seiten</h2>
-{{if .Data.Pages}}<ol class="verlauf">{{range .Data.Pages}}<li>
-<p>{{if .URL}}<a href="{{.URL}}">{{.Path}}</a>{{else}}{{.Path}} <span class="hilfe">(Seite gibt es nicht mehr)</span>{{end}}</p>
-<p class="wann"><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a>, {{zeit .Time}}{{with .File}}, Anhang {{.}}{{end}}</p></li>{{end}}</ol>
+{{with .Data.Comments}}<section class="rahmenkasten"><h2>{{icon "comments"}} Kommentare auf Seiten, die du bearbeitet hast</h2><div class="stapel">{{range .}}<{{if .Link}}a href="{{.Link}}"{{else}}div{{end}} class="nachricht{{if .New}} neu{{end}}"><span class="rund">{{icon "comment"}}</span><span><strong>{{.Author}}</strong> hat „{{.Page}}“ kommentiert<small>{{.Text}}</small><small>{{zeit .Created}}</small></span>{{if .New}}<b>Neu</b>{{end}}</{{if .Link}}a{{else}}div{{end}}>{{end}}</div></section>{{end}}
+<section class="kasten"><h2>Zuletzt von mir bearbeitete Seiten</h2>
+{{if .Data.Pages}}<ul class="eigene-seiten">{{range .Data.Pages}}<li>{{if .URL}}<a href="{{.URL}}">{{.Path}}</a>{{else}}<span>{{.Path}} <span class="leise">(Seite gibt es nicht mehr)</span></span>{{end}}
+<small><a href="/-/aenderung/{{.Nr}}">{{zeit .Time}}</a>{{with .Message}} · {{.}}{{end}}{{with .File}} · Anhang {{.}}{{end}}</small></li>{{end}}</ul>
 {{if ge (len .Data.Pages) .Data.Max}}<p class="hilfe">Hier stehen die letzten {{.Data.Max}} Seiten.</p>{{end}}
 {{else}}<p>Du hast noch keine Seite bearbeitet.</p>{{end}}</section>
 </article>

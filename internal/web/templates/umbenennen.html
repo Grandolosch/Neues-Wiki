@@ -1,14 +1,14 @@
 {{template "oben" .}}
-<article>
-<header class="titel"><h1>{{.Title}}</h1></header>
-<form method="post" class="formular">
+<article class="kasten"><h1>{{.Title}}</h1>
+<form method="post" class="formular zeilen">
 <input type="hidden" name="id" value="{{.Data.ID}}">
-<label class="feld">Neuer Name<input type="text" name="name" value="{{.Data.Name}}" required maxlength="800" autofocus autocomplete="off"></label>
-<p class="hilfe">Der Teil vor dem Schrägstrich ist der Ordner und bestimmt die Seitenart.</p>
-<label><input type="checkbox" name="links" value="ja"{{if .Data.Adjust}} checked{{end}}> Links auf anderen Seiten anpassen</label>
-{{with .Data.Drafts}}<p class="meldung">Zu dieser Seite gibt es {{if eq . 1}}einen ungespeicherten Entwurf{{else}}{{.}} ungespeicherte Entwürfe{{end}}. Beim Umbenennen {{if eq . 1}}bleibt er{{else}}bleiben sie{{end}} erhalten.</p>{{end}}
-{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht (freiwillig)<input type="text" name="nachricht" value="{{.Data.Message}}" maxlength="500"></label>{{end}}
-<p class="knoepfe"><button class="knopf">Umbenennen</button><a href="{{seite .Path}}">Abbrechen</a></p>
+<label class="feld"><span class="pflicht">Neuer Name</span><input type="text" name="name" value="{{.Data.Name}}" required maxlength="800" autofocus autocomplete="off"></label>
+<div class="feld"><span>Rückverweise aktualisieren</span><label><input type="checkbox" name="links" value="ja"{{if .Data.Adjust}} checked{{end}}> Links zu dieser Seite aktualisieren</label></div>
+{{if ne .Config.MessageMode "aus"}}<label class="feld">Nachricht<input type="text" name="nachricht" value="{{.Data.Message}}" maxlength="500" placeholder="Optionale Nachricht eingeben"></label>{{end}}
+<p class="neben ordnerwahl" id="w-ordnerwahl" hidden>Seite in einen Unterordner verschieben: {{range .Config.Kinds}}{{with .Folder}}<button type="button" class="klein-knopf" data-ordner="{{.}}/">{{.}}/</button> {{end}}{{end}}</p>
+<p class="hilfe neben"><em>Hinweis: Vermeide Abkürzungen und verwende möglichst höchstens drei einfache Wörter. Der Teil vor dem Schrägstrich ist der Ordner und bestimmt die Seitenart.</em></p>
+{{with .Data.Drafts}}<p class="meldung gelb">Zu dieser Seite gibt es {{if eq . 1}}einen ungespeicherten Entwurf{{else}}{{.}} ungespeicherte Entwürfe{{end}}. Beim Umbenennen {{if eq . 1}}bleibt er{{else}}bleiben sie{{end}} erhalten.</p>{{end}}
+<p class="knoepfe neben"><button class="knopf">Umbenennen</button><a class="knopf zweit" href="{{seite .Path}}">Abbrechen</a></p>
 </form>
 </article>
 {{template "unten" .}}

@@ -204,7 +204,7 @@ func (s *Server) statistics(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v.paginateBy(total, page, readOnPage)
-		for _, link := range []*string{&v.Prev, &v.Next} {
+		for _, link := range v.pagingLinks() {
 			if *link != "" {
 				*link += fmt.Sprintf("&tage=%d", days)
 			}

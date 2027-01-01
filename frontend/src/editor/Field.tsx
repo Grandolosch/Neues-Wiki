@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import { EditorState, Prec } from '@codemirror/state'
-import { Decoration, drawSelection, EditorView, keymap, MatchDecorator, panels, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { Decoration, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, MatchDecorator, panels, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from 'react'
 import { findPages } from './api'
@@ -22,7 +22,7 @@ export interface Writer {
   cursor: () => number
   selected: () => string
   insert: (text: string) => void
-  search: () => void
+  search: (replace?: boolean) => void
   focus: () => void
   show: (scroll: number) => void
 }
@@ -32,7 +32,7 @@ interface Props {
   text: string
   cursor: number
   nonce: string
-  /** Hier erscheint die Suche, in der Werkzeugleiste. */
+  /** Hier erscheint die Suche. */
   tools: RefObject<HTMLDivElement | null>
   onText: (text: string) => void
   onStatus: (status: Status) => void
@@ -40,30 +40,31 @@ interface Props {
 }
 
 const colors = HighlightStyle.define([
-  { tag: t.heading, fontWeight: '600', color: 'var(--ueberschrift, inherit)' },
-  { tag: t.heading1, fontSize: '1.3em' },
-  { tag: t.heading2, fontSize: '1.2em' },
-  { tag: t.heading3, fontSize: '1.1em' },
+  { tag: t.heading, color: 'var(--schreib-zeichen)' },
   { tag: t.strong, fontWeight: '700' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: [t.link, t.url], color: 'var(--link)' },
-  { tag: t.monospace, fontFamily: 'var(--schrift-code)', color: 'var(--lila)' },
+  { tag: t.monospace, color: 'var(--schreib-code)' },
   { tag: t.quote, color: 'var(--text-leise)' },
-  { tag: [t.processingInstruction, t.contentSeparator, t.labelName, t.comment, t.angleBracket, t.tagName, t.attributeName], color: 'var(--text-leise)' },
+  { tag: [t.processingInstruction, t.contentSeparator, t.labelName, t.comment, t.angleBracket, t.tagName, t.attributeName], color: 'var(--schreib-zeichen)' },
 ])
 
 const look = EditorView.theme({
-  '&': { backgroundColor: 'var(--flaeche)', color: 'inherit', fontSize: '1rem' },
-  '.cm-scroller': { fontFamily: 'var(--schrift-code)', lineHeight: '1.65' },
-  '.cm-content': { minHeight: '50vh', padding: '.8rem 0', caretColor: 'currentColor' },
-  '.cm-line': { padding: '0 1rem' },
+  '&': { backgroundColor: 'var(--schreib-flaeche)', color: 'var(--schreib-text)', fontSize: '14px' },
+  '&.cm-focused': { outline: '0' },
+  '.cm-scroller': { fontFamily: 'var(--schrift-code)', lineHeight: '1.4' },
+  '.cm-content': { minHeight: '50vh', padding: '4px 0', caretColor: 'currentColor' },
+  '.cm-line': { padding: '0 6px' },
+  '.cm-gutters': { borderRight: '1px solid var(--linie)', backgroundColor: 'transparent', color: 'var(--schreib-nummer)' },
+  '.cm-activeLine': { backgroundColor: 'var(--schreib-zeile)' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--schreib-text)' },
   '.cm-cursor': { borderLeftColor: 'currentColor' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
     background: 'color-mix(in srgb, var(--link) 28%, transparent)',
   },
   '.cm-seite': { color: 'var(--link)' },
-  '.cm-block': { color: 'var(--lila)' },
+  '.cm-block': { color: 'var(--schreib-code)' },
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--gelb) 35%, transparent)' },
   '.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb, var(--gelb) 70%, transparent)' },
   '.cm-tooltip': { border: '1px solid var(--linie)', borderRadius: '6px', backgroundColor: 'var(--flaeche)', color: 'inherit', overflow: 'hidden' },
@@ -74,7 +75,7 @@ const look = EditorView.theme({
 
 const searchLook = EditorView.theme({
   '&.cm-panels': { backgroundColor: 'transparent', color: 'inherit', borderBottom: '0', width: '100%', position: 'static' },
-  '.cm-panel.cm-search': { fontFamily: 'inherit', padding: '.5rem 2rem .3rem 0' },
+  '.cm-panel.cm-search': { fontFamily: 'inherit', padding: '8px 32px 6px 8px' },
   '.cm-panel.cm-search label': { fontSize: '.88rem' },
   '.cm-panel.cm-search [name=close]': { fontSize: '1.3rem', color: 'inherit', cursor: 'pointer' },
   '.cm-textfield': { font: 'inherit', fontSize: '.92rem', border: '1px solid var(--linie)', borderRadius: '5px', padding: '.2rem .5rem', backgroundColor: 'var(--flaeche)', color: 'inherit' },
@@ -141,6 +142,13 @@ async function suggestPages(context: CompletionContext) {
   }
 }
 
+/** Öffnet die Suche und stellt die Schreibmarke gleich in das Feld für den neuen Text. */
+function openReplace(view: EditorView): boolean {
+  openSearchPanel(view)
+  view.dom.ownerDocument.querySelector<HTMLInputElement>('.cm-search [name=replace]')?.select()
+  return true
+}
+
 const inList = (view: EditorView) => /^\s*(?:[-*+]|\d+[.)])\s/.test(view.state.doc.lineAt(view.state.selection.main.head).text)
 
 const keys = Prec.high(
@@ -150,6 +158,7 @@ const keys = Prec.high(
     { key: 'Mod-Shift-s', run: (v) => edit.wrap(v, '~~', 'durchgestrichener Text'), preventDefault: true },
     { key: 'Mod-k', run: edit.link, preventDefault: true },
     { key: 'Mod-j', run: edit.table, preventDefault: true },
+    { key: 'Shift-Mod-f', run: openReplace, preventDefault: true },
     // Außerhalb von Tabellen und Listen führt Tab wie gewohnt zum nächsten Feld.
     {
       key: 'Tab',
@@ -193,6 +202,9 @@ export function Field({ ref, text, cursor, nonce, tools, onText, onStatus, onFil
           history(),
           drawSelection(),
           EditorView.lineWrapping,
+          lineNumbers(),
+          highlightActiveLine(),
+          highlightActiveLineGutter(),
           EditorState.tabSize.of(4),
           markdown({ base: markdownLanguage, completeHTMLTags: false }),
           syntaxHighlighting(colors),
@@ -202,8 +214,8 @@ export function Field({ ref, text, cursor, nonce, tools, onText, onStatus, onFil
           panels({ topContainer: tools.current! }),
           keymap.of([...searchKeymap, ...historyKeymap, ...defaultKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Text der Seite', spellcheck: 'true', lang: 'de', autocapitalize: 'sentences' }),
-          // Oben liegt die Werkzeugleiste über dem Text, unten die Leiste zum Speichern.
-          EditorView.scrollMargins.of(() => ({ top: (tools.current?.parentElement?.offsetHeight ?? 0) + 70, bottom: 150 })),
+          // Oben liegen die Kopfzeile und die Suche über dem Text.
+          EditorView.scrollMargins.of(() => ({ top: (tools.current?.offsetHeight ?? 0) + 70, bottom: 30 })),
           EditorView.domEventHandlers({
             // Aus Textprogrammen kommt neben dem Text oft auch ein Bild davon.
             paste: (e) => !e.clipboardData?.types.includes('text/plain') && take(e.clipboardData?.files, e),
@@ -238,8 +250,8 @@ export function Field({ ref, text, cursor, nonce, tools, onText, onStatus, onFil
     insert: (value) => {
       if (view.current) edit.insertText(view.current, value)
     },
-    search: () => {
-      if (view.current) openSearchPanel(view.current)
+    search: (replace) => {
+      if (view.current) (replace ? openReplace : openSearchPanel)(view.current)
     },
     focus: () => view.current?.focus(),
     show: (scroll) => {

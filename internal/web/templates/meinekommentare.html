@@ -1,10 +1,13 @@
 {{template "oben" .}}
-<article class="mittel">
-<header class="titel"><h1>{{.Title}}</h1></header>
-{{template "persoenlich" .}}
-{{range .Data.Stray}}{{template "aufseite" .}}{{end}}
-{{range .Data.Threads}}<div class="gespraech"><p class="ort">{{template "seitenname" .}}</p>{{template "gruppe" .}}</div>
-{{else}}{{if not .Data.Stray}}<p>Du hast noch nichts kommentiert. Sobald jemand auf einen Kommentar von dir antwortet, siehst du das hier und als Zahl oben am Kontosymbol.</p>{{end}}{{end}}
+<article class="weit persoenlich">
+<header class="kopfzeichen"><span>{{icon "comments"}}</span><div><h1>{{.Title}}</h1><p>Deine Kommentare und die darauf eingegangenen Antworten.</p></div></header>
+{{with .Data.Stray}}<section class="rahmenkasten"><h2>{{icon "far-comment-alt"}} Neue Antworten</h2><div class="stapel">{{range .}}<article class="eigener" id="k-{{.ID}}"><header><span>{{template "seitenname" .}}</span><time datetime="{{iso .Created}}">{{zeit .Created}}</time></header><div class="beitrag"><strong>{{.Author}}</strong> <b class="marke-neu">neu</b>
+{{.HTML}}</div></article>{{end}}</div></section>{{end}}
+<section class="rahmenkasten"><h2>{{icon "far-comment-alt"}} Von mir verfasste Kommentare</h2>
+{{if .Data.Threads}}<div class="stapel">{{range .Data.Threads}}{{$new := false}}{{range .Replies}}{{if .New}}{{$new = true}}{{end}}{{end}}<article class="eigener" id="k-{{.ID}}"><header><span>{{template "seitenname" .}}</span><time datetime="{{iso .Created}}">{{zeit .Created}}</time></header>
+<div class="beitrag">{{if .Deleted}}<span class="leise">Dieser Kommentar wurde gelöscht.</span>{{else}}{{if not .Own}}<strong>{{.Author}}:</strong> {{end}}{{.HTML}}{{end}}</div>
+{{with .Replies}}<details{{if $new}} open{{end}}><summary>{{icon "comments"}} {{len .}} {{if eq (len .) 1}}Antwort{{else}}Antworten{{end}}{{if $new}} <b class="marke-neu">neu</b>{{end}} {{icon "chevron-down"}}</summary><div class="antworten">{{range .}}<article id="k-{{.ID}}"><header><strong>{{or .Author "Gelöscht"}}{{if .New}} <b class="marke-neu">neu</b>{{end}}</strong><time datetime="{{iso .Created}}">{{zeit .Created}}</time></header><div>{{if .Deleted}}<span class="leise">Dieser Kommentar wurde gelöscht.</span>{{else}}{{.HTML}}{{end}}</div></article>{{end}}</div></details>{{end}}</article>{{end}}</div>
+{{else}}<div class="leerstand">{{icon "far-comment-alt"}}<p>Du hast noch keine Kommentare geschrieben.</p></div>{{end}}</section>
 {{template "blaettern" .}}
 </article>
 {{template "unten" .}}

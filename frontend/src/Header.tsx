@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { remember } from './cookie'
+import { iconMarkup } from './icons'
 import { isShortcut } from './shortcuts'
-
-type Theme = 'hell' | 'dunkel' | null
+import { isDark } from './theme'
 
 const root = document.documentElement
-const narrow = matchMedia('(max-width: 899px)')
+const narrow = matchMedia('(max-width: 768px)')
 
 interface Props {
   sidebarSlot: HTMLElement
-  /** submit: braucht ein Formular statt eines Links. first: beginnt einen neuen Abschnitt. */
-  links: { url: string; label: string; submit: boolean; first: boolean; count: string }[]
+  /** icon: Zeichen als SVG vom Server. design: schaltet hell und dunkel um. submit: braucht ein Formular statt eines Links. first: beginnt einen neuen Abschnitt. */
+  links: { url: string; label: string; submit: boolean; first: boolean; count: string; icon: string; design: boolean }[]
 }
 
 export function Header({ sidebarSlot, links }: Props) {
@@ -73,8 +73,8 @@ function SidebarButton() {
       }
     }
     const outside = (e: Event) => {
-      const target = e.target as Node
-      if (!sidebar?.contains(target) && !button.current?.contains(target)) setOverlay(false)
+      const target = e.target as Element
+      if (target.closest('#w-leiste-zu') || (!sidebar?.contains(target) && !button.current?.contains(target))) setOverlay(false)
     }
     addEventListener('keydown', key)
     addEventListener('click', outside)
@@ -89,22 +89,19 @@ function SidebarButton() {
       ref={button}
       type="button"
       className="symbol"
-      aria-label="Seitenleiste"
-      title="Seitenleiste ([)"
+      aria-label="Menü öffnen oder schließen"
+      title="Seitenleiste umschalten ([)"
       aria-expanded={open}
       aria-controls="w-leiste"
       onClick={toggle}
     >
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M3 5h14M3 10h14M3 15h14" />
-      </svg>
+      <Icon markup={iconMarkup('bars')} />
     </button>
   )
 }
 
 function Menu({ links }: Pick<Props, 'links'>) {
   const [open, setOpen] = useState(false)
-  const [theme, setTheme] = useState<Theme>((root.dataset.design as Theme | undefined) ?? null)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -129,17 +126,10 @@ function Menu({ links }: Pick<Props, 'links'>) {
     }
   }, [open])
 
-  function choose(next: Theme) {
-    if (next) root.dataset.design = next
-    else delete root.dataset.design
+  function switchTheme() {
+    const next = isDark() ? 'hell' : 'dunkel'
+    root.dataset.design = next
     remember('design', next)
-    setTheme(next)
-  }
-
-  function printPage() {
-    setOpen(false)
-    // Erst drucken, wenn das Menü wieder zu ist.
-    setTimeout(() => window.print(), 50)
   }
 
   return (
@@ -154,42 +144,44 @@ function Menu({ links }: Pick<Props, 'links'>) {
         aria-controls="w-menue-inhalt"
         onClick={() => setOpen(!open)}
       >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 4h.01M10 10h.01M10 16h.01" className="punkte" />
-        </svg>
+        <Icon markup={iconMarkup('ellipsis-v')} />
       </button>
       <div className="aufklapp" id="w-menue-inhalt" hidden={!open}>
-        {links.map((l) =>
-          l.submit ? (
-            <form key={l.url} method="post" action={l.url}>
-              <button>{l.label}</button>
-            </form>
-          ) : (
-            <a key={l.url} href={l.url} className={l.first ? 'neuer-abschnitt' : undefined}>
-              {l.label}
-              {l.count && <b> {l.count}</b>}
+        {links.map((l) => {
+          const inside = (
+            <>
+              <Icon markup={l.icon} boxed />
+              <span>
+                {l.label}
+                {l.count && <b> {l.count}</b>}
+              </span>
+            </>
+          )
+          const first = l.first ? 'neuer-abschnitt' : undefined
+          if (l.design)
+            return (
+              <button key="design" type="button" className={first} onClick={switchTheme}>
+                {inside}
+              </button>
+            )
+          if (l.submit)
+            return (
+              <form key={l.url} method="post" action={l.url}>
+                <button>{inside}</button>
+              </form>
+            )
+          return (
+            <a key={l.url} href={l.url} className={first}>
+              {inside}
             </a>
-          ),
-        )}
-        <button type="button" onClick={printPage}>
-          Drucken
-        </button>
-        <fieldset>
-          <legend>Design</legend>
-          {(
-            [
-              [null, 'Wie das Gerät'],
-              ['hell', 'Hell'],
-              ['dunkel', 'Dunkel'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={label}>
-              <input type="radio" name="design" checked={theme === value} onChange={() => choose(value)} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+          )
+        })}
       </div>
     </div>
   )
+}
+
+/** markup stammt aus dem eigenen Programm, nie aus Seiteninhalten. */
+function Icon({ markup, boxed }: { markup: string; boxed?: boolean }) {
+  return <span className={boxed ? 'zeichen' : 'bloss'} dangerouslySetInnerHTML={{ __html: markup }} />
 }

@@ -160,7 +160,7 @@ Kommentare ziehen beim Umbenennen mit um. Nach dem Löschen einer Seite stehen s
 
 ## Abgleich mit Obsidian
 
-Die Erweiterung und eine Anleitung liegen im Wiki unter „Mein Konto“ und „Obsidian“ (`/-/obsidian`). Dort legt man für jedes Gerät einen Schlüssel an, der die Rechte des eigenen Kontos hat und sich einzeln entfernen lässt. Ein neues Passwort entwertet alle Schlüssel, ebenso das Zurückspielen einer Sicherung.
+Die Erweiterung und eine Anleitung liegen im Wiki im persönlichen Bereich unter „Obsidian“ (`/-/obsidian`). Dort legt man für jedes Gerät einen Schlüssel an, der die Rechte des eigenen Kontos hat und sich einzeln entfernen lässt. Ein neues Passwort entwertet alle Schlüssel, ebenso das Zurückspielen einer Sicherung.
 
 Vor dem ersten Abgleich zeigt Obsidian, was geschehen würde. Danach merkt sich jedes Gerät den gemeinsamen Stand und überträgt nur Unterschiede. Änderungen an verschiedenen Stellen einer Seite führt das Wiki zusammen. Bei derselben Stelle gilt das Wiki, die andere Fassung liegt in Obsidian unter `_Konflikte`. Würden mehr als zehn Dateien verschwinden, fragt die Erweiterung vorher. Im Wiki steht jeder Abgleich als „Abgleich mit Obsidian“ im Verlauf und lässt sich zurücknehmen.
 
@@ -253,7 +253,7 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 | Netz einer Seite mit 2 Ebenen, Antwort des Servers bei 95 % der Aufrufe | – | 54 ms |
 | Text sichtbar, erster Besuch | unter 400 ms | 52 ms |
 | Text sichtbar, viermal langsamerer Prozessor | – | 196 ms |
-| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 74 KB |
+| JavaScript auf einer Leseseite, komprimiert | höchstens 100 KB | 87 KB |
 | zusätzlich beim ersten Öffnen des Editors | – | 209 KB |
 | zusätzlich auf Seiten mit Formeln / Diagrammen | – | 77 KB / 175 KB und mehr |
 | zusätzlich beim ersten Öffnen eines Netzes | – | 141 KB |
@@ -264,3 +264,7 @@ Ohne `WIKI_TESTDATENBANK` laufen nur die Tests, die keine Datenbank brauchen. Je
 | Sichern und prüfen, erstes Mal / danach | – | 6 s / 1 s |
 
 Beim allerersten Einlesen brauchen 10.000 Seiten rund 12 bis 20 Sekunden, jeder weitere Start etwa 1,5 Sekunden. Das Wiki hält alle Texte im Arbeitsspeicher und braucht dafür bei 10.000 Seiten 300 bis 450 MB.
+
+## Fremde Bestandteile
+
+Die Zeichen auf Knöpfen und in Menüs stammen aus [Font Awesome Free](https://fontawesome.com) 5.15.4, Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

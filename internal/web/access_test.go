@@ -278,7 +278,7 @@ func TestDrafts(t *testing.T) {
 	}
 	// Nur der Besitzer sieht ihn.
 	s.who = "admin"
-	if open("Ada") != nil || strings.Contains(s.do("GET", "/-/entwuerfe", "").Body.String(), "zwei") {
+	if open("Ada") != nil || strings.Contains(s.do("GET", "/-/entwuerfe", "").Body.String(), `name="entwurf"`) {
 		t.Error("fremder Entwurf sichtbar")
 	}
 	// Er übersteht Umbenennen und nennt spätere Änderungen.
@@ -316,10 +316,10 @@ func TestDrafts(t *testing.T) {
 	if d := open("Neu"); d == nil || d.Text != "meins 2" {
 		t.Error(d)
 	}
-	if w := s.do("GET", "/-/entwuerfe", ""); !strings.Contains(w.Body.String(), "meins 2") {
+	if w := s.do("GET", "/-/entwuerfe", ""); !strings.Contains(w.Body.String(), `name="entwurf" value="0/Neu"`) {
 		t.Error("Liste unvollständig")
 	}
-	s.do("POST", "/-/entwuerfe", form("seite", "0", "pfad", "Neu"))
+	s.do("POST", "/-/entwuerfe", form("entwurf", "0/Neu"))
 	if d := open("Neu"); d != nil {
 		t.Error(d)
 	}
@@ -362,7 +362,7 @@ func TestAdminPages(t *testing.T) {
 	want(s.do("POST", "/-/berechtigungen", form("lesen", "0", "schreiben", "2", "hochladen", "2", "bestaetigen", "ja")), "erst bestätigen")
 	want(s.do("POST", "/-/mail", form("server", "smtp.example.com", "anschluss", "0", "sicherheit", "tls", "absender", "a@example.com")), "ungültig")
 	s.do("POST", "/-/mail", form("server", "smtp.example.com", "anschluss", "587", "sicherheit", "starttls", "absender", "a@example.com", "benutzer", "a", "passwort", "streng-geheim"))
-	if w := s.do("GET", "/-/mail", ""); strings.Contains(w.Body.String(), "streng-geheim") || !strings.Contains(w.Body.String(), "Testmail an mich") {
+	if w := s.do("GET", "/-/mail", ""); strings.Contains(w.Body.String(), "streng-geheim") || !strings.Contains(w.Body.String(), "Testmail senden") {
 		t.Error("Passwort des Postausgangs wird angezeigt oder die Angaben fehlen")
 	}
 	want(s.do("POST", "/-/mail", form("server", "boese.example.com", "anschluss", "587", "sicherheit", "starttls", "absender", "a@example.com", "benutzer", "a")), "gib das Passwort")

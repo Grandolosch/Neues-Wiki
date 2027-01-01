@@ -212,6 +212,7 @@ type LegendValue struct {
 	Key string
 	legend.Entry
 	Pages []*catalog.Page // in der Reihenfolge des Verzeichnisses
+	Uses  []string        // Kategorien, in denen der Wert steht
 }
 
 // LegendValues nennt alle vorkommenden Werte einer Gruppe, nach Namen
@@ -245,6 +246,9 @@ func (s *Service) LegendValues(group string) []LegendValue {
 					i = len(out)
 					at[key] = i
 					out = append(out, LegendValue{Key: key, Entry: e})
+				}
+				if !slices.Contains(out[i].Uses, prop.Name) {
+					out[i].Uses = append(out[i].Uses, prop.Name)
 				}
 				if n := len(out[i].Pages); n == 0 || out[i].Pages[n-1] != p { // derselbe Ort kann in zwei Kategorien stehen
 					out[i].Pages = append(out[i].Pages, p)

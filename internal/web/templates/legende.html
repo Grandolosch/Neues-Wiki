@@ -1,16 +1,25 @@
 {{template "oben" .}}
-<article class="mittel legende">{{$d := .Data}}
+<article class="legende" id="w-legende">
 <header class="titel"><h1>Globale Legende</h1></header>
-{{if $d.Tabs}}<nav class="reiter" aria-label="Gruppen">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</nav>
-{{if $d.Conflicts}}<details class="meldung" id="l-verwechslung"><summary>{{plus (len $d.Conflicts) $d.More}} {{if eq (plus (len $d.Conflicts) $d.More) 1}}Paar sieht{{else}}Paare sehen{{end}} gleich oder zu ähnlich aus</summary>
-<ul class="paare">{{range $d.Conflicts}}<li><a href="{{.A.Edit}}"><i class="probe {{.A.Swatch}}"></i> {{.A.Name}}</a> und <a href="{{.B.Edit}}"><i class="probe {{.B.Swatch}}"></i> {{.B.Name}}</a> <small>{{if .Same}}gleich{{else}}zu ähnlich{{end}}</small></li>{{end}}</ul>
-{{with $d.More}}<p>Dazu kommen {{.}} weitere.</p>{{end}}
-<form method="post"><input type="hidden" name="gruppe" value="{{$d.Group.ID}}"><p><button class="knopf">Automatisch lösen</button></p><p class="hilfe">Je Paar bekommt ein Wert eine neue Darstellung. Von Hand gewählte Farben bleiben, solange nicht beide von Hand gewählt sind.</p></form></details>{{end}}
-{{if and $d.Places .Who.Admin}}<p><a class="knopf zweit" href="/-/legende/region">Neue Region</a></p>{{end}}
-<p class="legendensuche" id="l-suche" hidden><input type="search" placeholder="Wert suchen" aria-label="Wert suchen" autocomplete="off"></p>
-{{range $d.Sections}}<section class="legendenteil">{{if .Name}}<h2><i class="probe {{.Swatch}}"></i> {{.Name}}{{with .Edit}} <a class="klein-knopf" href="{{.}}">Ändern</a>{{end}}</h2>{{else if and $d.Places (gt (len $d.Sections) 1)}}<h2>Ohne Region</h2>{{end}}
-{{if .Values}}<ul class="legendenliste">{{range .Values}}<li><i class="probe {{.Swatch}}"></i><span><strong>{{.Name}}</strong>{{with .Also}} <small>auch: {{.}}</small>{{end}}</span><a href="{{.Pages}}" data-aufklappen>{{.Count}}</a>{{with .Edit}}<a class="klein-knopf" href="{{.}}">Ändern</a>{{end}}</li>{{end}}</ul>{{else}}<p class="hilfe">Dieser Region ist noch kein Ort zugeordnet. Öffne dazu einen Ort mit „Ändern“.</p>{{end}}</section>
-{{else}}<p>In dieser Gruppe gibt es noch keine Werte. Sie erscheinen, sobald eine Seite sie in ihren Eigenschaften nennt.</p>{{end}}
+{{if .Data.Groups}}<p class="leise">Diese Übersicht zeigt die zentral vergebenen Farben und Muster.{{with index .Data.Groups 0}}{{if .Places}} Alle Kategorien mit Orten verwenden dasselbe Ortsregister.{{end}}{{end}}</p>
+{{range $g := .Data.Groups}}<section class="kasten"><h2>{{.Title}}</h2>
+{{if .Places}}<p class="leise">Die Grundfarbe kennzeichnet ungefähr die Region; die Ortsfarben dürfen innerhalb ihrer eigenen Zone ähnlich sein. Muster und Farbvarianten unterscheiden die konkreten Orte.</p>{{end}}
+{{if .Conflicts}}{{$n := plus (len .Conflicts) .More}}<details class="meldung gelb"><summary>{{$n}} {{if eq $n 1}}Paar sieht{{else}}Paare sehen{{end}} gleich oder zu ähnlich aus</summary>
+<ul class="paare">{{range .Conflicts}}<li><a href="{{.A.Edit}}"><i class="probe {{.A.Swatch}}"></i> {{.A.Name}}</a> und <a href="{{.B.Edit}}"><i class="probe {{.B.Swatch}}"></i> {{.B.Name}}</a> <small>{{if .Same}}gleich{{else}}zu ähnlich{{end}}</small></li>{{end}}</ul>
+{{with .More}}<p>Dazu kommen {{.}} weitere.</p>{{end}}
+<form method="post"><input type="hidden" name="gruppe" value="{{.ID}}"><p><button class="knopf">Automatisch lösen</button></p><p class="hilfe">Je Paar bekommt ein Wert eine neue Darstellung. Von Hand gewählte Farben bleiben, solange nicht beide von Hand gewählt sind.</p></form></details>{{end}}
+{{if .Places}}<div class="regionen">{{range .Regions}}<details class="zonengruppe"><summary class="{{.Swatch}}"><i class="probe {{.Swatch}}"></i><strong>{{or .Name "Ohne Region"}}</strong><span>{{len .Values}} {{if eq (len .Values) 1}}Ort{{else}}Orte{{end}}</span></summary>
+{{with .Edit}}<div class="zone"><details data-laden="{{.}}"><summary class="klein-knopf">{{icon "palette"}} Zonenfarbe bearbeiten</summary><p><a href="{{.}}">Formular öffnen</a></p></details></div>{{end}}
+<div class="eintraege">{{range .Values}}{{template "legendenwert" .}}{{else}}<p class="leise">Dieser Region ist noch kein Ort zugeordnet.</p>{{end}}</div></details>{{end}}</div>
+{{if $.Who.Admin}}<p><a class="klein-knopf" href="/-/legende/region">{{icon "plus"}} Neue Region anlegen</a></p>{{end}}
+{{else}}<div class="eintraege">{{range .Values}}{{template "legendenwert" .}}{{end}}</div>{{end}}</section>{{end}}
+{{with index .Data.Groups 0}}{{if .Places}}<p class="leise">Ortsdaten: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap-Mitwirkende</a></p>{{end}}{{end}}
 {{else}}<p>Noch gibt es keine Eigenschaften. Sobald Seiten Angaben wie Ort oder Profession enthalten, stehen hier alle Werte mit Farbe und Muster.</p>{{end}}
 </article>
 {{template "unten" .}}
+{{define "legendenwert"}}<details class="legendeneintrag" id="{{.Mark}}"><summary><i class="probe {{.Swatch}}"></i><strong>{{.Name}}</strong>{{if .Place}} <span class="plakette">geografisch zugeordnet</span>{{end}}<span class="zahl">{{.Count}}</span></summary>
+<div class="einzelheiten"><dl><dt>Farbe</dt><dd><code>{{.Color}}</code></dd><dt>Muster</dt><dd>{{.Pattern}}</dd><dt>Verwendung</dt><dd>{{.Uses}}</dd>{{with .Region}}<dt>Region</dt><dd>{{.}}</dd>{{end}}{{with .Place}}<dt>Koordinaten</dt><dd>{{.}}</dd>{{end}}{{with .Also}}<dt>Aliase</dt><dd>{{.}}</dd>{{end}}</dl>
+<h3>Zugeordnete {{.Who}}</h3>
+<div data-laden="{{.Pages}}"><p><a href="{{.Pages}}">Alle anzeigen</a></p></div>
+{{with .Edit}}<div data-laden="{{.}}"><p><a href="{{.}}">Bearbeiten</a></p></div>{{end}}</div></details>
+{{end}}

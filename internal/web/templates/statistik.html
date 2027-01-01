@@ -1,21 +1,20 @@
 {{template "oben" .}}
-<article class="weit">{{$d := .Data}}
+<article class="weit verwaltung">{{$d := .Data}}
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "verwaltung" .}}
 <div class="statistikkopf"><nav class="reiter" aria-label="Statistik">{{template "reiter" $d.Tabs}}</nav>
 <form class="quer"><label>Zeitraum <select name="tage" data-sofort><option value="7"{{if eq $d.Days 7}} selected{{end}}>7 Tage</option><option value="30"{{if eq $d.Days 30}} selected{{end}}>30 Tage</option><option value="90"{{if eq $d.Days 90}} selected{{end}}>90 Tage</option><option value="365"{{if eq $d.Days 365}} selected{{end}}>1 Jahr</option></select></label> <button class="klein-knopf">Anzeigen</button></form></div>
 {{if eq $d.Part ""}}
 <dl class="kennzahlen">
 <div><dt>Aufrufe heute</dt><dd>{{zahl $d.Today.AllViews}}</dd></div><div><dt>Besucher heute</dt><dd>{{zahl $d.Today.AllVisitors}}</dd></div>
 <div><dt>Aufrufe in {{$d.Days}} Tagen</dt><dd>{{zahl $d.Sum.AllViews}}</dd></div><div><dt>Besuchstage in {{$d.Days}} Tagen</dt><dd>{{zahl $d.Sum.AllVisitors}}</dd></div></dl>
-<section class="abschnitt"><h2>Aufrufe je Tag</h2>{{template "diagramm" $d.Views}}</section>
-<section class="abschnitt"><h2>Besucher je Tag</h2>{{template "diagramm" $d.Visitors}}</section>
+<section class="kasten"><h2>Aufrufe je Tag</h2>{{template "diagramm" $d.Views}}</section>
+<section class="kasten"><h2>Besucher je Tag</h2>{{template "diagramm" $d.Visitors}}</section>
 <details class="tabelle"><summary>Zahlen als Tabelle</summary><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Tag</th><th>Aufrufe anonym</th><th>Aufrufe angemeldet</th><th>Besucher anonym</th><th>Besucher angemeldet</th></tr></thead><tbody>
 {{range $d.List}}<tr><td>{{.Day.Format "02.01.2006"}}</td><td>{{zahl .Views}}</td><td>{{zahl .SignedInViews}}</td><td>{{zahl .Visitors}}</td><td>{{zahl .SignedInVisitors}}</td></tr>{{end}}</tbody></table></div></details>
-<div class="zwei"><section class="abschnitt"><h2>Meistgelesen, anonym</h2>{{template "bestenliste" $d.TopAnonymous}}</section>
-<section class="abschnitt"><h2>Meistgelesen, angemeldet</h2>{{template "bestenliste" $d.TopSignedIn}}</section></div>
-<h2>So wird gezählt</h2>
-<p class="hilfe">Ein Aufruf zählt, sobald ein Browser die Seite geladen und angezeigt hat. Bekannte automatische Abrufe und die Verwaltung zählen nicht. Ein Konto zählt je Tag einmal, egal mit wie vielen Geräten, Anonyme zählen je Tag einmal pro Anschluss und Browser. Weil niemand über Tage hinweg wiedererkannt wird, ist die Summe über mehrere Tage eine Summe von Besuchstagen. Gespeichert wird nur, ob jemand angemeldet war, nie Name, Anschluss oder Suchbegriff. Startet das Wiki am selben Tag neu, zählt es die Besucher dieses Tages noch einmal.</p>
+<div class="zwei"><section class="kasten"><h2>Meistgelesen, anonym</h2>{{template "bestenliste" $d.TopAnonymous}}</section>
+<section class="kasten"><h2>Meistgelesen, angemeldet</h2>{{template "bestenliste" $d.TopSignedIn}}</section></div>
+<section class="kasten"><h2>So wird gezählt</h2>
+<p>Ein Aufruf zählt, sobald ein Browser die Seite geladen und angezeigt hat. Bekannte automatische Abrufe und die Verwaltung zählen nicht. Ein Konto zählt je Tag einmal, egal mit wie vielen Geräten, Anonyme zählen je Tag einmal pro Anschluss und Browser. Weil niemand über Tage hinweg wiedererkannt wird, ist die Summe über mehrere Tage eine Summe von Besuchstagen. Gespeichert wird nur, ob jemand angemeldet war, nie Name, Anschluss oder Suchbegriff. Startet das Wiki am selben Tag neu, zählt es die Besucher dieses Tages noch einmal.</p></section>
 {{else if eq $d.Part "seiten"}}
 {{if $d.Pages}}<div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Seite</th><th>Aufrufe</th><th>anonym</th><th>angemeldet</th></tr></thead><tbody>
 {{range $d.Pages}}<tr><td>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{zahl .Views}}</td><td>{{zahl .Anonymous}}</td><td>{{zahl .SignedIn}}</td></tr>{{end}}</tbody></table></div>
@@ -24,18 +23,18 @@
 {{if $d.Areas}}{{with index $d.Areas 0}}<dl class="kennzahlen">
 <div><dt>Typische Seite</dt><dd>{{zahl .Typical}} ms</dd></div><div><dt>Langsame Seite</dt><dd>{{zahl .Slow}} ms</dd></div><div><dt>Unter 400 ms</dt><dd>{{.QuickShare}} %</dd></div><div><dt>Messungen</dt><dd>{{zahl .Loads}}</dd></div></dl>{{end}}
 <p class="hilfe">Gemessen im Browser der Leser, vom Klick bis zur fertigen Seite. Die Hälfte aller Aufrufe ist schneller als die typische Seite, 95 von 100 sind schneller als die langsame.</p>
-<section class="abschnitt"><h2>Verlauf</h2>{{template "diagramm" $d.Chart}}</section>
-<section class="abschnitt"><h2>Bereiche und Arbeitsschritte</h2><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Bereich</th><th>Messungen</th><th>typisch</th><th>langsam</th><th>unter 400 ms</th><th>Verbindung</th><th>Server</th><th>Übertragung</th><th>Aufbau</th></tr></thead><tbody>
+<section class="kasten"><h2>Verlauf</h2>{{template "diagramm" $d.Chart}}</section>
+<section class="kasten"><h2>Bereiche und Arbeitsschritte</h2><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Bereich</th><th>Messungen</th><th>typisch</th><th>langsam</th><th>unter 400 ms</th><th>Verbindung</th><th>Server</th><th>Übertragung</th><th>Aufbau</th></tr></thead><tbody>
 {{range $d.Areas}}<tr><td>{{or .Name "Alle zusammen"}}</td><td>{{zahl .Loads}}</td><td>{{zahl .Typical}} ms</td><td>{{zahl .Slow}} ms</td><td>{{.QuickShare}} %</td><td>{{zahl .Connect}} ms</td><td>{{zahl .Server}} ms</td><td>{{zahl .Transfer}} ms</td><td>{{zahl .Building}} ms</td></tr>{{end}}</tbody></table></div>
 <p class="hilfe">Die vier Arbeitsschritte sind Durchschnitte.</p></section>
 <details class="tabelle"><summary>Verlauf als Tabelle</summary><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Tag</th><th>Messungen</th><th>typisch</th><th>langsam</th><th>unter 400 ms</th></tr></thead><tbody>{{range $d.List}}{{if .Loads}}<tr><td>{{.Day.Format "02.01.2006"}}</td><td>{{zahl .Loads}}</td><td>{{zahl .Typical}} ms</td><td>{{zahl .Slow}} ms</td><td>{{.QuickShare}} %</td></tr>{{end}}{{end}}</tbody></table></div></details>
-<section class="abschnitt"><h2>Langsame Aufrufe</h2>{{if $d.Slow}}<p>Die jüngsten Aufrufe, die länger als eine Sekunde brauchten:</p><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Wann</th><th>Was</th><th>Wer</th><th>Gesamt</th><th>Verbindung</th><th>Server</th><th>Übertragung</th><th>Aufbau</th></tr></thead><tbody>
+<section class="kasten"><h2>Langsame Aufrufe</h2>{{if $d.Slow}}<p>Die jüngsten Aufrufe, die länger als eine Sekunde brauchten:</p><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Wann</th><th>Was</th><th>Wer</th><th>Gesamt</th><th>Verbindung</th><th>Server</th><th>Übertragung</th><th>Aufbau</th></tr></thead><tbody>
 {{range $d.Slow}}<tr><td class="fest">{{zeit .At}}</td><td>{{if .Path}}<a href="{{.Path}}">{{lesbar .Path}}</a>{{else}}{{.Area}}{{end}}</td><td>{{if .SignedIn}}angemeldet{{else}}anonym{{end}}</td><td>{{zahl .Total}} ms</td><td>{{zahl .Connect}} ms</td><td>{{zahl .Server}} ms</td><td>{{zahl .Transfer}} ms</td><td>{{zahl .Build}} ms</td></tr>{{end}}</tbody></table></div>{{else}}<p>Kein Aufruf brauchte länger als eine Sekunde.</p>{{end}}</section>
 {{else}}<p>Für diesen Zeitraum gibt es noch keine Messungen.</p>{{end}}
 <p class="hilfe">Ladezeiten bleiben 90 Tage gespeichert.</p>
 {{else}}
 <dl class="kennzahlen"><div><dt>Serverfehler</dt><dd>{{zahl $d.Sum.Errors}}</dd></div><div><dt>Arbeitsspeicher</dt><dd>{{groesse $d.Memory}}</dd></div><div><dt>Datenbank</dt><dd>{{groesse $d.Database}}</dd></div><div><dt>Abrufe durch Browser</dt><dd>{{zahl $d.Sum.Requests}}</dd></div><div><dt>Automatische Abrufe</dt><dd>{{zahl $d.Sum.Bots}}</dd></div></dl>
-<section class="abschnitt"><h2>Browser und automatische Abrufe</h2>{{template "diagramm" $d.Traffic}}</section>
+<section class="kasten"><h2>Browser und automatische Abrufe</h2>{{template "diagramm" $d.Traffic}}</section>
 <details class="tabelle"><summary>Zahlen als Tabelle</summary><div class="breit-tabelle"><table class="versionen zahlen"><thead><tr><th>Tag</th><th>Browser</th><th>automatisch</th><th>Serverfehler</th></tr></thead><tbody>{{range $d.List}}<tr><td>{{.Day.Format "02.01.2006"}}</td><td>{{zahl .Requests}}</td><td>{{zahl .Bots}}</td><td>{{zahl .Errors}}</td></tr>{{end}}</tbody></table></div></details>
 <p class="hilfe">Automatische Abrufe stammen zum Beispiel von Suchmaschinen. Gezählt wird nach dem Namen, den ein Programm von sich angibt. Was zu einem Serverfehler geführt hat, steht im Protokoll: <code>docker compose logs wiki</code></p>
 {{end}}

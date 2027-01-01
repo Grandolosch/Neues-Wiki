@@ -1,16 +1,17 @@
 {{template "oben" .}}
-<article class="mittel">
+<article class="weit verwaltung">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{template "persoenlich" .}}
+<section class="kasten"><h2>Abgleich mit Obsidian</h2>
 <p>Mit der Erweiterung für Obsidian bearbeitest du die Seiten des Wikis als Notizen auf deinem Gerät. Änderungen gehen in beide Richtungen, auch Bilder und andere Anhänge.</p>
-{{if .Data.Secret}}<section class="datei"><h2>{{.Data.Name}} verbinden</h2>
+</section>
+{{if .Data.Secret}}<section class="kasten"><h2>{{.Data.Name}} verbinden</h2>
 <p>Öffne diese Seite auf dem Gerät mit Obsidian und drücke den Knopf. Die Erweiterung muss dort schon eingeschaltet sein.</p>
 <p class="knoepfe"><a class="knopf" href="{{.Data.Connect}}">Mit Obsidian verbinden</a></p>
 <p>Geht das nicht, trage beides in den Einstellungen der Erweiterung ein:</p>
-<p><label class="feld">Adresse<input type="text" readonly value="{{.Data.Address}}"></label></p>
-<p><label class="feld">Schlüssel<input type="text" readonly value="{{.Data.Secret}}"></label></p>
+<label class="feld breit-feld">Adresse<input type="text" readonly value="{{.Data.Address}}"></label>
+<label class="feld breit-feld">Schlüssel<input type="text" readonly value="{{.Data.Secret}}"></label>
 <p class="hilfe">Der Schlüssel erscheint nur dieses eine Mal. Wer ihn hat, kann in deinem Namen lesen und schreiben.</p></section>{{end}}
-<h2>Einrichten</h2>
+<section class="kasten"><h2>Einrichten</h2>
 <ol>
 <li><a href="/-/obsidian/erweiterung.zip" download>Erweiterung herunterladen</a> (Fassung {{.Data.Version}}) und entpacken.</li>
 <li>In Obsidian unter „Einstellungen“ und „Externe Erweiterungen“ die externen Erweiterungen einschalten. Der Ordner mit dem Symbol daneben öffnet den richtigen Platz.</li>
@@ -19,12 +20,12 @@
 <li>Hier unten ein Gerät anlegen und „Mit Obsidian verbinden“ drücken.</li>
 </ol>
 <p>Vor dem ersten Abgleich zeigt dir Obsidian, was geschehen würde. Erst danach ändert sich etwas.</p>
-{{if .Data.Local}}<p class="hilfe">Das Wiki läuft unter {{.Data.Address}} nur auf diesem Rechner. Andere Geräte erreichen es erst nach dem Umzug auf einen Server.</p>{{end}}
-<h2>Geräte</h2>
+{{if .Data.Local}}<p class="hilfe">Das Wiki läuft unter {{.Data.Address}} nur auf diesem Rechner. Andere Geräte erreichen es erst nach dem Umzug auf einen Server.</p>{{end}}</section>
+<section class="kasten"><h2>Geräte</h2>
 {{if .Data.List}}<div class="breit-tabelle"><table class="versionen"><thead><tr><th>Name</th><th>Angelegt</th><th>Zuletzt benutzt</th><th></th></tr></thead><tbody>
-{{range .Data.List}}<tr><td>{{.Name}}</td><td>{{tag .Created}}</td><td>{{with .Used}}{{tag .}}{{else}}noch nie{{end}}</td><td><form method="post"><button class="knopf zweit" name="entfernen" value="{{.ID}}">Entfernen</button></form></td></tr>
+{{range .Data.List}}<tr><td>{{.Name}}</td><td>{{tag .Created}}</td><td>{{with .Used}}{{tag .}}{{else}}noch nie{{end}}</td><td><form method="post"><button class="klein-knopf" name="entfernen" value="{{.ID}}">Entfernen</button></form></td></tr>
 {{end}}</tbody></table></div>{{else}}<p>Noch ist kein Gerät verbunden.</p>{{end}}
-<form method="post"><p><label class="feld">Name des Geräts<input type="text" name="name" required maxlength="80" placeholder="Mein Laptop" autocomplete="off"></label></p>
-<p><button class="knopf">Gerät anlegen</button></p></form>
+<form method="post"><label class="feld breit-feld">Name des Geräts<input type="text" name="name" required maxlength="80" placeholder="Mein Laptop" autocomplete="off"></label>
+<p><button class="knopf">Gerät anlegen</button></p></form></section>
 </article>
 {{template "unten" .}}

@@ -126,7 +126,15 @@ func New(o Options) (*Server, error) {
 			}
 			return address
 		},
-		"plus": func(a, b int) int { return a + b },
+		"icon": drawIcon,
+		"zugriffssymbol": func(key string) string {
+			return map[string]string{"start": "home", "verzeichnis": "users", "netz": "project-diagram", "legende": "palette", "aenderungen": "history", "neu": "far-file"}[key]
+		},
+		"gross": func(svg template.HTML) template.HTML {
+			return template.HTML(strings.Replace(string(svg), `class="fa"`, `class="fa gross"`, 1))
+		}, //nolint:gosec // feste Werte
+		"artzeichen": func(i int) string { return []string{"user", "book-open", "folder-open", "file-alt"}[min(i, 3)] },
+		"plus":       func(a, b int) int { return a + b },
 	}).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -223,6 +231,9 @@ type view struct {
 	Folders     []navFolder // alle Einstellungen
 	Tree        []treeItem  // Seitenbaum
 	Extra       []navItem   // ausgeblendete Schnellzugriffe
+	Editor      bool        // in der Kopfzeile stehen die Werkzeuge statt der Suche
+	InSettings  bool        // in der Seitenleiste stehen die Bereiche der Einstellungen
+	OnPage      bool        // eine Seite des Wikis, keine Ansicht unter /-/
 	Look        *look
 	MyNav       []navItem // Reiter des persönlichen Bereichs
 	Comments    *commentsView
@@ -232,6 +243,7 @@ type view struct {
 	Data        any // Inhalt der einzelnen Vorlagen
 	Total       int
 	Prev, Next  string
+	Sheets      []navItem // Seitenzahlen zum Blättern, ohne Adresse steht dort eine Auslassung
 }
 
 // actions sind die Adressen im Menü einer Seite. Fehlt eine, entfällt sie.
@@ -466,6 +478,16 @@ func (v *view) paginateBy(total, page, size int) {
 	}
 	if page*size < total {
 		v.Next = "?blatt=" + strconv.Itoa(page+1)
+	}
+	last := (total + size - 1) / size
+	for n := 1; n <= last; n++ {
+		if n > 1 && n < last && (n < page-2 || n > page+2) {
+			if v.Sheets[len(v.Sheets)-1].URL != "" {
+				v.Sheets = append(v.Sheets, navItem{Title: "…"})
+			}
+			continue
+		}
+		v.Sheets = append(v.Sheets, navItem{Title: strconv.Itoa(n), URL: "?blatt=" + strconv.Itoa(n), Current: n == page})
 	}
 }
 

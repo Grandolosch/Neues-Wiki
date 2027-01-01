@@ -29,12 +29,13 @@ func TestLegend(t *testing.T) {
 	value := func(key string) string { return legendURL("/wert", legend.Places, key) }
 
 	// Zwei Kategorien mit Orten bilden eine Gruppe, gleiche Schreibweisen einen Wert.
-	s.expect("/-/legende", 200, ">Orte</a>", ">Beruf</a>", "<strong>Hven</strong>", "<strong>Prag</strong>", "2 Seiten", "!<strong>PRAG", "!Astronom", "Neue Region")
-	s.expect("/-/legende?gruppe=beruf", 200, "Astronom", "Lehrer", "!Hven", "!Neue Region")
-	s.expect("/-/legende?gruppe=unsinn", 404)
+	s.expect("/-/legende", 200, "<h2>Orte</h2>", "<h2>Beruf</h2>", "<strong>Hven</strong>", "<strong>Prag</strong>", "!<strong>PRAG", "<dd>Schauplatz</dd>", "<h3>Zugeordnete ", "<strong>Astronom</strong>", "Neue Region", "Bearbeiten")
+	if body := s.do("GET", "/-/legende", "").Body.String(); strings.Count(body, "<strong>Prag</strong>") != 1 || strings.Count(body, `class="zahl">2<`) != 2 {
+		t.Error(body)
+	}
 	s.expect(legendURL("/seiten", legend.Places, "prag"), 200, ">Tycho</a>", ">Kepler</a>")
 	s.who = "frei"
-	s.expect("/-/legende", 200, "!Ändern", "!Neue Region")
+	s.expect("/-/legende", 200, "!Bearbeiten", "!Neue Region")
 	s.post(value("prag"), 403, "tun", "speichern")
 	s.who = "admin"
 
@@ -46,10 +47,10 @@ func TestLegend(t *testing.T) {
 	if e := entry("prag"); e.Region != "Böhmen" || e.At == nil || e.At.Lat != 50.0875 || e.Hue < 25 || e.Hue > 35 || e.Aliases[0] != "Praha" {
 		t.Errorf("%+v", e)
 	}
-	s.expect("/-/legende", 200, "Böhmen", "auch: Praha", "!<strong>praha")
-	s.expect("/-/alle/1?r=Schauplatz:B%C3%B6hmen&werte=Schauplatz", 200, ">Tycho</a>", ">Kepler</a>", "Schauplatz: Böhmen", `class="region"`)
+	s.expect("/-/legende", 200, "Böhmen", "<dd>Praha</dd>", "!<strong>praha", "geografisch zugeordnet", "Zonenfarbe bearbeiten")
+	s.expect("/-/alle/1?r=Schauplatz:B%C3%B6hmen&werte=Schauplatz", 200, ">Tycho</a>", ">Kepler</a>", `class="region"`)
 	s.expect("/-/alle/1?r=Herkunftsort:B%C3%B6hmen", 200, "0 Einträge")
-	s.expect("/-/alle/1?e=Schauplatz:Praha", 200, "2 Einträge", "Schauplatz: Prag")
+	s.expect("/-/alle/1?e=Schauplatz:Praha", 200, "2 Einträge")
 	s.expect("/-/alle/1?r=Beruf:B%C3%B6hmen&r=Schauplatz:Nirgends", 200, "2 Einträge")
 	s.post(value("prag"), 422, "tun", "speichern", "breite", "x")
 	s.post(value("prag"), 422, "tun", "speichern", "breite", "91", "laenge", "0")
@@ -72,6 +73,10 @@ func TestLegend(t *testing.T) {
 		t.Errorf("%+v", e)
 	}
 	s.post(value("graz"), 422, "tun", "vorschlag:211-1-3")
+	s.post(value("graz"), 303, "tun", "speichern", "region", "+", "neue-region", "Steiermark", "regionsfarbe", "210")
+	if e := entry("graz"); e.Region != "Steiermark" || !e.Manual {
+		t.Errorf("%+v", e)
+	}
 	s.post(value("graz"), 303, "tun", "speichern", "vergabe", "automatisch")
 	if entry("graz").Manual {
 		t.Error("nicht zurückgesetzt")
@@ -115,7 +120,7 @@ func TestPlaceSearch(t *testing.T) {
 		t.Error(body)
 	}
 	s.srv.geo = geo.New("")
-	s.expect(page, 200, "!Ort nachschlagen", "Koordinaten: © OpenStreetMap")
+	s.expect(page, 200, "!Vorschläge suchen", "Koordinaten: © OpenStreetMap")
 }
 
 func TestNetData(t *testing.T) {
