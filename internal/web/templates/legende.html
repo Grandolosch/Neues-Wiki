@@ -1,6 +1,6 @@
 {{template "oben" .}}
-<article class="weit legende">{{$d := .Data}}
-<header class="titel"><h1>Legende</h1></header>
+<article class="mittel legende">{{$d := .Data}}
+<header class="titel"><h1>Globale Legende</h1></header>
 {{if $d.Tabs}}<nav class="reiter" aria-label="Gruppen">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</nav>
 {{if $d.Conflicts}}<details class="meldung" id="l-verwechslung"><summary>{{plus (len $d.Conflicts) $d.More}} {{if eq (plus (len $d.Conflicts) $d.More) 1}}Paar sieht{{else}}Paare sehen{{end}} gleich oder zu ähnlich aus</summary>
 <ul class="paare">{{range $d.Conflicts}}<li><a href="{{.A.Edit}}"><i class="probe {{.A.Swatch}}"></i> {{.A.Name}}</a> und <a href="{{.B.Edit}}"><i class="probe {{.B.Swatch}}"></i> {{.B.Name}}</a> <small>{{if .Same}}gleich{{else}}zu ähnlich{{end}}</small></li>{{end}}</ul>

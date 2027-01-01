@@ -1,6 +1,7 @@
 {{template "oben" .}}
 <article>
-{{if .Title}}<header class="titel">{{with .Kind}}<p class="art">{{.}}</p>{{end}}<h1>{{.Title}}{{with .Backlinks}}&nbsp;<a class="rueckverweise" href="{{.}}" aria-label="Verlinkungen auf diese Seite" title="Verlinkungen auf diese Seite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.6-2.6a3.2 3.2 0 0 0-4.6-4.6L10 5.4M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.6 2.6a3.2 3.2 0 0 0 4.6 4.6l1.1-1.1"/></svg></a>{{end}}</h1></header>{{end}}
+{{with .Net}}<div class="netzhalter"><a class="netzknopf" id="w-netz-knopf" href="{{.}}" data-taste="n" aria-label="Netz dieser Seite" title="Netz dieser Seite (n)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 4 9M12 12l1-9M12 12l8-4M12 12l5 7M12 12l-6 7M4 9l9-6 7 5-3 11H6z" fill="none"/><circle cx="4" cy="9" r="1.7"/><circle cx="13" cy="3.5" r="1.7"/><circle cx="20" cy="8" r="1.7"/><circle cx="17" cy="19" r="1.7"/><circle cx="6" cy="19" r="1.7"/><circle class="mitte" cx="12" cy="12" r="2.6"/></svg></a></div>{{end}}
+{{if .Title}}<header class="titel"><h1>{{.Title}}{{with .Backlinks}}&nbsp;<a class="rueckverweise" href="{{.}}" aria-label="Verlinkungen auf diese Seite" title="Verlinkungen auf diese Seite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.6-2.6a3.2 3.2 0 0 0-4.6-4.6L10 5.4M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.6 2.6a3.2 3.2 0 0 0 4.6 4.6l1.1-1.1"/></svg></a>{{end}}</h1></header>{{end}}
 {{template "angaben" .Props}}
 {{with .Headings}}<details class="verzeichnis klein"><summary>Auf dieser Seite</summary>{{template "toc" .}}</details>{{end}}
 <div class="text"{{if ne .Config.Language "de"}} lang="{{.Config.Language}}"{{end}}>{{.Content}}</div>

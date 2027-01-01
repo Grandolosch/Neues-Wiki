@@ -35,7 +35,8 @@ import (
 type look struct {
 	Shell    string
 	CSS, JS  string // Adressen eigener Dateien
-	Logo     string // Adresse des Logos, leer: keines
+	Logo     string // Adresse des hochgeladenen Logos, leer: keines
+	Ship     bool   // ohne eigenes Logo steht dort das Schiff
 	Icon     string
 	IconType string
 	Apple    string // Symbol für den Startbildschirm von iPhones, nur PNG
@@ -82,6 +83,7 @@ func (s *Server) look() *look {
 	if cfg.Logo != "" && !cfg.HideLogo {
 		l.Logo = "/-/bild/logo?v=" + cfg.Logo
 	}
+	l.Ship = l.Logo == "" && !cfg.HideLogo
 	l.Icon, l.IconType, l.Apple = assetPrefix+"symbol.svg", "image/svg+xml", assetPrefix+"symbol-180.png"
 	if cfg.Icon != "" {
 		l.Icon, l.IconType = "/-/bild/symbol?v="+cfg.Icon, (*s.images.Load())["symbol"].Type

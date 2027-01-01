@@ -39,7 +39,7 @@ export function enhanceDirectory(form: HTMLFormElement) {
     const focused = document.activeElement
     const back = focused instanceof HTMLInputElement && focused.closest('.werte') ? ([focused.name, focused.value] as const) : null
     const scroll = [...document.querySelectorAll('.werte')].map((w) => [w.id, w.scrollTop] as const)
-    for (const selector of ['#v-ergebnis', '#v-buchstaben nav', '.werte', '.filter summary b']) {
+    for (const selector of ['#v-ergebnis', '#v-anzahl', '#v-buchstaben nav', '.werte', '.filter summary b']) {
       for (const part of page.querySelectorAll(selector)) {
         const old = part.id ? document.getElementById(part.id) : document.querySelector(selector)
         old?.replaceWith(document.adoptNode(part))

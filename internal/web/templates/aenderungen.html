@@ -1,11 +1,14 @@
 {{template "oben" .}}
-<article>
+<article class="weit">
 <header class="titel"><h1>{{.Title}}</h1></header>
-{{if .Data}}<ol class="verlauf">{{range .Data}}<li>
-<p><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a></p>
-<p class="wann">{{template "wann" .}}</p>
-<ul>{{range .Shown}}<li>{{template "betroffen" .}}</li>{{end}}{{if .More}}<li>und {{.More}} weitere</li>{{end}}</ul>
-</li>{{end}}</ol>{{else}}<p>Es gibt noch keine Änderungen.</p>{{end}}
+{{if .Data}}<div class="breit-tabelle"><table class="versionen">
+<thead><tr><th>Datum</th><th>Autor</th><th>Seiten</th><th>Nachricht</th></tr></thead>
+<tbody>{{range .Data}}<tr>
+<td class="fest"><time datetime="{{iso .Time}}">{{zeit .Time}}</time></td>
+<td>{{.Author}}</td>
+<td><ul>{{range .Shown}}<li>{{template "betroffen" .}}</li>{{end}}{{if .More}}<li>und {{.More}} weitere</li>{{end}}</ul></td>
+<td><a href="/-/aenderung/{{.Nr}}">{{.Message}}</a></td>
+</tr>{{end}}</tbody></table></div>{{else}}<p>Es gibt noch keine Änderungen.</p>{{end}}
 {{template "blaettern" .}}
 </article>
 {{template "unten" .}}

@@ -15,7 +15,7 @@ type navItem struct {
 	Title, URL string
 	Current    bool
 	Count      int    // ungelesen oder offen
-	Symbol     string // Name aus symbols
+	Symbol     string // Zeichnung aus symbols
 	Line       bool   // nur eine Trennlinie
 	Hint       string // Erklärung in der Übersicht der Einstellungen
 }
@@ -49,6 +49,16 @@ var symbols = []struct{ Key, Label, Path string }{
 	{"info", "Hinweis", "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14M10 9v4.5M10 6.5v.1"},
 	{"brief", "Brief", "M3 5h14v10H3zM3 6l7 5 7-5"},
 	{"link", "Link", "M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.6-2.6a3.2 3.2 0 0 0-4.6-4.6L10 5.4M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.6 2.6a3.2 3.2 0 0 0 4.6 4.6l1.1-1.1"},
+	{"palette", "Farben", "M10 3a7 7 0 1 0 0 14c1.6 0 2-1 1.5-2-.6-1.3.3-2.3 1.6-2.3H15c1.3 0 2-1 2-2.3C17 6 14 3 10 3M6.5 10h.01M8 6.8h.01M12 6.5h.01"},
+	{"netz", "Netz", "M3 4h4v4H3zM13 4h4v4h-4zM9 13h4v4H9zM7 6h6M6 8l4 5"},
+	{"uhr", "Uhr", "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14M10 6v4l2.5 2"},
+	{"plus", "Plus", "M10 4v12M4 10h12"},
+}
+
+// kindSymbol ist das Zeichen der i-ten Seitenart im Menü.
+func kindSymbol(i int) string {
+	keys := []string{"gruppe", "buch", "ordner", "seite"}
+	return symbolPath(keys[min(i, len(keys)-1)])
 }
 
 func symbolPath(key string) string {
@@ -108,25 +118,26 @@ func (s *Server) navigate(r *http.Request, v *view) {
 		}
 		v.Folders = s.settingFolders(v, here)
 	}
-	quick := func(key, title, target string) {
+	quick := func(key, symbol, title, target string) {
 		if cfg.Hidden(key) {
 			add(&v.Extra, title, target)
 		} else {
 			add(&v.Nav, title, target)
+			v.Nav[len(v.Nav)-1].Symbol = symbol
 		}
 	}
-	quick("start", "Startseite", "/")
+	quick("start", symbolPath("haus"), "Startseite", "/")
 	if !v.Who.CanRead {
 		return
 	}
 	for i, k := range cfg.Kinds {
-		quick("verzeichnis", k.Plural, "/-/alle/"+strconv.Itoa(i+1))
+		quick("verzeichnis", kindSymbol(i), k.Plural, "/-/alle/"+strconv.Itoa(i+1))
 	}
-	quick("netz", "Globales Netz", "/-/netz")
-	quick("legende", "Legende", "/-/legende")
-	quick("aenderungen", "Letzte Änderungen", "/-/aenderungen")
+	quick("legende", symbolPath("palette"), "Globale Legende", "/-/legende")
+	quick("netz", symbolPath("netz"), "Globales Netz", "/-/netz")
+	quick("aenderungen", symbolPath("uhr"), "Letzte Änderungen", "/-/aenderungen")
 	if v.Who.CanWrite {
-		quick("neu", "Seite erstellen", "/-/neu")
+		quick("neu", symbolPath("plus"), "Seite erstellen", "/-/neu")
 	}
 	for _, m := range cfg.Menu {
 		if m.Line {

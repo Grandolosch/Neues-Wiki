@@ -1,13 +1,13 @@
 {{template "oben" .}}
 <article class="weit verzeichnis-a-z">{{$d := .Data}}
-<header class="titel"><h1>Verzeichnis</h1></header>
-<nav class="reiter" aria-label="Seitenarten">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</nav>
-<form id="v-filter" action="/-/alle/{{$d.Nr}}">
+<nav class="artreiter" aria-label="Seitenarten">{{range $d.Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{with .Symbol}}<svg class="zeichen" viewBox="0 0 20 20" aria-hidden="true"><path d="{{.}}"/></svg>{{end}}{{.Title}}</a>{{end}}</nav>
+<header class="titel"><h1>{{.Title}}</h1></header>
+<form id="v-filter" class="tafel" action="/-/alle/{{$d.Nr}}">
+<div class="tafelkopf"><p><strong id="v-anzahl">{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</strong><small>Linksklick: springen · Rechtsklick: filtern</small></p>
 <div class="buchstaben" id="v-buchstaben">
-<nav aria-label="Buchstaben">{{range $d.Letters}}{{if .URL}}<a href="{{.URL}}" data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}} title="{{.Count}} {{if eq .Count 1}}Eintrag{{else}}Einträge{{end}}">{{.Letter}}</a>{{else}}<span data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}}>{{.Letter}}</span>{{end}}{{end}}</nav>
+<nav aria-label="Buchstaben">{{range $d.Letters}}{{if .URL}}<a href="{{.URL}}" data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}} title="{{.Count}} {{if eq .Count 1}}Eintrag{{else}}Einträge{{end}}">{{.Letter}}</a>{{else}}<span data-buchstabe="{{.Letter}}"{{if .On}} class="an"{{end}}>{{.Letter}}</span>{{end}}{{end}}</nav></div></div>
 <details class="wahl"><summary>Nur bestimmte Buchstaben zeigen</summary><p class="hilfe">Schneller geht es mit einem Rechtsklick auf den Buchstaben.</p>
 <p class="kaestchen">{{range $d.Letters}}<label><input type="checkbox" name="b" value="{{.Letter}}"{{if .On}} checked{{end}}> {{.Letter}}</label>{{end}}</p></details>
-</div>
 {{if $d.Filters}}<div class="filterleiste">
 {{range $d.Filters}}<details name="filter" class="filter" data-nr="{{.Nr}}"><summary>{{.Name}}<b id="v-zahl-{{.Nr}}"{{if not .Chosen}} hidden{{end}}>{{.Chosen}}</b></summary>
 <div class="feldkasten"><input type="search" name="s.{{.Nr}}" value="{{.Search}}" placeholder="Wert suchen" aria-label="{{.Name}}: Wert suchen" autocomplete="off">
@@ -23,12 +23,12 @@
 <button class="knopf zweit">Anwenden</button></p>
 </form>
 <div id="v-ergebnis">
-<p class="auswahl"><span class="zahl" role="status">{{.Total}} {{if eq .Total 1}}Eintrag{{else}}Einträge{{end}}{{if lt $d.Shown .Total}}, davon {{$d.Shown}} auf diesem Blatt{{end}}</span>
+<p class="auswahl"><span class="zahl{{if and (eq $d.Shown .Total) (not $d.Chosen) (not $d.Filtered)}} nur-vorlesen{{end}}" role="status">{{.Total}} {{if eq .Total 1}}Eintrag{{else}}Einträge{{end}}{{if lt $d.Shown .Total}}, davon {{$d.Shown}} auf diesem Blatt{{end}}</span>
 {{range $d.Chosen}}<a class="wert" href="{{.URL}}" title="Diese Bedingung entfernen">{{.Label}} <span aria-hidden="true">×</span><span class="nur-vorlesen"> entfernen</span></a>{{end}}
 {{range $d.Letters}}{{if .On}}<span class="wert">{{.Letter}}</span>{{end}}{{end}}
 {{with $d.Reset}}<a href="{{.}}">Alles zurücksetzen</a>{{end}}</p>
 {{if and $d.Missing $d.Blocked}}<p class="hilfe">Noch nicht angelegte Seiten haben keine Eigenschaften und sind deshalb ausgeblendet.</p>{{end}}
-{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}}</h2><ul class="liste">{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
+{{range $d.Groups}}<section class="abc"><h2 id="b-{{.Letter}}">{{.Letter}} <small>{{.Total}} {{if eq .Total 1}}Seite{{else}}Seiten{{end}}</small></h2><ul class="liste">{{range .Entries}}<li>{{if .Page}}<a href="{{.URL}}" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{range .Values}} <span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}}{{if and $d.Headings .Page.Headings}}{{$u := .URL}}<ul>{{range .Page.Headings}}<li class="stufe{{.Level}}"><a href="{{$u}}#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>{{end}}{{else}}<a href="{{.URL}}" class="fehlt" title="Seite noch nicht vorhanden" data-verweise="{{.Backlinks}}">{{.Title}}</a>{{end}}</li>{{end}}</ul></section>
 {{else}}<p>{{if or $d.Chosen $d.Filtered}}Zu dieser Auswahl passt keine Seite.{{else}}Hier gibt es noch keine Seiten.{{end}}</p>{{end}}
 {{template "blaettern" .}}
 </div>

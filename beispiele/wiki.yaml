@@ -49,6 +49,7 @@ ortssuche: https://nominatim.openstreetmap.org
 menue:
   - titel: Formatierung
     ziel: _wiki/Formatierung
+    symbol: info
 
 fusszeile:
   - _wiki/Impressum

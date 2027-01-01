@@ -155,7 +155,7 @@ function Menu({ links }: Pick<Props, 'links'>) {
         onClick={() => setOpen(!open)}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M4 10h.01M10 10h.01M16 10h.01" className="punkte" />
+          <path d="M10 4h.01M10 10h.01M10 16h.01" className="punkte" />
         </svg>
       </button>
       <div className="aufklapp" id="w-menue-inhalt" hidden={!open}>

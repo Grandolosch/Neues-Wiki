@@ -1,7 +1,7 @@
 /* Kommentare und Support-Tickets */
 main:has(> .mittel) { --textbreite: 52rem; }
 .kommentare { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--linie); }
-.kommentare > h2 { margin: 0 0 1rem; font: 600 1.5rem/1.25 var(--schrift-titel); }
+.kommentare > h2 { margin: 0 0 1rem; font: 400 1.5rem/1.25 var(--schrift-titel); }
 .kommentare h2 .zahl { font: 400 1rem var(--schrift); }
 .antwort { max-width: 44rem; margin: .6rem 0 1.2rem; }
 .antwort p { margin: .6rem 0; }
@@ -23,7 +23,7 @@ main:has(> .mittel) { --textbreite: 52rem; }
 .taten summary::-webkit-details-marker { display: none; }
 .taten summary:hover { text-decoration: underline; }
 .taten details[open] { flex: 1 0 100%; order: 1; }
-.marke-neu, .reiter b, .aufklapp a b { display: inline-block; padding: 0 .5em; border-radius: 1rem; background: var(--fehlt); color: var(--flaeche); font-size: .8rem; font-weight: 600; line-height: 1.5; }
+.marke-neu, .reiter b, .aufklapp a b { display: inline-block; padding: 0 .5em; border-radius: 1rem; background: #d92d3f; color: #fff; font-size: .8rem; font-weight: 600; line-height: 1.5; }
 .ort { margin: 0 0 .4rem; font-weight: 600; overflow-wrap: anywhere; }
 .gespraech { margin-bottom: 1.5rem; padding: 1rem 0 0; border-top: 1px solid var(--linie); }
 .gespraech > .gruppe { padding-top: 0; border-top: 0; }
@@ -35,10 +35,10 @@ main:has(> .mittel) { --textbreite: 52rem; }
 .ticketliste p { margin: 0; overflow-wrap: anywhere; }
 .ticketliste .neu a { font-weight: 600; }
 .gespraechsverlauf { display: grid; gap: .9rem; margin: 0 0 2rem; padding: 0; list-style: none; }
-.gespraechsverlauf li { justify-self: start; max-width: min(90%, 38rem); padding: .7rem 1rem; border-radius: 8px; background: var(--flaeche-2); }
+.gespraechsverlauf li { justify-self: start; max-width: min(90%, 38rem); padding: .8rem 1rem; border: 1px solid light-dark(#cbd2da, #4a5561); border-radius: 12px 12px 12px 3px; background: light-dark(#edf0f4, #303740); }
 .gespraechsverlauf li p { margin: 0 0 .2rem; }
-.gespraechsverlauf .eigene { justify-self: end; background: color-mix(in srgb, var(--link) 13%, var(--flaeche)); }
-.gespraechsverlauf .notiz { background: none; border: 1px dashed var(--gelb); }
-.gespraechsverlauf .system { justify-self: center; padding: 0; background: none; color: var(--text-leise); font-size: .92rem; text-align: center; }
+.gespraechsverlauf .eigene { justify-self: end; border-color: light-dark(#9ecbf3, #3275a9); border-radius: 12px 12px 3px 12px; background: light-dark(#dceeff, #173d5c); }
+.gespraechsverlauf .notiz { border: 1px solid light-dark(#d29b38, #b67b22); border-left-width: 5px; border-radius: 7px; background: light-dark(#fff3cf, #463516); }
+.gespraechsverlauf .system { justify-self: center; padding: 0; border: 0; background: none; color: var(--text-leise); font-size: .92rem; text-align: center; }
 .gespraech:first-of-type, .reiter + .gruppe, .reiter + .abschnitt > .gruppe:first-child { border-top: 0; }
 .reiter + .gespraech, .reiter + .gruppe { padding-top: 0; }

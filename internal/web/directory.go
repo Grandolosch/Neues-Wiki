@@ -79,6 +79,7 @@ type chosenView struct{ Label, URL string }
 
 type entryGroup struct {
 	Letter  string
+	Total   int // auch auf anderen Blättern
 	Entries []entryView
 }
 
@@ -285,7 +286,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if n := len(d.Groups); n == 0 || d.Groups[n-1].Letter != e.Initial {
-			d.Groups = append(d.Groups, entryGroup{Letter: e.Initial})
+			d.Groups = append(d.Groups, entryGroup{Letter: e.Initial, Total: list.Letters[e.Initial]})
 		}
 		g := &d.Groups[len(d.Groups)-1]
 		g.Entries = append(g.Entries, ev)
@@ -293,7 +294,7 @@ func (s *Server) directory(w http.ResponseWriter, r *http.Request) {
 
 	v := s.newView(r, kind.Plural)
 	for i, k := range s.cfg().Kinds {
-		d.Tabs = append(d.Tabs, navItem{Title: k.Plural, URL: "/-/alle/" + strconv.Itoa(i+1), Current: i == nr-1})
+		d.Tabs = append(d.Tabs, navItem{Title: k.Plural, Symbol: kindSymbol(i), URL: "/-/alle/" + strconv.Itoa(i+1), Current: i == nr-1})
 	}
 	v.paginateBy(len(list.Entries), page, pageSize)
 	v.keepQuery(r)

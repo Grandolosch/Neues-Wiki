@@ -22,14 +22,13 @@
 <a class="sprung" href="#w-inhalt">Zum Inhalt springen</a>
 <header class="kopf">
 <div id="w-leiste-knopf" class="platz"></div>
-<a class="wikiname" href="/">{{.Config.Name}}</a>
+<a class="wikiname" href="/" aria-label="{{.Config.Name}}">{{if .Look.Ship}}<span class="schiff"></span>{{else}}{{with .Look.Logo}}<img src="{{.}}" alt="">{{end}}{{end}}<span>{{.Config.Name}}</span></a>
 {{if .Who.CanRead}}<form class="suchfeld" id="w-suche" role="search" action="/-/suche"><input type="search" name="q" value="{{.Search}}" placeholder="Suchen" aria-label="Suchen" title="Suchen (/)" maxlength="500" autocomplete="off"></form>
-<a class="symbol lupe" href="/-/suche" aria-label="Suchen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.4 12.4 17 17"/></svg></a>{{else}}<span class="rechts"></span>{{end}}
+{{else}}<span class="rechts"></span>{{end}}
 {{if .Who.CanAsk}}<form method="post" action="/-/konto" class="anfordern"><button class="knopf zweit" name="tun" value="rechte">Rechte anfordern</button></form>{{end}}
-{{with .Net}}<a class="symbol" id="w-netz-knopf" href="{{.}}" data-taste="n" aria-label="Netz dieser Seite" title="Netz dieser Seite (n)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.4 8.6 12 5.8M6.5 11l4.6 3"/><circle cx="4.5" cy="9.7" r="2"/><circle cx="14" cy="4.8" r="2"/><circle cx="13" cy="15" r="2"/></svg></a>{{end}}
 {{with .Actions.Edit}}<a class="symbol" href="{{.}}" data-taste="e" aria-label="Bearbeiten" title="Bearbeiten (e)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.4L13.4 4a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1L7.4 15.2z"/></svg></a>{{end}}
 {{if .Who.ID}}<a class="symbol konto" href="{{if .Who.Replies}}/-/meine-kommentare{{else if .Who.OnPages}}/-/meine-aenderungen{{else if .Who.Tickets}}/-/tickets{{else if .Who.Requests}}/-/anfragen{{else}}/-/konto{{end}}" aria-label="Mein Konto{{with .Who.Count}}, Neues: {{.}}{{end}}" title="{{.Who.Name}}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M4 16.5c.7-3 3-4.5 6-4.5s5.3 1.5 6 4.5"/></svg>{{with .Who.Count}}<b>{{.}}</b>{{end}}</a>
-{{else}}<a class="anmelden" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}">Anmelden</a>{{end}}
+{{else}}<a class="symbol" href="/-/anmelden{{with .Login}}?weiter={{.}}{{end}}" aria-label="Anmelden" title="Anmelden"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h8M8 6.5l3.5 3.5L8 13.5M12 4h4v12h-4"/></svg></a>{{end}}
 <div id="w-menue" class="platz"><nav hidden>
 {{with .Actions}}{{with .Files}}<a href="{{.}}">Anhänge</a>{{end}}{{with .History}}<a href="{{.}}">Versionen</a>{{end}}{{with .Blame}}<a href="{{.}}">Zeilenherkunft</a>{{end}}{{with .Source}}<a href="{{.}}">Quelltext</a>{{end}}{{with .Rename}}<a href="{{.}}">Umbenennen</a>{{end}}{{with .Delete}}<a href="{{.}}">Löschen</a>{{end}}{{end}}
 {{if .Who.ID}}{{range $i, $m := .MyNav}}<a href="{{.URL}}"{{if not $i}} data-gruppe{{end}}{{with .Count}} data-zahl="{{.}}"{{end}}>{{.Title}}</a>{{end}}<a href="/-/einstellungen">Einstellungen</a>{{end}}
@@ -40,8 +39,7 @@
 </nav></div>
 </header>
 <nav class="leiste" id="w-leiste" aria-label="Hauptmenü">
-{{with .Look.Logo}}<a class="logo-platz" href="/"><img class="logo" src="{{.}}" alt="{{$.Config.Name}}"></a>
-{{end}}{{template "nav" .Nav}}
+{{template "nav" .Nav}}
 {{with .Who}}{{if .Deviations}}<p class="abweichung"><a href="/-/abweichungen">Außerhalb geändert: {{.Deviations}}</a></p>{{end}}
 {{if .Replies}}<p class="abweichung"><a href="/-/meine-kommentare">Neue Antworten: {{.Replies}}</a></p>{{end}}
 {{if .OnPages}}<p class="abweichung"><a href="/-/meine-aenderungen">Neue Kommentare: {{.OnPages}}</a></p>{{end}}
@@ -50,8 +48,8 @@
 {{if .NoBackup}}<p class="abweichung"><a href="/-/sicherungen">Sicherung gescheitert</a></p>{{end}}{{end}}
 {{with .Menu}}<hr>{{template "nav" .}}{{end}}
 {{with .Tree}}<hr><section class="baum" aria-label="Seitenbaum">{{template "baum" .}}</section>{{end}}
-{{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten"><h2>Verlinkte Seiten</h2>{{template "verlinkt" .Linked}}</section>{{end}}
-{{with .Footer}}<div class="fuss">{{template "nav" .}}</div>{{end}}
+{{if .Linked}}<section class="verlinkt" aria-label="Verlinkte Seiten">{{template "verlinkt" .Linked}}</section>{{end}}
+<div class="fuss">{{if .Look.Ship}}<span class="schiff"></span>{{else}}{{with .Look.Logo}}<img class="logo" src="{{.}}" alt="">{{end}}{{end}}{{with .Footer}}{{template "nav" .}}{{end}}</div>
 </nav>
 <main id="w-inhalt" tabindex="-1">
 {{if and .Who.NoAccounts (ne .Title "Registrieren")}}<p class="meldung">Dieses Wiki hat noch kein Konto. <a href="/-/registrieren">Lege das erste an</a>, es bekommt alle Rechte.</p>{{end}}
@@ -82,7 +80,7 @@
 {{end}}{{end}}
 
 {{/* Punkt ist eine Liste von Kategorien mit ihren Werten */}}
-{{define "angaben"}}{{if .}}<details class="eigenschaften" open><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</a>{{else}}<span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
+{{define "angaben"}}{{if .}}<details class="eigenschaften"><summary>Eigenschaften</summary><dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{range .Values}}{{if .URL}}<a class="wert" href="{{.URL}}">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</a>{{else}}<span class="wert">{{with .Swatch}}<i class="probe {{.}}"></i> {{end}}{{.Name}}</span>{{end}} {{end}}</dd></div>{{end}}</dl></details>{{end}}{{end}}
 
 {{define "toc"}}<ol>{{range .}}<li class="tiefe{{.Depth}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ol>{{end}}
 
